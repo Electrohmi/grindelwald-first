@@ -67,3 +67,5 @@ input[type=range]{width:100%;height:28px;accent-color:var(--y);margin:0}select{m
 @media(max-width:360px){#ctl{gap:8px}#ctl button{width:68px;height:68px;font-size:12px}#ctl .pri{width:88px;height:88px}#stick{width:128px;height:128px}}
 @media(max-height:460px){#mb{width:96px;height:96px}.sp b{font-size:36px}#stick{width:124px;height:124px;bottom:calc(var(--b) + 8px)}#stick i{width:54px;height:54px}#ctl{bottom:calc(var(--b) + 8px)}#ctl .pri{width:88px;height:88px}#ctl button{width:72px;height:72px}#load h1{font-size:44px}#load .ch{width:38px;height:38px;margin-bottom:10px}#big{height:56dvh}#list button{aspect-ratio:2/1}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+/* paused: only the view moves, so the driving controls step aside */
+#stick,#ctl{transition:opacity .25s}.paused #stick,.paused #ctl{opacity:0}.paused #hud #pad,.paused #hud #ctl button{pointer-events:none}

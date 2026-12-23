@@ -219,7 +219,7 @@ const stick=(()=>{const el=$('#stick'),pad=$('#pad'),k=el.querySelector('i');let
   pad.addEventListener('pointermove',mv);for(const n of['pointerup','pointercancel','lostpointercapture'])pad.addEventListener(n,e=>{if(lent.delete(e.pointerId))eyes.up(e);else if(e.pointerId===id)o.end()});pad.addEventListener('contextmenu',e=>e.preventDefault());return o})();
 const KM={ArrowLeft:'l',KeyA:'l',ArrowRight:'r',KeyD:'r',ArrowDown:'brake',KeyS:'brake',Space:'brake',ArrowUp:'go',KeyW:'go',ShiftLeft:'run',ShiftRight:'run'};
 addEventListener('keydown',e=>{if(!st.mode||!$('#menu').hidden)return;if(!$('#mapw').hidden){if(e.code==='Escape')$('#mx').click();return}if(e.target.matches('input'))return;let k=KM[e.code];if(k){if(e.target.closest?.('#res'))return;e.preventDefault();const m=st.mode;if(m==='walk'){if(k==='brake')k='back'}if(m==='bike'&&k==='go')k='kick';if((m==='flyer'||m==='glider')&&(k==='go'||k==='brake'))k='tuck';if(m==='walk'&&k==='go'&&e.shiftKey)k='run';key[k]=1}
-  if(e.repeat)return;if(e.code==='KeyC')view();if(e.code==='KeyR')go(cur());if(e.code==='KeyM')menu();if(e.code==='KeyP'||e.code==='Escape')pause()});
+  if(e.repeat)return;if(e.code==='KeyC')view();if(e.code==='KeyR')go(cur());if(e.code==='KeyM')menu();if(e.code==='KeyP'||e.code==='Escape')$('#bp').click()});
 addEventListener('keyup',e=>{const k=KM[e.code];if(!k)return;key[k]=0;if(k==='go'||k==='brake'){key.kick=key.tuck=key.back=0;key.go=0}if(k==='go'||k==='run')key.run=0});
 addEventListener('blur',()=>{stick.end();for(const k in key)key[k]=0});
 // one finger looks around, two fingers (or the wheel) zoom
@@ -233,9 +233,9 @@ canvas.addEventListener('pointerdown',e=>{try{canvas.setPointerCapture(e.pointer
 canvas.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(Math.max(-60,Math.min(60,e.deltaY*(e.deltaMode?20:1)))*(e.ctrlKey?.010:.0022)))},{passive:false});
 for(const n of['gesturestart','gesturechange'])document.addEventListener(n,e=>e.preventDefault());
 function view(){const n=st.mode==='gondola'?2:3;st.view=(st.view+1)%n;st.userView=st.mode!=='gondola';st.yaw=st.pitch=0;st.zoom=st.zoom1=1;st.snap=true;toast((VIEWS[st.mode]||VIEWS.default)[st.view]+' 시점')}
-function pause(v=!st.paused){st.paused=v;$('#bp').setAttribute('aria-pressed',v);$('#bp').innerHTML=v?'<svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg>':'<svg viewBox="0 0 24 24"><path d="M8.5 5.5v13M15.5 5.5v13"/></svg>';$('#bp').setAttribute('aria-label',v?'계속하기':'일시정지')}
+function pause(v=!st.paused){st.paused=v;document.body.classList.toggle('paused',v);if(v)stick.end();$('#bp').setAttribute('aria-pressed',v);$('#bp').innerHTML=v?'<svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg>':'<svg viewBox="0 0 24 24"><path d="M8.5 5.5v13M15.5 5.5v13"/></svg>';$('#bp').setAttribute('aria-label',v?'계속하기':'일시정지')}
 function menu(){const b=store.get('best',{}),seen=store.get('seen',{});$('#list').innerHTML=ORDER.flatMap(k=>k==='walk'?[k,'short']:[k]).map(k=>{const a=k==='short'?SHORT:ACT[k];return`<button data-m="${k}"${k===cur()?' class="cur"':''}><img src="data/th_${k}.webp" alt="" width="400" height="250"><b>${a.ko}</b><span>${a.from} → ${a.to}</span>${b[k]||seen[k]?`<i>${b[k]?fmt(b[k]):'다녀왔어요'}</i>`:''}</button>`}).join('');$('#list').querySelectorAll('button').forEach(e=>e.onclick=()=>{snd.start();go(e.dataset.m)});$('#x').hidden=!st.mode;$('#menu').hidden=false;$('#set').hidden=true;$('#bl').setAttribute('aria-expanded',false);pause(true)}
-$('#bj').onclick=menu;$('#x').onclick=()=>{$('#menu').hidden=true;pause(false)};$('#bv').onclick=view;$('#br').onclick=()=>{$('#bl').click();go(cur())};$('#bp').onclick=()=>pause();
+$('#bj').onclick=menu;$('#x').onclick=()=>{$('#menu').hidden=true;pause(false)};$('#bv').onclick=view;$('#br').onclick=()=>{$('#bl').click();go(cur())};$('#bp').onclick=()=>{pause();if(st.paused)toast('화면을 밀어서 풍경을 둘러보세요')};
 $('#bl').onclick=()=>{const h=$('#set').hidden=!$('#set').hidden;$('#toast').classList.remove('on');$('#bl').setAttribute('aria-expanded',!h)};$('#hr').oninput=e=>{const h=+e.target.value;$('#hv').textContent=`${Math.floor(h)}시 ${String(Math.round(h%1*60)).padStart(2,'0')}분`};$('#hr').onchange=e=>setHour(+e.target.value);
 document.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>setHour(+b.dataset.h));
 const muteUI=()=>{const m=!snd.on;$('#bs').setAttribute('aria-pressed',m);$('#bs').innerHTML=`<svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6l-5 4z"/>${m?'<path d="M17 10l4 4M21 10l-4 4"/>':'<path d="M16.5 9a4 4 0 010 6M19 6.5a8 8 0 010 11"/>'}</svg><span>${m?'소리 꺼짐':'소리 켜짐'}</span>`};
@@ -251,7 +251,8 @@ function render(dt){U.uTime.value=clock.t;if(hiker.root.visible&&st.mode)rider()
 function frame(t){requestAnimationFrame(frame);const dt=Math.min(.05,(t-last)/1000||0);last=t;if(!ready||document.hidden||window.__manual)return;clock.t+=dt;sky.step();if(envT>0&&!sky.tiles&&sky.dm.uniforms.k.value>=1){envT=0;reflect(R,sky)}
   adapt(dt);
   if(st.mode&&!st.paused){const n=Math.max(1,Math.ceil(dt/.017));for(let i=0;i<n;i++)step(dt/n);camera(dt);hud(dt);let cd=1e3;for(const c of cowList){const d=c.position.distanceTo(pos);if(d<cd)cd=d}snd.update(dt,{speed:Math.abs(st.v),rolling:st.mode==='cart'||st.mode==='bike'?(st.mode==='cart'?1:.55)*(paved(pos.x,pos.z)?.4:1):0,brake:st.brk&&(st.mode==='cart'||st.mode==='bike')?1:0,cable:st.mode==='gondola'?1:st.mode==='flyer'||st.mode==='glider'?.8:0,cow:cd,quiet:st.mode==='gondola'&&st.view===1?1:0})}
-  else if(!st.mode){orbit+=dt*.012;titleCam()}
+  else if(st.mode){if($('#menu').hidden&&$('#mapw').hidden){st.free=0;camera(dt)}} // paused: the world stands still, the view can still be turned and zoomed
+  else{orbit+=dt*.012;titleCam()}
   render(dt)}
 // keep it smooth without touching resolution: thin out grass, then distant trees and shadow refresh
 const ad={t:0,n:0,lv:0};function adapt(dt){if(!st.mode||st.paused){ad.t=ad.n=0;return}ad.t+=dt;ad.n++;if(ad.t<1.5)return;const fps=ad.n/ad.t;ad.t=ad.n=0;if(fps<48&&ad.lv<4){ad.lv++;grass.density([1,.7,.48,.32,.2][ad.lv]);if(ad.lv===2)trees.to.R=Q.treeR*.72;if(ad.lv>=3){trees.to.K*=.7;terrain.r[2]=Math.max(terrain.r[1]*1.6,terrain.r[2]*.6)}}}

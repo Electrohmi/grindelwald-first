@@ -38,3 +38,5 @@
 - `tools/verge.py RAW web/data`: 항공사진에서 길가의 하얗게 뜬 자갈을 주변 풀 색으로 바꿈. 길가의 키 큰 풀은 `nature.py`의 `verge`
 - `tools/human.py`: 옷 주름을 노멀맵으로 굽고 배낭·헬멧·장갑을 만듦
 - 카트와 트로티바이크는 `settle()`이 바퀴마다 화면에 그려지는 땅(`ground`)에 맞춰 세움. 검사: `node tests/wheels.cjs` (mm, 음수면 파묻힘)
+- 배낭끈(`straps`)은 재킷 표면에 얹고 재킷과 같은 뼈 가중치를 써서 몸과 함께 휨. 배낭 등판은 재킷 모양에 맞춘 패드로 빈틈을 채움
+- 일시정지 중에도 화면을 밀어 둘러보고 확대할 수 있음. 검사: `node tests/pause.cjs`

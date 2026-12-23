@@ -38,7 +38,7 @@ const q4=new THREE.Quaternion(),q5=new THREE.Quaternion(),v0=new V3(),v1=new V3(
 const basis2=(l,u)=>{const x=l.clone().normalize(),z=new V3().crossVectors(x,u).normalize(),y=new V3().crossVectors(z,x);return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,y,z))};
 export class Rider{
   constructor(){this.root=new THREE.Group();this.in=new THREE.Group();this.root.add(this.in);this.in.add(MODELS.hiker);this.root.updateMatrixWorld(true);this.b={};this.rest={};const g=MODELS.hiker;g.traverse(o=>{if(o.isBone)this.b[o.name]=o;if(o.isSkinnedMesh)o.frustumCulled=false});
-    this.helmet=node(g,'helmet');this.hair=node(g,'hair');this.pack=node(g,'pack');g.traverse(o=>{if(o.isMesh&&o.material.name==='glove')this.glove=o;if(o.isMesh&&o.material.name==='skin')this.skin=o.material});this.gloveM=this.glove.material;
+    this.helmet=node(g,'helmet');this.hair=node(g,'hair');this.pack=node(g,'pack');this.straps=node(g,'straps');g.traverse(o=>{if(o.isMesh&&o.material.name==='glove')this.glove=o;if(o.isMesh&&o.material.name==='skin')this.skin=o.material});this.gloveM=this.glove.material;
     for(const[k,o]of Object.entries(this.b))this.rest[k]={q:o.quaternion.clone(),p:o.getWorldPosition(new V3()),w:o.getWorldQuaternion(new THREE.Quaternion()),pw:o.parent.getWorldQuaternion(new THREE.Quaternion())};
     const R=this.rest;this.hip=R.pelvis.p.clone();this.side=['l','r'].map((s,i)=>{const p=k=>R[k+'_'+s].p,f=p('middle_01').clone().sub(p('hand')),l=p('index_01').clone().sub(p('pinky_01'));return{s:i?-1:1,k:s,hand0:basis(f,l),shoulder:p('upperarm').clone()}});
     // curl the fingers round a bar: turn every joint about the knuckle line
@@ -48,8 +48,8 @@ export class Rider{
       this.loose['thumb_01_'+S.k]=[fw.clone(),sg(fw,th)*.38];this.loose['thumb_02_'+S.k]=[kn.clone(),e*.22];this.loose['thumb_03_'+S.k]=[kn.clone(),e*.18];
       for(const f of['index','middle','ring','pinky'])for(let i=1;i<4;i++)this.curl[`${f}_0${i}_${S.k}`]=[kn.clone(),e*[1.05,1.15,.7][i-1]];this.curl['thumb_01_'+S.k]=[fw.clone(),sg(fw,th)*.45];this.curl['thumb_02_'+S.k]=[kn.clone(),e*.3]}
     this.o={};this.pose('stand')}
-  gear(h){this.helmet.visible=h;this.hair.visible=!h;this.glove.material=h?this.gloveM:this.skin}
-  pose(n){this.kind=n;this.pack.visible=n==='stand'||n==='bike'}
+  gear(h){this.helmet.visible=h;this.glove.material=h?this.gloveM:this.skin}
+  pose(n){this.kind=n;this.pack.visible=this.straps.visible=n==='stand'||n==='bike'}
   /** turn a bone about an axis given in the rest pose of the body; carries its parents' motion */
   bend(k,ax,an){const r=this.rest[k];q.setFromAxisAngle(ax,an);q2.copy(r.pw).invert();this.b[k].quaternion.premultiply(q3.copy(q2).multiply(q).multiply(r.pw))}
   /** two-bone IK in world space */

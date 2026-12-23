@@ -8,7 +8,7 @@ export async function loadModels(prog){const L=new GLTFLoader().register(p=>{p.t
   await Promise.all(FILES.map(async f=>{const r=await fetch(`models/${f}.json`);if(!r.ok)throw new Error(f);const t=atob((await r.json()).glb),u=new Uint8Array(t.length);for(let i=0;i<t.length;i++)u[i]=t.charCodeAt(i);const b=u.buffer;prog&&prog({bytes:b.byteLength});const g=await L.parseAsync(b,'');const seen=new Map();
     g.scene.traverse(o=>{if(!o.isMesh)return;o.castShadow=o.receiveShadow=true;if(!seen.has(o.material))seen.set(o.material,dress(o.material));o.material=seen.get(o.material);if(o.material.transparent)o.castShadow=false});g.scene.updateMatrixWorld(true);MODELS[f]=g.scene}))}
 function dress(m){if(m.name==='hair'||m.name==='brow'){m.alphaTest=m.name==='brow'?.12:.45;m.transparent=false;m.side=THREE.DoubleSide;m.depthWrite=true}if(m.name==='glass'){m.transparent=true;m.depthWrite=false;m.side=THREE.DoubleSide;m.envMapIntensity=1.5}else m.envMapIntensity=m.metalness>.4?.95:.38;
-  if(m.name==='skin'||m.name==='suit')m.envMapIntensity=.25;shiny.push(m);return env(m,{key:'glb'})}
+  if(m.name==='skin'||m.name==='suit'||m.name==='glove'||m.name.startsWith('pack'))m.envMapIntensity=.25;shiny.push(m);return env(m,{key:'glb'})}
 /** reflections: a small blurred copy of the current sky, refreshed when the sun moves */
 let pm,old;export function reflect(R,sky){pm??=new THREE.PMREMGenerator(R);const s=new THREE.Scene(),t=R.toneMapping;R.toneMapping=THREE.NoToneMapping;const m=new THREE.Mesh(sky.mesh.geometry,sky.mesh.material);m.frustumCulled=false;s.add(m);const g=new THREE.Mesh(new THREE.CircleGeometry(600,24).rotateX(-Math.PI/2).translate(0,-30,0),new THREE.MeshBasicMaterial({color:0x46553a}));s.add(g);
   const rt=pm.fromScene(s,0,.5,2000);R.toneMapping=t;for(const x of shiny)x.envMap=rt.texture;old?.dispose();old=rt}
@@ -38,7 +38,7 @@ const q4=new THREE.Quaternion(),q5=new THREE.Quaternion(),v0=new V3(),v1=new V3(
 const basis2=(l,u)=>{const x=l.clone().normalize(),z=new V3().crossVectors(x,u).normalize(),y=new V3().crossVectors(z,x);return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,y,z))};
 export class Rider{
   constructor(){this.root=new THREE.Group();this.in=new THREE.Group();this.root.add(this.in);this.in.add(MODELS.hiker);this.root.updateMatrixWorld(true);this.b={};this.rest={};const g=MODELS.hiker;g.traverse(o=>{if(o.isBone)this.b[o.name]=o;if(o.isSkinnedMesh)o.frustumCulled=false});
-    this.helmet=node(g,'helmet');this.hair=node(g,'hair');this.pack=node(g,'pack');
+    this.helmet=node(g,'helmet');this.hair=node(g,'hair');this.pack=node(g,'pack');g.traverse(o=>{if(o.isMesh&&o.material.name==='glove')this.glove=o;if(o.isMesh&&o.material.name==='skin')this.skin=o.material});this.gloveM=this.glove.material;
     for(const[k,o]of Object.entries(this.b))this.rest[k]={q:o.quaternion.clone(),p:o.getWorldPosition(new V3()),w:o.getWorldQuaternion(new THREE.Quaternion()),pw:o.parent.getWorldQuaternion(new THREE.Quaternion())};
     const R=this.rest;this.hip=R.pelvis.p.clone();this.side=['l','r'].map((s,i)=>{const p=k=>R[k+'_'+s].p,f=p('middle_01').clone().sub(p('hand')),l=p('index_01').clone().sub(p('pinky_01'));return{s:i?-1:1,k:s,hand0:basis(f,l),shoulder:p('upperarm').clone()}});
     // curl the fingers round a bar: turn every joint about the knuckle line
@@ -48,7 +48,7 @@ export class Rider{
       this.loose['thumb_01_'+S.k]=[fw.clone(),sg(fw,th)*.38];this.loose['thumb_02_'+S.k]=[kn.clone(),e*.22];this.loose['thumb_03_'+S.k]=[kn.clone(),e*.18];
       for(const f of['index','middle','ring','pinky'])for(let i=1;i<4;i++)this.curl[`${f}_0${i}_${S.k}`]=[kn.clone(),e*[1.05,1.15,.7][i-1]];this.curl['thumb_01_'+S.k]=[fw.clone(),sg(fw,th)*.45];this.curl['thumb_02_'+S.k]=[kn.clone(),e*.3]}
     this.o={};this.pose('stand')}
-  gear(h){this.helmet.visible=h;this.hair.visible=!h;}
+  gear(h){this.helmet.visible=h;this.hair.visible=!h;this.glove.material=h?this.gloveM:this.skin}
   pose(n){this.kind=n;this.pack.visible=n==='stand'||n==='bike'}
   /** turn a bone about an axis given in the rest pose of the body; carries its parents' motion */
   bend(k,ax,an){const r=this.rest[k];q.setFromAxisAngle(ax,an);q2.copy(r.pw).invert();this.b[k].quaternion.premultiply(q3.copy(q2).multiply(q).multiply(r.pw))}

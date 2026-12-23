@@ -37,7 +37,7 @@ def tussock(name,seed,blades,spread,seg,wide,seeds=0,herbs=0):
     res[name]=dict(p=[round(float(c),4) for v in V for c in v],n=[round(float(c),3) for v in N for c in v],b=[round(b,2) for b in B],i=[int(c) for f in F for c in f]); print(name,'tris',len(F),'verts',len(V))
     me=bpy.data.meshes.new(name); me.from_pydata([P(*v) for v in V],[],F); return obj(me,mat('grass',0x7d9a34,.6),name)
 # *_l: the same clump with straight blades, for everything more than a few metres away
-O=[tussock('fescue',3,30,.24,2,.021),tussock('meadow',8,24,.30,2,.024,2,3),tussock('sward',12,13,.62,1,.030),tussock('fescue_l',3,22,.24,1,.028),tussock('meadow_l',8,18,.30,1,.032),tussock('far',21,5,.56,1,.040)]
+O=[tussock('fescue',3,30,.24,2,.021),tussock('meadow',8,24,.30,2,.024,2,3),tussock('sward',12,13,.62,1,.030),tussock('fescue_l',3,22,.24,1,.028),tussock('meadow_l',8,18,.30,1,.032),tussock('far',21,5,.56,1,.040),tussock('verge',31,13,.30,2,.022,1),tussock('verge_l',33,12,.34,1,.030)]
 # ---------- boulders: a block split along random joints, weathered edges, pitted faces; unit size, about a third sits in the ground
 def boulder(name,seed,flat,cuts,tris):
     r=random.Random(seed); bm=bmesh.new(); bmesh.ops.create_icosphere(bm,subdivisions=5,radius=1.)

@@ -1,4 +1,4 @@
-"""Rider: MPFB / MakeHuman body, rig and clothes (CC0 assets), recoloured; helmet and backpack modelled here."""
+"""Rider: MPFB / MakeHuman body, rig and clothes (CC0 assets), recoloured, with folds and seams baked into the cloth; helmet, gloves and trekking pack modelled here."""
 import sys,os,glob; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); from bl import *
 import numpy as np
 A,out,shot=os.path.abspath(sys.argv[1]),sys.argv[2],sys.argv[3]
@@ -8,7 +8,7 @@ from bl_ext.user_default.mpfb.services.humanservice import HumanService as H
 from bl_ext.user_default.mpfb.services.targetservice import TargetService as T
 d=T.get_default_macro_info_dict(); d.update(gender=1.0,age=.52,muscle=.60,weight=.47,height=.55,proportions=.8); d['race']={'asian':.55,'caucasian':.45,'african':0.}
 b=H.create_human(macro_detail_dict=d,scale=.1); f=lambda p:glob.glob(A+'/'+p)[0]; rig=H.add_builtin_rig(b,'game_engine')
-for p,t in [('clothes/male_casualsuit05/*.mhclo','Clothes'),('clothes/shoes01/*.mhclo','Clothes'),('hair/short02/*.mhclo','Hair'),('eyes/low-poly/*.mhclo','Eyes'),('eyebrows/eyebrow001/*.mhclo','Eyebrows')]: H.add_mhclo_asset(f(p),b,asset_type=t,subdiv_levels=0,material_type='MAKESKIN')
+for p,t in [('clothes/male_casualsuit05/*.mhclo','Clothes'),('clothes/shoes02/*.mhclo','Clothes'),('hair/short02/*.mhclo','Hair'),('eyes/low-poly/*.mhclo','Eyes'),('eyebrows/eyebrow001/*.mhclo','Eyebrows')]: H.add_mhclo_asset(f(p),b,asset_type=t,subdiv_levels=0,material_type='MAKESKIN')
 def img(path,size,fn=None,name='t',alpha=False):
     im=bpy.data.images.load(path); im.scale(size,size); a=np.array(im.pixels[:],'f').reshape(size,size,4)
     if fn: a=fn(a)
@@ -27,8 +27,11 @@ def suit(a):
     sh=np.stack([.16+.10*r,.17+.10*r,.20+.10*r],-1); o[shirt,:3]=sh[shirt]
     L=(.35*r+.45*g+.2*bb); pt=np.stack([.05+.36*L,.055+.36*L,.065+.38*L],-1); o[jeans,:3]=pt[jeans]; return np.clip(o,0,1)
 c=A+'/clothes/male_casualsuit05/male_casualsuit05_'
-M={'suit':tmat('suit',img(c+'diffuse.png',1024,suit,'suit'),.82,nor=img(c+'normal.png',512,None,'suitn')),
- 'shoes':tmat('shoes',img(f('clothes/shoes01/*diffuse.png'),256,lambda a:np.concatenate([a[...,:3]*[.62,.55,.5],a[...,3:]],-1),'shoes'),.7),
+AO_=np.array(bpy.data.images.load(c+'ao.png').pixels[:],'f'); n_=int((len(AO_)/4)**.5); AO_=AO_.reshape(n_,n_,4)[...,:1]
+def suit2(a):
+    o=suit(a); k=a.shape[0]; ix=(np.arange(k)*n_//k); o[...,:3]*=.35+.65*AO_[ix][:,ix]; return o
+M={'suit':tmat('suit',img(c+'diffuse.png',2048,suit2,'suit'),.80,nor=img(c+'normal.png',1024,None,'suitn')),
+ 'shoes':tmat('shoes',img(f('clothes/shoes02/*diffuse.png'),512,lambda a:np.concatenate([a[...,:3]*[.62,.56,.50],a[...,3:]],-1),'shoes'),.7),
  'hair':tmat('hair',img(f('hair/short02/*diffuse.png'),512,lambda a:np.concatenate([a[...,:3]*[.42,.36,.33],a[...,3:]],-1),'hair',True),.6,True),
  'eye':tmat('eye',img(f('eyes/materials/brown*.png'),128,None,'eye'),.15),'brow':tmat('brow',img(f('eyebrows/eyebrow001/*.png'),128,None,'brow',True),.8,True),
  'skin':tmat('skin',img(f('skins/young_asian_male/*diffuse*.png'),1024,None,'skin'),.55)}
@@ -41,6 +44,49 @@ for o in [o for o in bpy.data.objects if o.type=='MESH']:
         keep={x.name for x in rig.data.bones}
         for g in [g for g in o.vertex_groups if g.name not in keep]: o.vertex_groups.remove(g)
 rig.name='rig'
+for v in bpy.data.objects['shoes'].data.vertices: # same sole height as the machines expect
+    w=bpy.data.objects['shoes'].matrix_world; q=w@v.co
+    if q.z<.05: q.z=.05-(.05-q.z)*.79; v.co=w.inverted()@q
+# ---- cloth: folds gather at elbows, knees, waist and ankles; run round sleeves and trouser legs; baked to a normal map and a little dirt in the valleys
+so=bpy.data.objects['suit']; me=so.data; BP=lambda n:rig.matrix_world@rig.data.bones[n].head_local
+co=np.array([so.matrix_world@v.co for v in me.vertices]); wc=np.zeros_like(co); fm=np.full(len(co),.30); W0=np.full(len(co),1e-3); acc=co*[9,9,17]*1e-3
+for s in'lr':
+    for a_,b_,w_,amp in(('upperarm_','lowerarm_',.13,.55),('lowerarm_','hand_',.11,.75),('thigh_','calf_',.17,.45),('calf_','foot_',.15,.60)):
+        p0,p1=np.array(BP(a_+s)),np.array(BP(b_+s)); ax=(p1-p0)/np.linalg.norm(p1-p0); q=co-p0; l=q@ax; L_=np.linalg.norm(p1-p0); dd=np.linalg.norm(q-np.clip(l,0,L_)[:,None]*ax,axis=1); w=np.clip(1.25-dd/w_,0,1)**2; w[(l<-.02)&(a_ in('upperarm_','thigh_'))]*=.2
+        acc+=w[:,None]*(co*7+np.outer(l,ax)*17); W0+=w; fm=fm*(1-w)+w*amp
+    for n_b,R_,g_ in(('lowerarm_',.11,.75),('calf_',.14,.7),('foot_',.17,.65),('thigh_',.13,.5)):
+        fm+=g_*np.exp(-(np.linalg.norm(co-np.array(BP(n_b+s)),axis=1)/R_)**2)
+fm+=.55*np.exp(-((co[:,2]-1.0)/.07)**2)*(abs(co[:,0])<.24); acc/=W0[:,None]
+A1=me.attributes.new('wc','FLOAT_VECTOR','POINT'); A1.data.foreach_set('vector',acc.astype('f').ravel()); A2=me.attributes.new('fm','FLOAT','POINT'); A2.data.foreach_set('value',np.clip(fm,0,1.3).astype('f'))
+m=M['suit']; nt=m.node_tree; N=nt.nodes; K=nt.links; bs=N['Principled BSDF']; dif=bs.inputs['Base Color'].links[0].from_node; nm=bs.inputs['Normal'].links[0].from_node; nm.inputs[0].default_value=1.6
+def nd_(t_,**k):
+    q=N.new(t_)
+    for a_,v_ in k.items(): setattr(q,a_,v_)
+    return q
+aw=nd_('ShaderNodeAttribute',attribute_name='wc'); af=nd_('ShaderNodeAttribute',attribute_name='fm')
+z1=nd_('ShaderNodeTexNoise'); z1.inputs['Scale'].default_value=1.; z1.inputs['Detail'].default_value=3.; z1.inputs['Roughness'].default_value=.45; z1.inputs['Distortion'].default_value=.9; K.new(aw.outputs['Vector'],z1.inputs['Vector'])
+def ma(op,a_,b_):
+    q=nd_('ShaderNodeMath',operation=op)
+    for i_,x in enumerate((a_,b_)):
+        if hasattr(x,'links'): K.new(x,q.inputs[i_])
+        elif x is not None: q.inputs[i_].default_value=x
+    return q.outputs[0]
+rid=ma('SUBTRACT',1.,ma('MULTIPLY',ma('ABSOLUTE',ma('SUBTRACT',z1.outputs[0],.5),None),4.6)); hh=ma('MULTIPLY',ma('POWER',ma('MAXIMUM',rid,0.),1.5),af.outputs['Fac'])
+bu=nd_('ShaderNodeBump'); bu.inputs['Strength'].default_value=1.; bu.inputs['Distance'].default_value=.0085; K.new(hh,bu.inputs['Height']); K.new(nm.outputs[0],bu.inputs['Normal']); K.new(bu.outputs[0],bs.inputs['Normal'])
+mx=nd_('ShaderNodeMix',data_type='RGBA',blend_type='MULTIPLY'); mx.inputs[0].default_value=1.; K.new(dif.outputs[0],mx.inputs[6]); g_=ma('ADD',ma('MULTIPLY',hh,.42),.70); cb=nd_('ShaderNodeCombineColor'); [K.new(g_,cb.inputs[i_]) for i_ in range(3)]; K.new(cb.outputs[0],mx.inputs[7]); K.new(mx.outputs[2],bs.inputs['Base Color'])
+sc=bpy.context.scene; sc.render.engine='CYCLES'; sc.cycles.device='CPU'; sc.cycles.samples=4; sc.render.bake.margin=8; res_={}
+bpy.ops.object.select_all(action='DESELECT'); so.select_set(True); bpy.context.view_layer.objects.active=so
+for t_,sz in(('NORMAL',1024),('DIFFUSE',2048)):
+    im_=bpy.data.images.new('b'+t_,sz,sz); im_.colorspace_settings.name='Non-Color' if t_=='NORMAL' else 'sRGB'; q=nd_('ShaderNodeTexImage',image=im_); N.active=q; bpy.ops.object.bake(type=t_,pass_filter={'COLOR'} if t_=='DIFFUSE' else set()); im_.file_format='PNG'; im_.pack(); res_[t_]=im_; N.remove(q)
+M['suit']=tmat('suit',res_['DIFFUSE'],.80,nor=res_['NORMAL']); me.materials.clear(); me.materials.append(M['suit']); m.name='old'; M['suit'].name='suit'
+for a_ in('wc','fm'): me.attributes.remove(me.attributes[a_])
+# riding gloves: the hands, a touch thicker, in their own material
+sk_=bpy.data.objects['skin']; vg={g.index for g in sk_.vertex_groups if g.name.split('_')[0] in('hand','index','middle','ring','pinky','thumb')}; hv=np.array([sum(g.weight for g in v.groups if g.group in vg) for v in sk_.data.vertices])
+GL=mat('glove',0x1b1d20,.78); sk_.data.materials.append(GL); nrm=[v.normal.copy() for v in sk_.data.vertices]
+for q in sk_.data.polygons:
+    if min(hv[i_] for i_ in q.vertices)>.5: q.material_index=1
+for v,n_v,w in zip(sk_.data.vertices,nrm,hv):
+    if w>.6: v.co+=n_v*.0014/max(1e-6,sk_.matrix_world.to_scale().x)
 def low(o): return min((o.matrix_world@v.co).z for v in o.data.vertices)
 print('SOLE',low(bpy.data.objects['shoes']))
 W=bpy.data.objects; hd=W['hair']; vs=[hd.matrix_world@v.co for v in hd.data.vertices]; lo=[min(v[i] for v in vs) for i in range(3)]; hi=[max(v[i] for v in vs) for i in range(3)]; print('HAIR',lo,hi)
@@ -52,29 +98,52 @@ HC=mat('helmet',0xe8eaea,.28); HK=mat('hblack',0x15171a,.55)
 def sph(u,v,g=1.):
     a=u*2*math.pi; t=v*math.pi/2; r=math.sin(t)**.86 if v>0 else 0; yb=base+(.014 if math.cos(a)>0 else .026)*math.cos(a)-.010*math.sin(a)**2
     return (cx+RX*g*r*math.sin(a),yb+(top+(g-1)*.12-yb)*math.cos(t)**.92,-(cy)+RY*g*r*math.cos(a))
-h=[grid(lambda u,v:sph(u,v*.98+.02),48,14,HC,.010,0,True)]
-from mathutils.bvhtree import BVHTree
-hb=BVHTree.FromPolygons([v.co for v in h[0].data.vertices],[q.vertices[:] for q in h[0].data.polygons])
-for k in range(-2,3):
-    if k==0: spans=((.26,.42),(.48,.66)) 
-    else: spans=((.30,.47),(.53,.72))
-    for a0,a1 in spans:
-        def sl(u,v,k=k,a0=a0,a1=a1):
-            z=(cy*-1)+RY*1.012*math.cos(math.pi*(a0+(a1-a0)*v)); y=0; x=cx+(k*.034+(u-.5)*.013*math.sin(math.pi*v)); r=hb.ray_cast(Vector((x,-z,3)),Vector((0,0,-1))); return (x,(r[0].z if r[0] else base)+.0012,z)
-        h.append(grid(sl,3,9,HK))
+# five long vents a side cut deep into the shell between smooth ribs, dark liner showing through
+def vent(u,v):
+    p=sph(u,v); z=(p[2]+cy)/RY; th=math.degrees(math.atan2((p[0]-cx)/RX,max(.02,(p[1]-base)/(top-base)))); e=0.
+    for q,zc,L_ in((0,.44,.26),(0,-.14,.24),(0,-.62,.17),(27,.40,.34),(27,-.38,.36),(53,.34,.36),(53,-.42,.34)):
+        a=abs(abs(th)-q)/(8.5*(1-.35*abs(z))); b=abs(z-zc)/L_; e=max(e,1-(a**2.2+b**2.6)**.5)
+    return min(1.,max(0.,e/.30)) if v<.93 else 0.
+def shell(u,v):
+    v=v*.98+.02; e=vent(u,v); e=e*e*(3-2*e); rib=.006*max(0,1-v)**.5; p=sph(u,v,1.012+rib-.115*e); return p
+sh=grid(shell,200,84,HC,0,0,True)
+sh.data.materials.append(HK)
+for q in sh.data.polygons:
+    k=q.index; u=(k//83+.5)/200; v=(k%83+.5)/83*.98+.02; q.material_index=0 # the liner shows where the shell dips below it
+m_=sh.modifiers.new('d','DECIMATE'); m_.ratio=.30; h=[smooth(apply(sh),50)]
+h.append(grid(lambda u,v:sph(u,v*.98+.02,.965),40,10,HK,0,0,True))
+for s in(1,-1): h.append(tube([sph(.5+s*x,.99,1.0) if x<.12 else sph(.5+s*x,1,.97) for x in(.22,.14,.05)]+[(cx+s*.012,base-.052,-cy-RY*.93)],.006,HK,6,2))
+h.append(box(.05,.022,.012,cx,base-.052,-cy-RY*.95,HK,.004))
 rim=[sph(i/36,1,1.012) for i in range(36)]; h.append(tube(rim,.0055,HK,2,2,True))
 for s in(1,-1): h+=[tube([(s*(RX-.004),base-.004,-cy+.035),(s*(RX-.018),base-.075,-cy+.030),(s*.045,base-.150,-cy+.055),(0,base-.160,-cy+.062)],.0042,HK,8,1),tube([(s*(RX-.004),base-.006,-cy-.045),(s*(RX-.016),base-.066,-cy+.020)],.0042,HK,5,1)]
 hel=group('helmet',h)
-# day pack: lofted shell, lid, pockets, straps hugging the jacket
-B=max(v.y for v in bk); PK=mat('pack',0x26364a,.85); PD=mat('packd',0x151b24,.9); PA=mat('packa',0xd8a01c,.7)
-def pk(u,v):
-    a=u*2*math.pi; pr=[(0,.80,.70),(.10,.97,.95),(.45,1,1),(.80,.93,.86),(1,.72,.55)]; i=max(j for j in range(4) if pr[j][0]<=v+1e-9); q=(v-pr[i][0])/(pr[i+1][0]-pr[i][0]); w=pr[i][1]*(1-q)+pr[i+1][1]*q; dd=pr[i][2]*(1-q)+pr[i+1][2]*q
-    se=lambda t:math.copysign(abs(t)**.62,t); return (.142*w*se(math.sin(a)),1.00+.44*v,-B-.012-.085*(1+se(math.cos(a)-0)*1)*dd)
-p=[grid(pk,28,14,PK,0,1,True)]
-def cap(v,y): return grid(lambda u,w:(lambda q:(q[0]*w,q[1]+(1-w)*y,(q[2]+B+.09)*w-B-.09))(pk(u,v)),28,4,PK,0,0,True)
-p+=[cap(1,.03),cap(0,-.01)]
-p.append(grid(lambda u,v:(.128*(u*2-1)*(1-.12*v),1.05+.20*v,-B-.178-.030*math.sin(math.pi*u)**.5*math.sin(math.pi*min(1,v*.9+.08))**.6),13,9,PD,.004,1)); p.append(tube([(-.11,1.245,-B-.186),(0,1.255,-B-.196),(.11,1.245,-B-.186)],.004,PA,8,1)); p.append(tube([(-.10,1.375,-B-.155),(0,1.385,-B-.172),(.10,1.375,-B-.155)],.004,PA,8,1)); p.append(tube([(-.03,1.44,-B-.05),(0,1.475,-B-.045),(.03,1.44,-B-.05)],.006,PD,8,2))
-for s in(1,-1): p.append(tube([(s*.135,1.10,-B-.08),(s*.150,1.18,-B-.09),(s*.135,1.27,-B-.08)],[.02,.036,.02],PD,6,3))
+# trekking pack: stuffed body with sagging cloth, lid, front pocket, side pockets with a bottle, webbing, buckles, rolled mat
+B=max(v.y for v in bk); PK=mat('pack',0x22262b,.88); PD=mat('packd',0x14171a,.92); PA=mat('packa',0xb5121a,.75); PB=mat('packb',0x3a4048,.5); PM=mat('packm',0x3d5a6b,.9)
+from mathutils import noise
+def wr(p,k=1.): q=Vector(p); return k*(.0045*noise.noise(q*21)+.0035*(1-abs(noise.noise(Vector((q.x*13,q.y*46,q.z*13)))*2.2)))
+def pk(u,v,X=.148,Y0=.985,H_=.47,D=.105,pr=((0,.78,.66),(.08,.95,.92),(.40,1,1),(.78,.96,.90),(1,.80,.70))):
+    a=u*2*math.pi; i=max(j for j in range(len(pr)-1) if pr[j][0]<=v+1e-9); q=(v-pr[i][0])/(pr[i+1][0]-pr[i][0]); q=q*q*(3-2*q); w=pr[i][1]*(1-q)+pr[i+1][1]*q; dd=pr[i][2]*(1-q)+pr[i+1][2]*q
+    se=lambda t,e=.58:math.copysign(abs(t)**e,t); pz=max(0,math.cos(a)); n=wr((math.sin(a),v*.47,math.cos(a)*.2))*(1 if pz>.1 or abs(math.sin(a))>.7 else .3)
+    # cinched where the two compression straps cross
+    c=.010*sum(math.exp(-((v-x)/.035)**2) for x in(.33,.70)); return ((X*w-c+n)*se(math.sin(a)),Y0+H_*v,-B-.012-(D*(1+se(math.cos(a)))-c*(pz>0)+n*pz)*dd)
+p=[grid(pk,56,34,PK,0,0,True)]
+def cap(v,y,f=pk,m=None): return grid(lambda u,w:(lambda q:(q[0]*w,q[1]+(1-w*w)*y,(q[2]+B+.11)*w-B-.11))(f(u,v)),40,5,m or PK,0,0,True)
+p+=[cap(1,.02),cap(0,-.012)]
+lid=lambda u,v:pk(u,v,.150,1.462,.085,.118,((0,.90,.92),(.25,1.02,1.04),(.7,.98,.98),(1,.74,.72))); p+=[grid(lid,48,9,PK,0,0,True),cap(1,.014,lid),cap(0,-.004,lid)]
+zb=-B-.012-.21
+p.append(grid(lambda u,v:(.112*(u*2-1)*(1-.10*v),1.03+.27*v+.010*math.cos(math.pi*(u-.5)),zb-.002-.036*math.sin(math.pi*u)**.45*math.sin(math.pi*min(1,v*.86+.10))**.55-wr((u,v*.4,3),1.3)),24,18,PD,.004,0))
+p.append(tube([(-.105,1.297,zb-.010),(0,1.305,zb-.026),(.105,1.297,zb-.010)],.0042,PA,8,1))
+for y in(1.14,1.315):   # compression webbing right round, with buckles
+    w_=[(s_*.150,y,-B-.05) for s_ in(-1,)]+[(-.146,y,zb+.05),(-.10,y,zb-.004),(0,y,zb-(.040 if y<1.3 else .006)),(.10,y,zb-.004),(.146,y,zb+.05),(.150,y,-B-.05)]
+    p.append(grid(lambda u,v,w_=w_:(lambda q,f:tuple(q[0][a]*(1-f)+q[1][a]*f+(0,(u-.5)*.018,0)[a] for a in range(3)))((w_[min(5,int(v*6))],w_[min(6,int(v*6)+1)]),v*6-min(5,int(v*6))),2,25,PB,.003,0)); p.append(box(.030,.024,.010,.060,y,zb-(.036 if y<1.3 else .012),PD,.003))
+for s in(1,-1):
+    p.append(grid(lambda u,v,s=s:(s*(.139+.036*math.sin(math.pi*u)**.5*(1-.25*v)),1.00+.17*v,-B-.045-.13*u),12,8,PD,.005,0))          # side pocket
+    p.append(box(.020,.20,.006,s*.052,1.455,zb-.018,PB,.002,rx=.25)); p.append(box(.028,.030,.011,s*.052,1.415,zb-.016,PD,.004))     # lid straps
+    p.append(grid(lambda u,v,s=s:(s*(.085+.085*v),1.005+(u-.5)*(.085-.035*v)-.010*v,-B-.03+.075*v+.03*v*v),4,8,PD,.014,1))                # hip belt wings
+p.append(tube([(.172,1.03,-B-.11),(.172,1.20,-B-.11)],.033,PM,1,6,bez=False)); p.append(tube([(.172,1.20,-B-.11),(.172,1.232,-B-.11)],.021,PD,1,5,bez=False))
+p.append(tube([(-.150,.955,-B-.118),(.150,.955,-B-.118)],.050,PM,1,8,bez=False))
+for s in(1,-1): p.append(tube([(s*.085,.955+.054*math.cos(a),-B-.118+.054*math.sin(a)) for a in np.linspace(0,2*math.pi,13)[:-1]],.0045,PB,2,1,True)); p.append(tube([(s*.150,.955+.012*k*math.cos(k*2.),-B-.118+.012*k*math.sin(k*2.)) for k in np.linspace(.4,3.9,22)],.0022,PD,1,1,bez=False))
+p.append(tube([(-.03,1.46,-B-.03),(0,1.50,-B-.028),(.03,1.46,-B-.03)],.006,PD,8,2))
 # straps: cast against the jacket so they lie on the cloth
 from mathutils.bvhtree import BVHTree
 sm=W['suit'].data; bv=BVHTree.FromPolygons([W['suit'].matrix_world@v.co for v in sm.vertices],[q.vertices[:] for q in sm.polygons])
@@ -88,7 +157,7 @@ for s in(1,-1):
     def ribbon(u,v,P1=P1):
         t=v*(len(P1)-1); i=min(int(t),len(P1)-2); f=t-i; g=lambda k:P1[max(0,min(len(P1)-1,k))]; c=[.5*((2*g(i)[a])+(-g(i-1)[a]+g(i+1)[a])*f+(2*g(i-1)[a]-5*g(i)[a]+4*g(i+1)[a]-g(i+2)[a])*f*f+(-g(i-1)[a]+3*g(i)[a]-3*g(i+1)[a]+g(i+2)[a])*f**3) for a in range(3)]; return (c[0]+(u-.5)*.042,c[1],c[2])
     p.append(grid(ribbon,3,34,PD,.009,1))
-pack=group('pack',p); ao([hel,pack],32,.12,.45)
+pack=group('pack',p); [setattr(q,'use_smooth',True) for q in hel.data.polygons]; ao([hel,pack],24,.10,.30)
 def bind(o,bone):
     mw=o.matrix_world.copy(); o.parent=rig; o.parent_type='BONE'; o.parent_bone=bone; bpy.context.view_layer.update(); o.matrix_world=mw
 bind(hel,'head'); bind(pack,'spine_03'); bpy.context.view_layer.update()

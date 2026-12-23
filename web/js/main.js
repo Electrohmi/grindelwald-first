@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {V3,U,W,load,tex,height,roadDist,paved,Terrain,farRing,bakeShade,Sky,sunDir} from './world.js';
+import {V3,U,W,load,tex,height,ground,roadDist,paved,Terrain,farRing,bakeShade,Sky,sunDir} from './world.js';
 import {Trees,Grass,rocks,cullProps} from './veg.js';
 import {buildings,cableway,zipline,gliderLine,fences,cows,signpost,Track,cabin,v3,guard,edge,FENCE} from './build.js';
 import {loadModels,reflect,Rider,Cart,Bike,Harness,Eagle,ANKLE,onBar,MODELS} from './models.js';
@@ -10,9 +10,9 @@ const $=s=>document.querySelector(s),P=new URLSearchParams(location.search);
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('gf.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('gf.'+k,JSON.stringify(v))}catch{}}};
 // ---- quality: chosen from the device, changeable in settings
 const touch=matchMedia('(pointer:coarse)').matches,small=Math.min(screen.width,screen.height)<600;
-const PRE={low:{photo:512,photoM:1024,ridge:[1300,7000,14500],nearLod:20,lod:150,sky:1024,grass:12000,turf:4000,nearTrees:160,treeR:42,branches:80,shadow:1024,dpr:1.25,treeK:.6,grassShadow:false,msaa:true},
-  mid:{photo:512,photoM:2048,ridge:[1600,8500,17000],nearLod:26,lod:200,sky:1536,grass:24000,turf:10000,nearTrees:320,treeR:58,branches:110,shadow:1536,dpr:1.6,treeK:.8,grassShadow:true,msaa:true},
-  high:{photo:1024,photoM:2048,ridge:[3200,11000,22000],nearLod:34,lod:260,sky:2048,grass:48000,turf:16000,nearTrees:560,treeR:80,branches:150,shadow:2048,dpr:2,treeK:1,grassShadow:true,msaa:true}};
+const PRE={low:{photo:512,photoM:1024,ridge:[1300,7000,14500],nearLod:20,lod:150,sky:2048,grass:12000,turf:4000,nearTrees:160,treeR:42,branches:80,shadow:1024,dpr:1.25,treeK:.6,grassShadow:false,msaa:true},
+  mid:{photo:512,photoM:2048,ridge:[1600,8500,17000],nearLod:26,lod:200,sky:3072,grass:24000,turf:10000,nearTrees:320,treeR:58,branches:110,shadow:1536,dpr:1.6,treeK:.8,grassShadow:true,msaa:true},
+  high:{photo:1024,photoM:2048,ridge:[3200,11000,22000],nearLod:34,lod:260,sky:4096,grass:48000,turf:16000,nearTrees:560,treeR:80,branches:150,shadow:2048,dpr:2,treeK:1,grassShadow:true,msaa:true}};
 let qName=P.get('q')||store.get('q','auto');if(!PRE[qName])qName='auto';const Q={...PRE[qName==='auto'?(small?'low':touch?'mid':'high'):qName]};if(P.has('dpr'))Q.dpr=+P.get('dpr');if(P.has('sky'))Q.sky=+P.get('sky');
 
 const canvas=$('#c');let R;
@@ -89,8 +89,13 @@ function drive(dt,rd,o){const T=rd.T,man=Math.max(-1,Math.min(1,key.l-key.r+(key
 
 /** how far one can walk to either side of the middle of the path: [valley side, rock side] */
 function roam(s){if(st.short){const D=walkT.short.deck,k=Math.max(0,Math.min(1,(D-2.5-s)/2));return[-.46-.44*k,.46+.44*k]}const k=Math.max(0,Math.min(1,(W.cliff.sec[0]-1.5-s)/3));return[-.46-.74*k,.46+.74*k]}
+/** stand the vehicle on its wheels: every tyre touches the ground as drawn; pos keeps to the smooth line of the road so the view stays calm */
+function settle(v){const R=v.root,s=Math.sin(st.head),c=Math.cos(st.head);if(!v.tyre){R.position.set(0,0,0);R.rotation.set(0,0,0);R.updateMatrixWorld(true);v.tyre=v.w.map(([o,r])=>{const p=o.getWorldPosition(new V3());return{x:p.x,z:p.z,r}})}
+  for(const t of v.tyre){const X=pos.x+c*t.x+s*t.z,Z=pos.z-s*t.x+c*t.z;t.h=-1e9;for(let k=-4;k<=4;k++){const a=k*.12,e=Math.sin(a)*t.r;t.h=Math.max(t.h,ground(X+s*e,Z+c*e)+t.r*(Math.cos(a)-1))}}
+  const F=v.tyre.filter(t=>t.z>0),B=v.tyre.filter(t=>t.z<=0),av=(L,k)=>L.reduce((a,t)=>a+t[k],0)/L.length,zf=av(F,'z'),zb=av(B,'z'),hb=av(B,'h'),g=(av(F,'h')-hb)/(zf-zb),an=Math.atan(g),y=hb-zb*g+av(v.tyre,'r')*(1-Math.cos(an));
+  R.position.set(pos.x,y,pos.z);R.rotation.order='YXZ';R.rotation.set(-an,st.head,B.length>1?Math.atan((B[0].h-B[1].h)/(B[0].x-B[1].x)):0);const d=y-pos.y;st.oy=st.snap||st.oy==null?d:st.oy+(d-st.oy)*.06;pos.y+=st.oy}
 function step(dt,force){const m=st.mode;if(!m)return;const w=dt*(m==='gondola'?st.warp:1);
-  if(m==='cart'||m==='bike'){const rd=roads[m],C=m==='cart'?{g:.62,roll:.28,drag:.0052,brake:5.6,lock:.62,soft:7.5,base:1.32,quick:3.4,grip:8.6,half:.62,long:1.0}:{g:.60,roll:.14,drag:.0052,brake:5,lock:.66,soft:6.6,base:1.47,quick:3.2,grip:8.0,half:.36,long:.95,kick:1};drive(dt,rd,C);const v=m==='cart'?cart:bike;v.root.position.copy(pos);v.root.rotation.set(0,0,0);v.root.rotation.order='YXZ';v.root.rotation.y=st.head;v.root.rotation.x=-st.grade;
+  if(m==='cart'||m==='bike'){const rd=roads[m],C=m==='cart'?{g:.62,roll:.28,drag:.0052,brake:5.6,lock:.62,soft:7.5,base:1.32,quick:3.4,grip:8.6,half:.62,long:1.0}:{g:.60,roll:.14,drag:.0052,brake:5,lock:.66,soft:6.6,base:1.47,quick:3.2,grip:8.0,half:.36,long:.95,kick:1};drive(dt,rd,C);const v=m==='cart'?cart:bike;settle(v);
     const la=st.yawv*st.v;st.lean=damp(st.lean,Math.max(-.46,Math.min(.46,m==='cart'?la*.011:Math.atan(la/9.81)*.82)),7,dt);
     v.body.position.y=st.bump*(m==='cart'?1:.7);if(m==='cart'){v.body.rotation.z=st.lean*.35+st.bump*.8}else v.root.rotation.z=-st.lean;
     const k=m==='bike'&&st.kick&&st.v<7.4;st.kk=damp(st.kk||0,k?1:0,k?9:6,dt);if(st.kk>.02)st.ph+=dt*(5.2+st.v*.25);v.set(st.v*dt,m==='cart'?st.wheel*1.15:st.wheel*1.1);st.sm=damp(st.sm||0,st.steer,5,dt)}

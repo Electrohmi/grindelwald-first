@@ -16,7 +16,7 @@
 - `tests/shot.cjs` 장면 촬영, `play.cjs <활동> [perf]` 전 구간 자동 주행과 100 m별 부하, `cost.cjs` 항목별 부하, `ui.cjs` 조작 테스트, `play.cjs <활동> pilot` 자동 주행 옵션, `pop.cjs <활동> <거리>` 나무 튐 검사
 
 출처: © swisstopo (swissALTI3D, swissSURFACE3D, SWISSIMAGE, swissTLM3D, VECTOR25), Mapzen Terrain Tiles / EU-DEM, Poly Haven (질감, fir_tree_01 가지, CC0), MakeHuman/MPFB (사람과 옷, CC0), CMU Graphics Lab Motion Capture Database
-- 조작: 왼쪽 아날로그 스틱(`key.ax`, `key.ay`), 오른쪽 동작 버튼. `ui.cjs out.jpg 3`이 스틱·지도 검사. `data/th_*.webp`는 여정 메뉴용 게임 화면
+- 조작: 왼쪽 아래 영역(`#pad`)에서 처음 닿은 곳이 중립인 플로팅 스틱(`key.ax`, `key.ay`; 탈것은 불감대와 완만한 곡선), 오른쪽 동작 버튼. `ui.cjs out.jpg 3`이 스틱·지도 검사. `data/th_*.webp`는 여정 메뉴용 게임 화면
 
 ## 도로 포장과 글라이더 역
 - `tools/pave.py`: swissTLM3D `belagsart`(100 포장, 200 비포장)로 `data/pave.png` 생성. 트로티바이크 구간은 전부 포장, 카트 길은 1.2~1.75 km만 포장. 아스팔트 알갱이는 해시라 반복 타일이 없음

@@ -67,8 +67,8 @@ async function photoArray(R,urls,size,cb){ // orthophoto tiles -> one texture ar
 export async function load(R,Q,prog){
   const[J,cl,gt]=await Promise.all(['world','cliff','gait'].map(async n=>{const r=await fetch(`data/${n}.json`);if(!r.ok)throw new Error(n);return r.json()}));Object.assign(W,J);W.cliff=cl;W.gait=gt;let got=0;const cb=n=>prog((got+=n)/18.2e6);
   const dim=Q.photo,cu=[],mu=[];for(let j=0;j<6;j++)for(let i=0;i<4;i++)cu.push(`data/c${i}_${j}.webp`);for(let j=0;j<2;j++)for(let i=0;i<2;i++)mu.push(`data/m${i}_${j}.webp`);
-  const [core,mid,far,mask,pave,trees,cc,mc]=await Promise.all([heights('core',J.core,cb),heights('mid',J.mid,cb),heights('far',J.far,cb),png('data/mask.png',cb),png('data/pave.png',cb),png('data/trees.png',cb),
-    photoArray(R,cu,dim,cb),photoArray(R,mu,dim*2,cb)]);
+  const [core,mid,far,,mask,pave,trees,cc,mc]=await Promise.all([heights('core',J.core,cb),heights('mid',J.mid,cb),heights('far',J.far,cb),heights('ring',{off:0,sc:8},cb).then(h=>{W.ring=h}),png('data/mask.png',cb),png('data/pave.png',cb),png('data/trees.png',cb),
+    photoArray(R,cu,dim,cb),photoArray(R,mu,Q.photoM,cb)]);
   for(const[i,j,h]of cl.post)core[j*CORE.w+i]=h; // the rock face mesh stands in front of these
   W.core=core;W.mid=mid;W.far=far;W.treesPng=trees;
   const m=new Uint8Array(mask.w*mask.h*4);for(let i=0,n=mask.w*mask.h;i<n;i++){m[i*4]=mask.d[i*3];m[i*4+1]=mask.d[i*3+1];m[i*4+2]=mask.d[i*3+2];m[i*4+3]=255}W.mask=m;
@@ -146,11 +146,12 @@ export class Terrain{
     for(let j=0;j<N;j++)for(let i=0;i<N;i++){const a=j*(N+1)+i;(i+j)&1?ix.push(a,a+N+1,a+1,a+1,a+N+1,a+N+2):ix.push(a,a+N+1,a+N+2,a,a+N+2,a+1)}
     g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(p.map((_,i)=>i%3===1?1:0),3));g.setIndex(ix);
     this.max=1200;this.node=new THREE.InstancedBufferAttribute(new Float32Array(this.max*4),4).setUsage(THREE.DynamicDrawUsage);g.setAttribute('aNode',this.node);this.g=g;
-    this.R=Q.lod;this.uR={value:this.R};
-    const uniforms={uR:this.uR,uPave:U.uPave,tGravel:{value:T.gravel},tGrass:{value:T.grass},tRock:{value:T.rock}};
+    // range of each level: from the third on (10 m between points, the survey's own spacing) they reach much further than near the viewer, so distant ridges keep their real outline
+    this.r=Array.from({length:9},(_,l)=>Q.lod*2**l);Q.ridge.forEach((v,i)=>this.r[i+2]=v);for(let l=2+Q.ridge.length;l<9;l++)this.r[l]=this.r[l-1]*2;
+    const uniforms={uR:{value:this.r},uPave:U.uPave,tGravel:{value:T.gravel},tGrass:{value:T.grass},tRock:{value:T.rock}};
     const mat=lam({},{key:'terrain',uniforms,
-      vp:`attribute vec4 aNode;uniform float uR;`+GH,
-      vb:`vec2 q=aNode.xy+position.xz*aNode.z;{float h0=hAt(q),d=distance(vec3(q.x,h0,q.y),cameraPosition),r=uR*exp2(aNode.w);float m=smoothstep(r*.72,r*.97,d);
+      vp:`attribute vec4 aNode;uniform float uR[9];`+GH,
+      vb:`vec2 q=aNode.xy+position.xz*aNode.z;{float h0=hAt(q),d=distance(vec3(q.x,h0,q.y),cameraPosition),r=uR[int(aNode.w+.5)];float m=smoothstep(r*.72,r*.97,d);
         vec2 f=fract(position.xz*16.)*2./32.;q-=f*aNode.z*m;}transformed=vec3(q.x,hAt(q),q.y);`,
       fp:GH.split('uniform')[0]+`float grit(vec2 c){c=mod(c,4096.);vec3 q=fract(vec3(c.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 uniform mediump sampler2DArray uCoreC,uMidC;uniform sampler2D uMask,uPave,uCoreN,uMidN,tGravel,tGrass,tRock;
@@ -220,21 +221,25 @@ uniform mediump sampler2DArray uCoreC,uMidC;uniform sampler2D uMask,uPave,uCoreN
     this.L=[];let n=256,a=new Float32Array(n*n*2);
     for(let j=0;j<n;j++)for(let i=0;i<n;i++){let lo=1e9,hi=-1e9;for(let y=0;y<=8;y+=1)for(let x=0;x<=8;x+=1){const h=W.mid[(j*8+y)*2049+i*8+x];if(h<lo)lo=h;if(h>hi)hi=h}a[(j*n+i)*2]=lo-12;a[(j*n+i)*2+1]=hi+12}
     this.L.push(a);while(n>1){const m=n>>1,b=new Float32Array(m*m*2);for(let j=0;j<m;j++)for(let i=0;i<m;i++){let lo=1e9,hi=-1e9;for(const[y,x]of[[0,0],[0,1],[1,0],[1,1]]){const k=((j*2+y)*n+i*2+x)*2;lo=Math.min(lo,a[k]);hi=Math.max(hi,a[k+1])}b[(j*m+i)*2]=lo;b[(j*m+i)*2+1]=hi}this.L.push(b);a=b;n=m}}
-  update(cam,fr){const o=this.node.array,B=new THREE.Box3(),c=cam.position;let k=0;const R=this.R;
+  update(cam,fr){const o=this.node.array,B=new THREE.Box3(),c=cam.position;let k=0;const r=this.r;
     const near=(x,z,s,lo,hi,r)=>{const dx=Math.max(x-c.x,0,c.x-x-s),dz=Math.max(z-c.z,0,c.z-z-s),dy=Math.max(lo-c.y,0,c.y-hi);return dx*dx+dy*dy+dz*dz<r*r};
     const rec=(l,i,j)=>{const s=80*(1<<l),n=256>>l,x=-11000+i*s,z=-5980+j*s,q=(j*n+i)*2,lo=this.L[l][q],hi=this.L[l][q+1];
       B.min.set(x,lo,z);B.max.set(x+s,hi,z+s);if(!fr.intersectsBox(B))return;
-      if(l&&near(x,z,s,lo,hi,R*2**(l-1))){rec(l-1,i*2,j*2);rec(l-1,i*2+1,j*2);rec(l-1,i*2,j*2+1);rec(l-1,i*2+1,j*2+1);return}
+      if(l&&near(x,z,s,lo,hi,r[l-1])){rec(l-1,i*2,j*2);rec(l-1,i*2+1,j*2);rec(l-1,i*2,j*2+1);rec(l-1,i*2+1,j*2+1);return}
       if(k<this.max){o[k*4]=x;o[k*4+1]=z;o[k*4+2]=s;o[k*4+3]=l;k++}};
     rec(8,0,0);this.g.instanceCount=k;this.node.clearUpdateRanges();this.node.addUpdateRange(0,k*4);this.node.needsUpdate=true;return k}}
 
-export function farRing(){ // horizon beyond 10 km
-  const n=251,p=new Float32Array(n*n*3),c=new Float32Array(n*n*3),ix=[],H=W.far;const inside=(x,z,m)=>x>-11000+m&&x<9480-m&&z>-5980+m&&z<14500-m;
-  for(let j=0,i=0;j<n;j++)for(let q=0;q<n;q++,i++){const x=-51000+q*400,z=-46000+j*400,h=H[i];p[i*3]=x;p[i*3+1]=h-(inside(x,z,0)?60:0);p[i*3+2]=z;
-    const g=Math.abs(H[Math.min(i+1,n*n-1)]-h)/400,s=Math.min(1,Math.max(0,(h-2500)/500)),r=Math.min(1,Math.max(0,(h-1700)/500+g*.5));const a=[.10,.15,.05],b=[.2,.19,.17],w=[.8,.84,.9],lk=h<580?1:0;
-    for(let k=0;k<3;k++){let v=a[k]*(1-r)+b[k]*r;v=v*(1-s)+w[k]*s;c[i*3+k]=lk?[.09,.16,.22][k]:v}}
-  for(let j=0;j<n-1;j++)for(let q=0;q<n-1;q++){const x=-51000+q*400,z=-46000+j*400;if(inside(x,z,400)&&inside(x+400,z+400,400))continue;const a=j*n+q;ix.push(a,a+n,a+1,a+1,a+n,a+n+1)}
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));g.setAttribute('color',new THREE.BufferAttribute(c,3));g.setIndex(ix);g.computeVertexNormals();return new THREE.Mesh(g,lam({vertexColors:true}))}
+export function farRing(){ // horizon beyond the surveyed square: 100 m grid out to about 22 km, 400 m after that
+  const G=new THREE.Group(),mat=lam({vertexColors:true}),nz=(x,z)=>Math.sin(x*.0031+z*.0017)*Math.sin(z*.0043-x*.0011)+.5*Math.sin(x*.011+1)*Math.sin(z*.013);
+  const ring=(H,n,s,X0,Z0,box,drop,C)=>{const p=new Float32Array(n*n*3),c=new Float32Array(n*n*3),inside=(x,z,m)=>x>box[0]+m&&x<box[1]-m&&z>box[2]+m&&z<box[3]-m;
+    for(let j=0,i=0;j<n;j++)for(let q=0;q<n;q++,i++){const x=X0+q*s,z=Z0+j*s,h=H[i];p[i*3]=x;p[i*3+1]=h-(inside(x,z,0)?drop:0);p[i*3+2]=z;
+      const gx=(H[Math.min(i+1,n*n-1)]-h)/s,gz=(H[Math.min(i+n,n*n-1)]-h)/s,g=Math.hypot(gx,gz),v0=nz(x,z)*130,st=Math.min(1,Math.max(0,(g-.75)/.55)),sn=Math.min(1,Math.max(0,(h+v0-gz*160-2720)/330))*(1-.82*st),r=Math.min(1,Math.max(0,(h+v0-1850)/450+Math.max(0,g-.55)*.9));
+      const a=[.075,.135,.05],b=[.135,.165,.165],w=[.68,.80,.92],lk=h<580?1:0;for(let k=0;k<3;k++){let v=a[k]*(1-r)+b[k]*r*(1+.25*nz(z*1.7,x*2.3));v=v*(1-sn)+w[k]*sn;c[i*3+k]=lk?[.09,.16,.22][k]:v}}
+    const P=new THREE.BufferAttribute(p,3),K=new THREE.BufferAttribute(c,3),all=[],sub=Array.from({length:C*C},()=>[]);
+    for(let j=0;j<n-1;j++)for(let q=0;q<n-1;q++){const x=X0+q*s,z=Z0+j*s;if(inside(x,z,s)&&inside(x+s,z+s,s))continue;const a=j*n+q,o=sub[(j*C/(n-1)|0)*C+(q*C/(n-1)|0)];(q+j)&1?o.push(a,a+n,a+1,a+1,a+n,a+n+1):o.push(a,a+n,a+n+1,a,a+n+1,a+1)}
+    const full=new THREE.BufferGeometry();full.setAttribute('position',P);full.setIndex(sub.flat());full.computeVertexNormals();const N=full.attributes.normal,v=new V3();
+    for(const ix of sub){if(!ix.length)continue;const g=new THREE.BufferGeometry();g.setAttribute('position',P);g.setAttribute('color',K);g.setAttribute('normal',N);g.setIndex(ix);const B=new THREE.Box3();for(const i of ix)B.expandByPoint(v.fromBufferAttribute(P,i));g.boundingBox=B;g.boundingSphere=B.getBoundingSphere(new THREE.Sphere());G.add(new THREE.Mesh(g,mat))}};
+  ring(W.ring,446,100,-23000,-18000,[-11000,9480,-5980,14500],25,8);ring(W.far,251,400,-51000,-46000,[-23000,21500,-18000,26500],90,6);return G}
 
 // ---- full-screen helper + terrain shadow bake (re-run only when the sun moves)
 const qs=new THREE.Scene(),qc=new THREE.OrthographicCamera(-1,1,1,-1,0,1),qm=new THREE.Mesh(new THREE.PlaneGeometry(2,2));qm.frustumCulled=false;qs.add(qm);

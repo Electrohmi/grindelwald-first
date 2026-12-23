@@ -36,7 +36,8 @@ def tussock(name,seed,blades,spread,seg,wide,seeds=0,herbs=0):
     N=np.array(N);N/=np.linalg.norm(N,axis=1)[:,None]
     res[name]=dict(p=[round(float(c),4) for v in V for c in v],n=[round(float(c),3) for v in N for c in v],b=[round(b,2) for b in B],i=[int(c) for f in F for c in f]); print(name,'tris',len(F),'verts',len(V))
     me=bpy.data.meshes.new(name); me.from_pydata([P(*v) for v in V],[],F); return obj(me,mat('grass',0x7d9a34,.6),name)
-O=[tussock('fescue',3,30,.24,2,.021),tussock('meadow',8,24,.30,2,.024,2,3),tussock('sward',12,16,.62,1,.026)]
+# *_l: the same clump with straight blades, for everything more than a few metres away
+O=[tussock('fescue',3,30,.24,2,.021),tussock('meadow',8,24,.30,2,.024,2,3),tussock('sward',12,13,.62,1,.030),tussock('fescue_l',3,22,.24,1,.028),tussock('meadow_l',8,18,.30,1,.032),tussock('far',21,5,.56,1,.040)]
 # ---------- boulders: a block split along random joints, weathered edges, pitted faces; unit size, about a third sits in the ground
 def boulder(name,seed,flat,cuts,tris):
     r=random.Random(seed); bm=bmesh.new(); bmesh.ops.create_icosphere(bm,subdivisions=5,radius=1.)
@@ -75,7 +76,7 @@ def boulder(name,seed,flat,cuts,tris):
 R=[boulder('rock0',2,.60,9,400),boulder('rock1',5,.50,12,400),boulder('rock2',11,.62,8,400),boulder('rock3',17,.42,14,400),boulder('rock4',23,.56,16,400)]
 json.dump(res,open(out,'w'),separators=(',',':'))
 if shot:
-    for i,o in enumerate(O): o.location=(i*1.6-1.6,-1.6,0)
+    for i,o in enumerate(O): o.location=(i*1.6-4,-1.6,0)
     for i,o in enumerate(R):
         o.location=(i*2.3-4.6,1.6,.3)
     render(shot,Vector((0,-9,3.6)),Vector((0,.4,.3)),1300,620,52,24)

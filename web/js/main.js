@@ -10,9 +10,9 @@ const $=s=>document.querySelector(s),P=new URLSearchParams(location.search);
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('gf.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('gf.'+k,JSON.stringify(v))}catch{}}};
 // ---- quality: chosen from the device, changeable in settings
 const touch=matchMedia('(pointer:coarse)').matches,small=Math.min(screen.width,screen.height)<600;
-const PRE={low:{photo:512,photoM:1024,ridge:[1300,7000,14500],nearLod:20,lod:150,sky:1024,grass:12000,turf:5000,nearTrees:160,treeR:42,branches:80,shadow:1024,dpr:1.25,treeK:.6,grassShadow:false,msaa:true},
-  mid:{photo:512,photoM:2048,ridge:[3000,8500,17000],nearLod:26,lod:200,sky:1536,grass:24000,turf:10000,nearTrees:320,treeR:58,branches:110,shadow:1536,dpr:1.6,treeK:.8,grassShadow:true,msaa:true},
-  high:{photo:1024,photoM:2048,ridge:[5500,11000,22000],nearLod:34,lod:260,sky:2048,grass:48000,turf:16000,nearTrees:560,treeR:80,branches:150,shadow:2048,dpr:2,treeK:1,grassShadow:true,msaa:true}};
+const PRE={low:{photo:512,photoM:1024,ridge:[1300,7000,14500],nearLod:20,lod:150,sky:1024,grass:12000,turf:4000,nearTrees:160,treeR:42,branches:80,shadow:1024,dpr:1.25,treeK:.6,grassShadow:false,msaa:true},
+  mid:{photo:512,photoM:2048,ridge:[1600,8500,17000],nearLod:26,lod:200,sky:1536,grass:24000,turf:10000,nearTrees:320,treeR:58,branches:110,shadow:1536,dpr:1.6,treeK:.8,grassShadow:true,msaa:true},
+  high:{photo:1024,photoM:2048,ridge:[3200,11000,22000],nearLod:34,lod:260,sky:2048,grass:48000,turf:16000,nearTrees:560,treeR:80,branches:150,shadow:2048,dpr:2,treeK:1,grassShadow:true,msaa:true}};
 let qName=P.get('q')||store.get('q','auto');if(!PRE[qName])qName='auto';const Q={...PRE[qName==='auto'?(small?'low':touch?'mid':'high'):qName]};if(P.has('dpr'))Q.dpr=+P.get('dpr');if(P.has('sky'))Q.sky=+P.get('sky');
 
 const canvas=$('#c');let R;
@@ -242,14 +242,14 @@ $('#au').setAttribute('aria-pressed',auto);$('#au').onclick=e=>{auto=!auto;store
 // ---- frame
 function resize(){const w=innerWidth,h=innerHeight;R.setPixelRatio(Math.min(devicePixelRatio||1,Q.dpr));R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}addEventListener('resize',resize);
 let last=0,orbit=0,envT=0;const clock={t:0};
-function render(dt){U.uTime.value=clock.t;if(hiker.root.visible&&st.mode)rider();PM.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);frus.setFromProjectionMatrix(PM);cliffLod(cam.position);st.nodes=terrain.update(cam,frus);trees.update(cam,frus);grass.update(cam,frus);cullProps(cam.position);cable.update(clock.t,st.mode==='gondola'?st.s:null,cam.position);placeSun();R.info.reset();R.render(scene,cam)}
+function render(dt){U.uTime.value=clock.t;if(hiker.root.visible&&st.mode)rider();PM.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);frus.setFromProjectionMatrix(PM);cliffLod(cam.position);st.nodes=terrain.update(cam,frus);trees.update(cam,frus);grass.update(cam,frus,R);cullProps(cam.position);cable.update(clock.t,st.mode==='gondola'?st.s:null,cam.position);placeSun();R.info.reset();R.render(scene,cam)}
 function frame(t){requestAnimationFrame(frame);const dt=Math.min(.05,(t-last)/1000||0);last=t;if(!ready||document.hidden||window.__manual)return;clock.t+=dt;sky.step();if(envT>0&&!sky.tiles&&sky.dm.uniforms.k.value>=1){envT=0;reflect(R,sky)}
   adapt(dt);
   if(st.mode&&!st.paused){const n=Math.max(1,Math.ceil(dt/.017));for(let i=0;i<n;i++)step(dt/n);camera(dt);hud(dt);let cd=1e3;for(const c of cowList){const d=c.position.distanceTo(pos);if(d<cd)cd=d}snd.update(dt,{speed:Math.abs(st.v),rolling:st.mode==='cart'||st.mode==='bike'?(st.mode==='cart'?1:.55)*(paved(pos.x,pos.z)?.4:1):0,brake:st.brk&&(st.mode==='cart'||st.mode==='bike')?1:0,cable:st.mode==='gondola'?1:st.mode==='flyer'||st.mode==='glider'?.8:0,cow:cd,quiet:st.mode==='gondola'&&st.view===1?1:0})}
   else if(!st.mode){orbit+=dt*.012;titleCam()}
   render(dt)}
 // keep it smooth without touching resolution: thin out grass, then distant trees and shadow refresh
-const ad={t:0,n:0,lv:0};function adapt(dt){if(!st.mode||st.paused){ad.t=ad.n=0;return}ad.t+=dt;ad.n++;if(ad.t<2.5)return;const fps=ad.n/ad.t;ad.t=ad.n=0;if(fps<44&&ad.lv<4){ad.lv++;grass.density([1,.65,.42,.28,.16][ad.lv]);if(ad.lv===2)trees.to.R=Q.treeR*.72;if(ad.lv>=3)trees.to.K*=.7}}
+const ad={t:0,n:0,lv:0};function adapt(dt){if(!st.mode||st.paused){ad.t=ad.n=0;return}ad.t+=dt;ad.n++;if(ad.t<1.5)return;const fps=ad.n/ad.t;ad.t=ad.n=0;if(fps<48&&ad.lv<4){ad.lv++;grass.density([1,.7,.48,.32,.2][ad.lv]);if(ad.lv===2)trees.to.R=Q.treeR*.72;if(ad.lv>=3){trees.to.K*=.7;terrain.r[2]=Math.max(terrain.r[1]*1.6,terrain.r[2]*.6)}}}
 function titleCam(){const a=walkT.at(walkT.len-1.2,tmp),y=.42+Math.sin(orbit)*.18;cam.position.set(a.x+9.5+Math.sin(orbit)*3,a.y+2.6,a.z-17);look.set(a.x-60+Math.sin(orbit)*18,a.y+4,a.z+160);cam.fov=cam.aspect<.9?70:50;cam.up.set(0,1,0);cam.lookAt(look);cam.updateProjectionMatrix();cam.updateMatrixWorld();fwd.set(-.35,0,.93);pos.copy(a)}
 
 async function boot(){try{

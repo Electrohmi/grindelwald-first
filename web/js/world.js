@@ -92,7 +92,7 @@ export function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a
 // ---- shared GLSL
 export const GH=`
 uniform highp sampler2D uCoreH,uMidH;
-float bl(highp sampler2D t,vec2 u,vec2 n){u=clamp(u,vec2(0.),n-1.001);ivec2 i=ivec2(u);vec2 f=u-vec2(i);
+float bl(highp sampler2D t,vec2 u,vec2 n){u=clamp(u,vec2(0.),n-1.001);ivec2 i=ivec2(u);vec2 f=u-vec2(i);if(f.x+f.y<.0005)return texelFetch(t,i,0).r; // most terrain points sit exactly on a survey point
  return mix(mix(texelFetch(t,i,0).r,texelFetch(t,i+ivec2(1,0),0).r,f.x),mix(texelFetch(t,i+ivec2(0,1),0).r,texelFetch(t,i+ivec2(1,1),0).r,f.x),f.y);}
 float coreK(vec2 p){vec2 e=vec2(2000.,3000.)-abs(p);return clamp(min(e.x,e.y)/60.,0.,1.);}
 float hAt(vec2 p){float k=coreK(p);float h=0.;if(k<1.)h=bl(uMidH,(p-vec2(-11000.,-5980.))/10.,vec2(2049.));if(k>0.)h=mix(h,bl(uCoreH,(p+vec2(2000.,3000.))/2.5,vec2(1601.,2401.)),k);return h;}`;
@@ -119,6 +119,7 @@ vec3 haze(vec3 c,vec3 w){vec3 d=w-cameraPosition;float L=length(d);d/=max(L,.01)
  return c*t+mix(uFogA,uFogB,s*.75)*(1.-t);}
 vec2 terrainShade(vec3 w){vec2 u=(w.xz-vec2(-11005.,-5985.))/20490.;vec2 s=texture2D(uShade,u).rg;vec2 e=min(u,1.-u);if(min(e.x,e.y)<0.)s=vec2(1.);
  float c=texture2D(uNoise,(w.xz+w.y*uSun.xz/max(uSun.y,.2)+uTime*vec2(5.,2.))/5200.).r;s.r*=1.-.55*smoothstep(.56,.70,c);vec2 q=w.xz-vec2(41.,-1870.);s.g*=1.+3.8*smoothstep(26000.,8000.,dot(q,q))*(1.-s.r);return s;}`;
+export const TSH='uniform sampler2D uShade;'+FOGF.slice(FOGF.indexOf('vec2 terrainShade'));
 const LFB=THREE.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );','getDirectionalLightInfo( directionalLight, directLight ); directLight.color*=tsh.r;');
 const LFC=LFB.replace(/directLight\.color \*= \( directLight\.visible && receiveShadow \) \? getShadow\(/,'directLight.color *= ( directLight.visible && receiveShadow ) ? shFade(').replace(/(shFade\()([^;]*)\) : 1\.0;/,'mix(1.,getShadow($2),shFade()) : 1.0;');
 if(!LFC.includes('shFade()'))console.error('shadow chunk changed');
@@ -130,7 +131,7 @@ export function env(m,h={}){
       .replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\n'+(h.vn||'')).replace('#include <begin_vertex>','#include <begin_vertex>\n'+(h.vb||''))
       .replace('#include <project_vertex>','#include <project_vertex>\n'+(h.vm||'')+'\nvW=transpose(mat3(viewMatrix))*mvPosition.xyz+cameraPosition;');
     s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\n'+FOGF+(h.fp||''))
-      .replace('#include <map_fragment>','#include <map_fragment>\nvec2 tsh=terrainShade(vW);'+(h.fc||''))
+      .replace('#include <map_fragment>','#include <map_fragment>\nvec2 tsh='+(h.sh||'terrainShade(vW)')+';'+(h.fc||''))
       .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+(h.fn||''))
       .replace('#include <lights_fragment_begin>',LFC).replace('#include <aomap_fragment>','#include <aomap_fragment>\n#if defined(USE_LAMBERT)||defined(LAMBERT)||defined(STANDARD)\nreflectedLight.indirectDiffuse*=tsh.g;\n#endif\n')
       .replace('#include <opaque_fragment>',(h.fe||'')+'\n#include <opaque_fragment>\ngl_FragColor.rgb=haze(gl_FragColor.rgb,vW);')};
@@ -152,7 +153,7 @@ export class Terrain{
     const mat=lam({},{key:'terrain',uniforms,
       vp:`attribute vec4 aNode;uniform float uR[9];`+GH,
       vb:`vec2 q=aNode.xy+position.xz*aNode.z;{float h0=hAt(q),d=distance(vec3(q.x,h0,q.y),cameraPosition),r=uR[int(aNode.w+.5)];float m=smoothstep(r*.72,r*.97,d);
-        vec2 f=fract(position.xz*16.)*2./32.;q-=f*aNode.z*m;}transformed=vec3(q.x,hAt(q),q.y);`,
+        vec2 f=fract(position.xz*16.)*2./32.;if(m*(f.x+f.y)>0.){q-=f*aNode.z*m;h0=hAt(q);}transformed=vec3(q.x,h0,q.y);}`,
       fp:GH.split('uniform')[0]+`float grit(vec2 c){c=mod(c,4096.);vec3 q=fract(vec3(c.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 uniform mediump sampler2DArray uCoreC,uMidC;uniform sampler2D uMask,uPave,uCoreN,uMidN,tGravel,tGrass,tRock;
        ${SLATE}
@@ -175,18 +176,19 @@ uniform mediump sampler2DArray uCoreC,uMidC;uniform sampler2D uMask,uPave,uCoreN
        col*=mix(1.75,1.28,green);{float hl=max(col.r,max(col.g,col.b));col*=mix(1.,min(1.,.42/max(hl,.01)),smoothstep(500.,60.,D));}
        vec4 n4=texture2D(uNoise,p/173.);
        // macro variation so the photo never looks flat
-       vec4 n1=texture2D(uNoise,p/63.),n2=texture2D(uNoise,p/11.);
+       vec4 n1=texture2D(uNoise,p/63.),n2=vec4(.5);if(D<240.||ck>0.)n2=texture2D(uNoise,p/11.);
        float nearK=smoothstep(220.,20.,D);
        col*=mix(1.,.74+.52*n1.r,nearK*.8);
        if(green>.02&&nearK>0.){vec3 g=D<55.?vary(tGrass,p/2.7,n1.b):texture2D(tGrass,p/2.7).rgb,gb=texture2D(tGrass,p.yx/7.9).rgb;float l=mix(g.b,gb.b,.45)*2.;
          vec3 lush=mix(vec3(.070,.122,.016),vec3(.128,.158,.026),n2.g*.6+n1.b*.5);col=mix(col,mix(col*l,lush*(.45+.75*l),.72),green*nearK);
          nW.xz+=(g.rg-.5)*.7*nearK*green;}
        if(rk>.02){vec2 rp=abs(nW.x)>abs(nW.z)?vec2(vW.z,vW.y):vec2(vW.x,vW.y);rp=mix(rp,p,step(.75,nW.y));
-         vec3 a=texture2D(tRock,rp/190.).rgb,b=texture2D(tRock,rp/43.).rgb,c=texture2D(tRock,rp/7.).rgb;float mfar=smoothstep(9000.,1500.,D),mn=smoothstep(400.,40.,D);
+         vec3 a=texture2D(tRock,rp/190.).rgb,b=texture2D(tRock,rp/43.).rgb,c=vec3(.5);float mfar=smoothstep(9000.,1500.,D),mn=smoothstep(400.,40.,D);if(mn>0.)c=texture2D(tRock,rp/7.).rgb;
          float l=1.+rk*((a.b-.5)*1.1+(b.b-.5)*1.3*mfar+(c.b-.5)*1.5*mn);col*=max(l,.25);
          nW.xz+=rk*((a.rg-.5)*.55+(b.rg-.5)*.6*mfar+(c.rg-.5)*.7*mn);}
        {float au=green*smoothstep(1780.,2150.,vW.y+(n1.r-.5)*260.)*(.25+.6*smoothstep(.40,.62,n4.b*.6+n1.g*.4));float cl=dot(col,vec3(.3,.59,.11));col=mix(col,cl*vec3(1.38,1.0,.40),au*.50)*mix(1.,.72,smoothstep(1850.,2150.,vW.y)*smoothstep(3300.,2600.,vW.y));} // September: the high pastures have turned golden
-       // roads
+       // roads, paths and the summit: only inside the surveyed core, so the mountains around skip all of it
+       if(ck>0.){
        float rd=mk.r*15.94,od=mk.g*15.94;float ax=abs(mk.a*255.-128.)/15.8;float wob=(n2.r+texture2D(uNoise,mat2(.829,.559,-.559,.829)*p/17.3).r-1.)*.8+(texture2D(uNoise,p/2.9).g-.5)*.35;
        float road=smoothstep(2.45,1.75,rd+wob),verge=smoothstep(3.9,1.9,rd+wob*1.6);float oth=smoothstep(2.2,1.4,od+wob*.7)*smoothstep(260.,90.,D);
        vec4 n3=texture2D(uNoise,p/29.+.4);mat2 rt=mat2(.829,.559,-.559,.829);
@@ -213,7 +215,7 @@ uniform mediump sampler2DArray uCoreC,uMidC;uniform sampler2D uMask,uPave,uCoreN
        {float pd=length(p-vec2(89.,-1838.)),pl=dot(col,vec3(.3,.59,.11));col*=mix(1.,.36,smoothstep(.14,.32,pl)*smoothstep(26.,17.,pd));} // grey asphalt plaza, over-exposed on the photo
        {vec2 cq=p-vec2(41.,-1886.);float cd=dot(cq,cq);if(cd<14400.){float sl=dot(col,vec3(.3,.59,.11));vec4 sn=texture2D(uNoise,p/31.);col=mix(col,vec3(.115,.150,.030)*(.8+.4*sn.r),smoothstep(.105,.05,sl)*smoothstep(14400.,8100.,cd));} /* the photo was taken with the cliff's own shadow on the meadow */
        if(cd<19600.){float cr=smoothstep(.70,.50,nW.y)*smoothstep(19600.,14400.,cd);if(cr>0.){vec2 rn;vec3 sl=slate(vW,p.x*.5+p.y*.9,texture2D(uNoise,vec2(p.x+p.y,vW.y*1.6)/61.),texture2D(uNoise,vec2(p.x-p.y,vW.y*1.3)/14.),texture2D(tRock,vec2(p.x+p.y,vW.y)/3.1).b,rn);col=mix(col,sl,cr);}}}
-       col=mix(col,col*.62,smoothstep(.3,.9,mk.b)*nearK*(1.-road));
+       col=mix(col,col*.62,smoothstep(.3,.9,mk.b)*nearK*(1.-road));}
        nW=normalize(nW);diffuseColor.rgb=col;}`,
       fn:`normal=normalize((viewMatrix*vec4(nW,0.)).xyz);`});
     this.mesh=new THREE.Mesh(g,mat);this.mesh.frustumCulled=false;this.mesh.receiveShadow=true;this.mesh.renderOrder=5;this.build()}
@@ -225,7 +227,8 @@ uniform mediump sampler2DArray uCoreC,uMidC;uniform sampler2D uMask,uPave,uCoreN
     const near=(x,z,s,lo,hi,r)=>{const dx=Math.max(x-c.x,0,c.x-x-s),dz=Math.max(z-c.z,0,c.z-z-s),dy=Math.max(lo-c.y,0,c.y-hi);return dx*dx+dy*dy+dz*dz<r*r};
     const rec=(l,i,j)=>{const s=80*(1<<l),n=256>>l,x=-11000+i*s,z=-5980+j*s,q=(j*n+i)*2,lo=this.L[l][q],hi=this.L[l][q+1];
       B.min.set(x,lo,z);B.max.set(x+s,hi,z+s);if(!fr.intersectsBox(B))return;
-      if(l&&near(x,z,s,lo,hi,r[l-1])){rec(l-1,i*2,j*2);rec(l-1,i*2+1,j*2);rec(l-1,i*2,j*2+1);rec(l-1,i*2+1,j*2+1);return}
+      if(l&&near(x,z,s,lo,hi,r[l-1])){const a=c.x>x+s/2?1:0,b=c.z>z+s/2?1:0;rec(l-1,i*2+a,j*2+b); // nearest quarter first: what a hill hides is then never shaded
+        const xf=Math.abs(c.x-x-s/2)<Math.abs(c.z-z-s/2);rec(l-1,i*2+(xf?1-a:a),j*2+(xf?b:1-b));rec(l-1,i*2+(xf?a:1-a),j*2+(xf?1-b:b));rec(l-1,i*2+1-a,j*2+1-b);return}
       if(k<this.max){o[k*4]=x;o[k*4+1]=z;o[k*4+2]=s;o[k*4+3]=l;k++}};
     rec(8,0,0);this.g.instanceCount=k;this.node.clearUpdateRanges();this.node.addUpdateRange(0,k*4);this.node.needsUpdate=true;return k}}
 
@@ -238,7 +241,7 @@ export function farRing(){ // horizon beyond the surveyed square: 100 m grid out
     const P=new THREE.BufferAttribute(p,3),K=new THREE.BufferAttribute(c,3),all=[],sub=Array.from({length:C*C},()=>[]);
     for(let j=0;j<n-1;j++)for(let q=0;q<n-1;q++){const x=X0+q*s,z=Z0+j*s;if(inside(x,z,s)&&inside(x+s,z+s,s))continue;const a=j*n+q,o=sub[(j*C/(n-1)|0)*C+(q*C/(n-1)|0)];(q+j)&1?o.push(a,a+n,a+1,a+1,a+n,a+n+1):o.push(a,a+n,a+n+1,a,a+n+1,a+1)}
     const full=new THREE.BufferGeometry();full.setAttribute('position',P);full.setIndex(sub.flat());full.computeVertexNormals();const N=full.attributes.normal,v=new V3();
-    for(const ix of sub){if(!ix.length)continue;const g=new THREE.BufferGeometry();g.setAttribute('position',P);g.setAttribute('color',K);g.setAttribute('normal',N);g.setIndex(ix);const B=new THREE.Box3();for(const i of ix)B.expandByPoint(v.fromBufferAttribute(P,i));g.boundingBox=B;g.boundingSphere=B.getBoundingSphere(new THREE.Sphere());G.add(new THREE.Mesh(g,mat))}};
+    for(const ix of sub){if(!ix.length)continue;const g=new THREE.BufferGeometry();g.setAttribute('position',P);g.setAttribute('color',K);g.setAttribute('normal',N);g.setIndex(ix);const B=new THREE.Box3();for(const i of ix)B.expandByPoint(v.fromBufferAttribute(P,i));g.boundingBox=B;g.boundingSphere=B.getBoundingSphere(new THREE.Sphere());const o=new THREE.Mesh(g,mat);o.renderOrder=6;G.add(o)}};
   ring(W.ring,446,100,-23000,-18000,[-11000,9480,-5980,14500],25,8);ring(W.far,251,400,-51000,-46000,[-23000,21500,-18000,26500],90,6);return G}
 
 // ---- full-screen helper + terrain shadow bake (re-run only when the sun moves)

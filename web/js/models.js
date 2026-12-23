@@ -1,0 +1,86 @@
+// Blender-made models (GLB) and the rider: a skinned human whose hands and feet are pinned to the machine by inverse kinematics.
+import * as THREE from 'three';
+import {GLTFLoader} from '../lib/loaders/GLTFLoader.js';
+import {V3,env} from './world.js';
+export const MODELS={};const shiny=[];
+const FILES=['hiker','cart','bike','cabin','pylon','station','flyer','glider','tree','summit','glide_station'];
+export async function loadModels(prog){const L=new GLTFLoader().register(p=>{p.textureLoader=new THREE.TextureLoader(p.options.manager);return{name:'plain-images'}}); // no fetch of blob: addresses
+  await Promise.all(FILES.map(async f=>{const r=await fetch(`models/${f}.json`);if(!r.ok)throw new Error(f);const t=atob((await r.json()).glb),u=new Uint8Array(t.length);for(let i=0;i<t.length;i++)u[i]=t.charCodeAt(i);const b=u.buffer;prog&&prog({bytes:b.byteLength});const g=await L.parseAsync(b,'');const seen=new Map();
+    g.scene.traverse(o=>{if(!o.isMesh)return;o.castShadow=o.receiveShadow=true;if(!seen.has(o.material))seen.set(o.material,dress(o.material));o.material=seen.get(o.material);if(o.material.transparent)o.castShadow=false});g.scene.updateMatrixWorld(true);MODELS[f]=g.scene}))}
+function dress(m){if(m.name==='hair'||m.name==='brow'){m.alphaTest=m.name==='brow'?.12:.45;m.transparent=false;m.side=THREE.DoubleSide;m.depthWrite=true}if(m.name==='glass'){m.transparent=true;m.depthWrite=false;m.side=THREE.DoubleSide;m.envMapIntensity=1.5}else m.envMapIntensity=m.metalness>.4?.95:.38;
+  if(m.name==='skin'||m.name==='suit')m.envMapIntensity=.25;shiny.push(m);return env(m,{key:'glb'})}
+/** reflections: a small blurred copy of the current sky, refreshed when the sun moves */
+let pm,old;export function reflect(R,sky){pm??=new THREE.PMREMGenerator(R);const s=new THREE.Scene(),t=R.toneMapping;R.toneMapping=THREE.NoToneMapping;const m=new THREE.Mesh(sky.mesh.geometry,sky.mesh.material);m.frustumCulled=false;s.add(m);const g=new THREE.Mesh(new THREE.CircleGeometry(600,24).rotateX(-Math.PI/2).translate(0,-30,0),new THREE.MeshBasicMaterial({color:0x46553a}));s.add(g);
+  const rt=pm.fromScene(s,0,.5,2000);R.toneMapping=t;for(const x of shiny)x.envMap=rt.texture;old?.dispose();old=rt}
+/** [geometry,material] pairs of a named node with transforms baked in, ready for instancing */
+export function parts(file,name){const o=MODELS[file].getObjectByName(name),out=[],inv=new THREE.Matrix4().copy(o.matrixWorld).invert();o.traverse(m=>{if(m.isMesh){const g=m.geometry.clone();g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv,m.matrixWorld));out.push([g,m.material])}});return out}
+const node=(r,n)=>{const o=r.getObjectByName(n);if(!o)throw new Error('missing '+n);return o};
+class Machine{constructor(f){this.root=new THREE.Group();this.body=new THREE.Group();this.root.add(this.body);this.m=MODELS[f];this.body.add(this.m)}
+  steerAxis(){this.fork=node(this.m,'fork');this.axis=node(this.m,'axis').position.clone().normalize();this.q0=this.fork.quaternion.clone();this.grip=['grip_l','grip_r'].map(n=>node(this.m,n))}
+  turn(a){this.fork.quaternion.setFromAxisAngle(this.axis,a).multiply(this.q0)}}
+export class Cart extends Machine{constructor(){super('cart');this.steerAxis();this.w=[['wheel_l',.255],['wheel_r',.255],['wheel_f',.195]].map(([n,r])=>[node(this.m,n),r]);this.peg=['peg_l','peg_r'].map(n=>node(this.m,n))}
+  set(d,st){for(const[w,r]of this.w)w.rotateX(d/r);this.turn(st)}}
+export class Bike extends Machine{constructor(){super('bike');this.steerAxis();this.w=[['wheel_f',.335],['wheel_r',.30]].map(([n,r])=>[node(this.m,n),r]);this.deck=['deck_f','deck_r'].map(n=>node(this.m,n))}
+  set(d,st){for(const[w,r]of this.w)w.rotateX(d/r);this.turn(st)}}
+/** the First Glider: an eagle on a rope with four riders lying in slings; three fellow riders are frozen copies of the hiker */
+export class Eagle extends Machine{constructor(){super('glider');this.w=['wing_l','wing_r'].map(n=>node(this.m,n));this.slot=[0,1,2,3].map(i=>node(this.m,'slot'+i).position.clone())}
+  flap(a){this.w[0].rotation.z=a;this.w[1].rotation.z=-a}
+  crew(rider,pose,seat){if(this.done)return;this.done=1;const tone={suit:['rgb','bgr','grb','gbr']};[0,2,3].forEach((i,n)=>{pose(i);rider.root.updateMatrixWorld(true);this.root.updateWorldMatrix(true,true);const inv=new THREE.Matrix4().copy(this.body.matrixWorld).invert();
+      rider.root.traverse(o=>{if(!o.isMesh||!o.visible)return;for(let q=o;q&&q!==rider.root;q=q.parent)if(!q.visible)return;const g=o.geometry.clone(),A=g.attributes.position,P=new Float32Array(A.count*3),v=new V3(),m=new THREE.Matrix4().multiplyMatrices(inv,o.matrixWorld);
+        if(o.isSkinnedMesh)o.skeleton.update();for(let k=0;k<A.count;k++){v.fromBufferAttribute(A,k);if(o.isSkinnedMesh)o.applyBoneTransform(k,v);v.applyMatrix4(m);P[k*3]=v.x;P[k*3+1]=v.y;P[k*3+2]=v.z}
+        g.deleteAttribute("normal");g.setAttribute('position',new THREE.BufferAttribute(P,3));g.deleteAttribute('skinIndex');g.deleteAttribute('skinWeight');g.deleteAttribute('tangent');g.boundingBox=g.boundingSphere=null;g.computeVertexNormals();let mt=o.material;if(mt.name==='suit'){mt=mt.clone();const s=tone.suit[n+1];env(mt,{key:'suit'+s,fc:`diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.${s}*1.25+.01,step(.03,diffuseColor.r-diffuseColor.b));`});shiny.push(mt);mt.envMap=o.material.envMap}
+        const q=new THREE.Mesh(g,mt);q.castShadow=q.receiveShadow=true;this.body.add(q)})})}}
+export class Harness extends Machine{constructor(){super('flyer')}}
+const X=new V3(1,0,0),Y=new V3(0,1,0),Z=new V3(0,0,1),a=new V3(),b=new V3(),c=new V3(),d1=new V3(),d2=new V3(),n=new V3(),t=new V3(),q=new THREE.Quaternion(),q2=new THREE.Quaternion(),q3=new THREE.Quaternion(),M4=new THREE.Matrix4();
+const basis=(f,l)=>{const z=f.clone().normalize(),y=new V3().crossVectors(z,l).normalize(),x=new V3().crossVectors(y,z);return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,y,z))};
+const q4=new THREE.Quaternion(),q5=new THREE.Quaternion(),v0=new V3(),v1=new V3(),v2=new V3(),c0=new V3();
+/** orientation whose x axis is l and whose y axis is as close to u as possible */
+const basis2=(l,u)=>{const x=l.clone().normalize(),z=new V3().crossVectors(x,u).normalize(),y=new V3().crossVectors(z,x);return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,y,z))};
+export class Rider{
+  constructor(){this.root=new THREE.Group();this.in=new THREE.Group();this.root.add(this.in);this.in.add(MODELS.hiker);this.root.updateMatrixWorld(true);this.b={};this.rest={};const g=MODELS.hiker;g.traverse(o=>{if(o.isBone)this.b[o.name]=o;if(o.isSkinnedMesh)o.frustumCulled=false});
+    this.helmet=node(g,'helmet');this.hair=node(g,'hair');this.pack=node(g,'pack');
+    for(const[k,o]of Object.entries(this.b))this.rest[k]={q:o.quaternion.clone(),p:o.getWorldPosition(new V3()),w:o.getWorldQuaternion(new THREE.Quaternion()),pw:o.parent.getWorldQuaternion(new THREE.Quaternion())};
+    const R=this.rest;this.hip=R.pelvis.p.clone();this.side=['l','r'].map((s,i)=>{const p=k=>R[k+'_'+s].p,f=p('middle_01').clone().sub(p('hand')),l=p('index_01').clone().sub(p('pinky_01'));return{s:i?-1:1,k:s,hand0:basis(f,l),shoulder:p('upperarm').clone()}});
+    // curl the fingers round a bar: turn every joint about the knuckle line
+    this.curl={};this.close={};this.loose={};for(const S of this.side){const p=k=>R[k+'_'+S.k].p,kn=p('index_01').clone().sub(p('pinky_01')).normalize();const fw=p('middle_01').clone().sub(p('hand')).normalize(),th=p('thumb_03').clone().sub(p('hand')),palm=th.clone().addScaledVector(fw,-th.dot(fw)).addScaledVector(kn,-th.dot(kn)),sg=(ax,v)=>Math.sign(new V3().crossVectors(ax,v).dot(palm))||1; // the thumb shows which side the palm is on
+      const e=sg(kn,fw),pn=palm.clone().normalize(),flat=v=>v.addScaledVector(pn,-v.dot(pn)).normalize(),md=flat(p('middle_02').clone().sub(p('middle_01')));
+      for(const[f,k,z]of[['index',.95,.30],['middle',1,.38],['ring',.9,.46],['pinky',.85,.54]]){const d=flat(p(f+'_02').clone().sub(p(f+'_01'))),an=Math.atan2(new V3().crossVectors(d,md).dot(pn),d.dot(md));this.close[f+'_01_'+S.k]=[pn.clone(),an*k];for(let i=1;i<4;i++)this.loose[`${f}_0${i}_${S.k}`]=[kn.clone(),e*z*[.75,1.1,.7][i-1]]}
+      this.loose['thumb_01_'+S.k]=[fw.clone(),sg(fw,th)*.38];this.loose['thumb_02_'+S.k]=[kn.clone(),e*.22];this.loose['thumb_03_'+S.k]=[kn.clone(),e*.18];
+      for(const f of['index','middle','ring','pinky'])for(let i=1;i<4;i++)this.curl[`${f}_0${i}_${S.k}`]=[kn.clone(),e*[1.05,1.15,.7][i-1]];this.curl['thumb_01_'+S.k]=[fw.clone(),sg(fw,th)*.45];this.curl['thumb_02_'+S.k]=[kn.clone(),e*.3]}
+    this.o={};this.pose('stand')}
+  gear(h){this.helmet.visible=h;this.hair.visible=!h;}
+  pose(n){this.kind=n;this.pack.visible=n==='stand'||n==='bike'}
+  /** turn a bone about an axis given in the rest pose of the body; carries its parents' motion */
+  bend(k,ax,an){const r=this.rest[k];q.setFromAxisAngle(ax,an);q2.copy(r.pw).invert();this.b[k].quaternion.premultiply(q3.copy(q2).multiply(q).multiply(r.pw))}
+  /** two-bone IK in world space */
+  limb(u,l,e,target,pole){const U=this.b[u],L=this.b[l],E=this.b[e];U.getWorldPosition(a);L.getWorldPosition(b);E.getWorldPosition(c);const la=a.distanceTo(b),lb=b.distanceTo(c);d1.copy(target).sub(a);const D=Math.min(d1.length(),(la+lb)*.9985);d1.normalize();const x=(la*la-lb*lb+D*D)/(2*D),h=Math.sqrt(Math.max(0,la*la-x*x));
+    n.copy(pole).addScaledVector(d1,-pole.dot(d1)).normalize();t.copy(a).addScaledVector(d1,x).addScaledVector(n,h);this.aim(U,b.sub(a),d2.copy(t).sub(a));U.updateWorldMatrix(false,true);L.getWorldPosition(b);E.getWorldPosition(c);this.aim(L,c.sub(b),d2.copy(a).addScaledVector(d1,D).sub(b));L.updateWorldMatrix(false,true)}
+  /** motion-capture gait: t = place in the cycle 0..1, u = walk 0 .. run 1, k = standing 0 .. moving 1 (over the pose already set) */
+  gait(G,t,u,k,slope=0){const R=this.rest,B=this.b,rq=this.rq,N=G.n,f=t*N,i0=Math.floor(f)%N,i1=(i0+1)%N,m=f-Math.floor(f),g=(n,o)=>{const A=G.walk[n],C=G.run[n];o.set(0,0,0);const w=(1-u);for(let j=0;j<3;j++)o.setComponent(j,(A[i0][j]*(1-m)+A[i1][j]*m)*w+(C[i0][j]*(1-m)+C[i1][j]*m)*u);return o};
+    if(!this.gr){const p=n=>R[n].p,L=p('thigh_l').distanceTo(p('calf_l'))+p('calf_l').distanceTo(p('foot_l'));this.gr={L,mid:p('thigh_l').clone().add(p('thigh_r')).multiplyScalar(.5),c0:basis2(p('upperarm_l').clone().sub(p('upperarm_r')),p('neck_01').clone().sub(p('spine_01'))),lean:['walk','run'].map(n=>G[n].pu.reduce((s,v)=>s+v[2],0)/N),flat:['walk','run'].map(n=>{const a=['l','r'].flatMap(s=>G[n]['toe_'+s].filter((v,i)=>G[n]['ank_'+s][i][1]<.03).map(v=>v[1])).sort((a,b)=>a-b);return Math.asin(a[a.length>>1])})}}
+    const gr=this.gr,L=gr.L;if(k<1){this.save??={};for(const n in B)(this.save[n]??=new THREE.Quaternion()).copy(B[n].quaternion);this.sp=(this.sp??new V3()).copy(this.in.position)}
+    for(const n in B)if(!/^(index|middle|ring|pinky|thumb)/.test(n))B[n].quaternion.copy(R[n].q);
+    g('hip',v0);this.in.position.set(v0.x*L*.8-gr.mid.x,v0.y*L+.0-gr.mid.y+ANKLE,v0.z*L*.6-gr.mid.z);this.root.updateWorldMatrix(true,true);
+    const turn=(n,Q)=>{this.orient(B[n],q4.copy(rq).multiply(Q).multiply(R[n].w))};
+    g('pl',v0);g('pu',v1);v1.z-=gr.lean[0]*(1-u)+gr.lean[1]*u-.05*u;const qp=basis2(v0,v1),qc=basis2(g('cl',v0),g('cu',v1)).multiply(gr.c0.clone().invert());
+    turn('pelvis',qp);['spine_01','spine_02','spine_03'].forEach((n,i)=>turn(n,qp.clone().slerp(qc,(i+1)/3)));const lk=qc.clone().slerp(q3.identity().clone(),.8);turn('neck_01',qc.clone().slerp(lk,.55));turn('head',lk);
+    for(const S of this.side){const s=S.k,x=S.s;
+      g('ank_'+s,v0);const hz=v0.z*L;const p=v2.set(v0.x*L*.72+x*.018,v0.y*L+ANKLE+slope*hz,hz);this.root.localToWorld(p);g('knee_'+s,v1);v1.x*=.45;v1.x+=x*.06;v1.z=Math.max(.2,v1.z);this.limb('thigh_'+s,'calf_'+s,'foot_'+s,p,v1.applyQuaternion(rq));
+      g('toe_'+s,v1);const pit=-(Math.asin(Math.max(-1,Math.min(1,v1.y/v1.length())))-(gr.flat[0]*(1-u)+gr.flat[1]*u))-Math.atan(slope);q.setFromAxisAngle(X,pit);this.orient(B['foot_'+s],q4.copy(rq).multiply(q5.setFromAxisAngle(Y,x*.06)).multiply(q).multiply(R['foot_'+s].w));
+      const low=Math.max(0,1-v0.y/.24);if(B['ball_'+s]&&pit>0)this.bend('ball_'+s,X,-Math.min(.85,pit)*low);
+      for(const[n,c,e]of[['upperarm','lowerarm','ua_'],['lowerarm','hand','fa_']]){g(e+s,v1);v1.x+=x*(n==='upperarm'?.13-.02*u:.03);if(n==='lowerarm')v1.x-=x*.10*u;const U_=B[n+'_'+s];U_.getWorldPosition(a);B[c+'_'+s].getWorldPosition(b);this.aim(U_,b.sub(a),c0.copy(v1).applyQuaternion(rq));U_.updateWorldMatrix(false,true)}}
+    if(k<1){for(const n in B)B[n].quaternion.slerpQuaternions(this.save[n],q4.copy(B[n].quaternion),k);this.in.position.lerpVectors(this.sp,v0.copy(this.in.position),k)}}
+  aim(o,from,to){q.setFromUnitVectors(from.normalize(),to.normalize());o.parent.getWorldQuaternion(q2);q3.copy(q2).invert().multiply(q).multiply(q2);o.quaternion.premultiply(q3)}
+  orient(o,w){o.parent.getWorldQuaternion(q2);o.quaternion.copy(q2.invert().multiply(w));o.updateWorldMatrix(false,true)}
+  /** o: hip [x,y,z] in root space, pitch, roll, twist, look, nod; hands/feet: {p:world point, ...} */
+  apply(o){const R=this.rest;for(const k in this.b)this.b[k].quaternion.copy(R[k].q);this.in.position.set(o.hip[0]-this.hip.x,o.hip[1]-this.hip.y,o.hip[2]-this.hip.z);
+    this.in.position.y+=0;this.bend('pelvis',X,(o.pitch||0)*.45);for(const k of['spine_01','spine_02','spine_03'])this.bend(k,X,(o.pitch||0)*.183+(o.arch||0)/3);
+    for(const k of['spine_01','spine_02','spine_03']){this.bend(k,Z,(o.roll||0)/3);this.bend(k,Y,(o.twist||0)/3)}this.bend('neck_01',X,(o.nod||0)*.4);this.bend('head',X,(o.nod||0)*.6);this.bend('neck_01',Y,(o.look||0)*.4);this.bend('head',Y,(o.look||0)*.6);
+    const ff=o.fist||0;for(const k in this.curl){const[ax,an]=this.curl[k];if(ff)this.bend(k,ax,an*ff)}for(const k in this.loose){const[ax,an]=this.loose[k];if(ff<1)this.bend(k,ax,an*(1-ff))}for(const k in this.close){const[ax,an]=this.close[k];this.bend(k,ax,an)}
+    this.root.updateWorldMatrix(true,true);this.root.getWorldQuaternion(this.rq??=new THREE.Quaternion());const rq=this.rq;
+    this.side.forEach((S,i)=>{const f=o.foot?.[i];if(f){const pole=f.pole?f.pole.clone():new V3(S.s*.12,.1,1);this.limb('thigh_'+S.k,'calf_'+S.k,'foot_'+S.k,f.p,pole.applyQuaternion(rq));q.setFromAxisAngle(X,f.pitch||0);const w=rq.clone().multiply(new THREE.Quaternion().setFromAxisAngle(Y,S.s*(f.out??.08)-S.s*.10)).multiply(q).multiply(R['foot_'+S.k].w);this.orient(this.b['foot_'+S.k],w)}
+      const h=o.hand?.[i];if(h){this.limb('upperarm_'+S.k,'lowerarm_'+S.k,'hand_'+S.k,h.p,(h.pole?h.pole.clone():new V3(S.s*.55,-.75,-.45)).applyQuaternion(rq));if(h.f){const w=rq.clone().multiply(basis(h.f,h.l)).multiply(S.hand0.clone().invert()).multiply(R['hand_'+S.k].w);this.orient(this.b['hand_'+S.k],w)}}})}
+}
+export const ANKLE=.075; // ankle joint above the sole of the shoe
+/** hand target for a bar: the wrist sits behind and above the grip so the palm rests on it */
+export function onBar(g,rq,s){const p=g.getWorldPosition(new V3());return{p:p.add(new V3(s*.004,.057,-.080).applyQuaternion(rq)),f:new V3(0,-.30,1),l:new V3(-s,0,0)}}

@@ -1,0 +1,16 @@
+// Plays activities end to end with the real physics; reports time, speed, clearance and per-100 m render cost.
+const {open}=require('./shot.cjs');(async()=>{const mode=process.argv[2],perf=process.argv[3]==='perf',o=await open((process.env.QS||'q=high&dpr=1&sky=512'),{width:960,height:540});
+ const r=await o.p.evaluate(({mode,perf,perf0})=>{const G=window.G,{st}=G;document.querySelector('#load').hidden=true;G.start(mode);const out={mode,seg:[],bad:[]};let t=0,seg=-1,maxV=0,off=0,minCam=1e9;
+  const L={gondola:G.cable.line,flyer:G.zip().T,walk:G.walk(),short:G.walk().short,glider:G.glide().T}[mode]||G.roads[mode].T;
+  const pilot=/pilot/.test(perf0);G.setAuto(pilot);while(!st.done&&t<1500){if(pilot){G.step(1/60);G.camera(1/60);t+=1/60;maxV=Math.max(maxV,st.v);if(Math.abs(st.d)>2.4)off+=1/60;continue}if(mode==='glider'){const k=st.pull+(st.s<30&&st.pull===3?'a':'');if(k!==out.k){(out.phase??=[]).push([+t.toFixed(1),k,Math.round(st.s),+(st.v*3.6).toFixed(0)]);out.k=k}if(st.pull===1)out.up=Math.max(out.up||0,Math.round(st.v*3.6))}if(mode==='walk'||mode==='short')G.key.run=1;if(mode==='bike')G.key.kick=st.v<4?1:0;if(mode==='flyer')G.key.tuck=1;
+   if(mode==='cart'||mode==='bike'){ // a player: looks ahead, taps the real left/right/brake keys
+    const rd=G.roads[mode],look=3+st.v*.62;let k=0;for(let q=0;q<5;q++)k+=rd.curv(st.s+look*q/4)/5;const aim=k*1.1-(st.psi*1.5+st.d*.16)/Math.max(3,look),base=mode==='cart'?1.32:1.47,lock=(mode==='cart'?.62:.66)/(1+Math.pow(st.v/(mode==='cart'?7.5:6.6),2)),w=Math.max(-1,Math.min(1,Math.atan(aim*base)/lock)),x=st.steer*(.62+.38*Math.abs(st.steer));
+    G.key.l=w>x+.05?1:0;G.key.r=w<x-.05?1:0;let km=.004;for(let q=0;q<st.v*2.2;q+=2)km=Math.max(km,Math.abs(rd.curv(st.s+q)));G.key.brake=st.v>Math.sqrt(4.6/km)?1:0}
+   G.step(1/60);G.camera(1/60);t+=1/60;maxV=Math.max(maxV,st.v);if(Math.abs(st.d)>2.4)off+=1/60;const c=G.cam.position,cl=c.y-G.height(c.x,c.z);if(cl<minCam)minCam=cl;
+   if(!isFinite(st.s+st.v+c.x)){out.bad.push('NaN at '+t);break}
+   if(perf){const k=Math.floor(st.s/100);if(k!==seg){seg=k;G.clock.t=t;const gl=G.R.getContext(),px=new Uint8Array(4);let ms=1e9;for(let i=0;i<2;i++){const a=performance.now();G.render(1/60);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);ms=Math.min(ms,performance.now()-a)}out.seg.push([k*100,Math.round(ms),G.R.info.render.calls,Math.round(G.R.info.render.triangles/1e3)])}}}
+  Object.assign(out,{len:Math.round(L.len),t:+t.toFixed(1),done:st.done,fenceHits:st.hit||0,maxKmh:Math.round(maxV*3.6),offroad:+off.toFixed(1),minCam:+minCam.toFixed(2)});
+  if(mode==='gondola'){let m=[1e9,0];for(let s=0;s<L.len;s+=4){const p=G.cable.side(s,1),h=p.y-4.6-G.height(p.x,p.z);const near=G.cable.stations.some(q=>Math.abs(q.s-s)<20);if(!near&&h<m[0])m=[h,s]}out.cabinClear=m;out.stations=G.cable.stations.map(s=>[s.name,Math.round(s.s),Math.round(s.y)])}
+  return out},{mode,perf,perf0:process.argv[3]||''});
+ const s=r.seg;delete r.seg;console.log(JSON.stringify(r));if(perf){console.log(' heaviest [m, ms(sw), calls, kTri]:',JSON.stringify([...s].sort((a,b)=>b[1]-a[1]).slice(0,5)),'median ms',s.map(a=>a[1]).sort((a,b)=>a-b)[s.length>>1])}
+ const e=[...new Set(o.log)].filter(x=>!/ERR_FAILED|stall|PIXEL_UNPACK/.test(x));if(e.length)console.log(e.slice(0,4).join('\n'));await o.close()})();

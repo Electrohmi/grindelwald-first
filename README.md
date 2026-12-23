@@ -1,0 +1,30 @@
+# 그린델발트 피르스트
+
+![클리프 워크](preview.jpg)
+
+`web/`를 정적 서버로 열면 실행됩니다: `npx serve web` (빌드 과정 없음, Three.js r186 포함)
+
+`main`에 푸시하면 `.github/workflows/pages.yml`이 `web/`를 GitHub Pages로 배포합니다. 저장소 Settings → Pages → Source를 **GitHub Actions**로 한 번 지정해야 합니다.
+
+- `tools/fetch_dem.py`, `fetch_vec.py`, `fetch_img.py`: swisstopo 원본 내려받기 (먼 산 Mapzen 타일과 Poly Haven 질감은 별도)
+- `tools/build.py RAW OUT cover|world|all`: 지형, 도로, 나무, 건물, 노선을 `web/data`로 변환 (`cover` 먼저)
+- `tools/vehicles.py`, `cable.py`, `human.py`, `tree.py` (공용 `bl.py`): Blender 5.3으로 카트·트로티바이크·곤돌라·철탑·역·플라이어·사람·가문비나무를 만들어 GLB로 내보내기. `gltfpack -kn -km` (나무·곤돌라·철탑·역은 `-kv -noq` 추가)로 압축해 `web/models`에 둠
+- `tools/cliff.py`: 클리프 워크 노선과 암벽을 swissTLM3D 선형과 0.5 m 표면 모델에서 생성 (`data/cliff.json`). `tools/gait.py`: CMU 모션 캡처(07_01, 35_22)를 걷기·달리기 데이터로 변환 (`data/gait.json`)
+- `tools/summit.py`: 피르스트 정상 건물 (`models/summit.json`). 지붕과 벽은 swissBUILDINGS3D 3.0 실측 폴리곤, 테라스와 파라솔 위치는 10 cm 항공사진, 외장은 사진 참고. 곤돌라 역 외장은 추정. 원자료 `RAW/summit.pkl`, `RAW/dtm05/`(swissALTI3D 0.5 m)
+- `tools/pack.py`: GLB를 JSON으로 감싸기 (공개 링크 방문자는 `.glb`를 받지 못함)
+- `tests/fit.cjs fence|road|rider|steer`: 울타리·나뭇가지 간격, 손발 접촉, 조종 자동 검사. `close.cjs`: 근접 촬영
+- `tests/shot.cjs` 장면 촬영, `play.cjs <활동> [perf]` 전 구간 자동 주행과 100 m별 부하, `cost.cjs` 항목별 부하, `ui.cjs` 조작 테스트, `play.cjs <활동> pilot` 자동 주행 옵션, `pop.cjs <활동> <거리>` 나무 튐 검사
+
+출처: © swisstopo (swissALTI3D, swissSURFACE3D, SWISSIMAGE, swissTLM3D, VECTOR25), Mapzen Terrain Tiles / EU-DEM, Poly Haven (질감, fir_tree_01 가지, CC0), MakeHuman/MPFB (사람과 옷, CC0), CMU Graphics Lab Motion Capture Database
+- 조작: 왼쪽 아날로그 스틱(`key.ax`, `key.ay`), 오른쪽 동작 버튼. `ui.cjs out.jpg 3`이 스틱·지도 검사. `data/th_*.webp`는 여정 메뉴용 게임 화면
+
+## 도로 포장과 글라이더 역
+- `tools/pave.py`: swissTLM3D `belagsart`(100 포장, 200 비포장)로 `data/pave.png` 생성. 트로티바이크 구간은 전부 포장, 카트 길은 1.2~1.75 km만 포장. 아스팔트 알갱이는 해시라 반복 타일이 없음
+- `mask` 알파는 길 중심선에서의 부호 있는 거리(`world.js`): 부호 없는 거리는 2.5 m 격자에서 얼룩이 됨
+- `tools/glider_station.py`: 슈렉펠트 글라이더 역(`models/glide_station.json`)과 피르스트 쪽 기둥. 평면은 10 cm 항공사진, 외형은 사진 참고. 케이블 옆 뒤쪽 승강장 모양과 피르스트 쪽 기둥 세부는 추정
+- 절벽은 `SLATE` 셰이더와 `cliff.js`의 판 모양 변위, 기본 태양은 9월 11일 12시 30분
+- 클리프 워크 암벽: 단면을 한 줄씩 바깥으로 키워 굽은 곳에서도 서로 교차하지 않음(`tools/cliff.py`). 통로 안의 바위는 `cliff.js`의 `clear()`가 벽이나 바닥 아래로 옮기고, `lip()`가 깎인 벽 위의 잔디 처마를 함께 물림. `tests/clear.cjs high,low`: 통로 전 구간에 바위·지형이 들어오는지 검사
+- 지름길 연결판과 난간은 `cliff.js`에서 격자 바닥 모서리에 맞춰 생성(예전에는 `tools/summit.py`)
+- 소리: 전체 음량은 설정의 "소리 크기"(`audio.js`의 `level`)
+- 걷기 조작: 스틱·방향키는 카메라가 보는 방향 기준(`main.js`의 walk 단계), 좌우 폭은 `roam()`. 앞으로 걸을 때만 카메라가 길을 따라 천천히 돎. 두 손가락·휠로 확대(`zoom()`). `tests/walk.cjs`로 검사
+- 현수교 케이블은 통로를 가로지르지 않는 난간 지점까지만 직선으로 연결. `tests/clear.cjs`가 케이블도 함께 검사

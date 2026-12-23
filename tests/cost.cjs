@@ -1,0 +1,5 @@
+// cost breakdown: hide one layer at a time at the heaviest spot
+const {open}=require('./shot.cjs');(async()=>{const o=await open('q=high&dpr=1&sky=512',{width:960,height:540});console.log(JSON.stringify(await o.p.evaluate(()=>{const G=window.G;G.start('cart');G.st.s=1300;for(let i=0;i<5;i++){G.step(.016);G.st.snap=true;G.camera(.016)}
+ const gl=G.R.getContext(),px=new Uint8Array(4),m=()=>{let b=1e9;for(let i=0;i<2;i++){const a=performance.now();G.render(.016);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);b=Math.min(b,performance.now()-a)}return[Math.round(b),Math.round(G.R.info.render.triangles/1e3),G.R.info.render.calls]};
+ const L=k=>k.flat(),sets={near:L(G.trees.im),far:G.trees.far,grass1:[G.grass.sets[0][0]],grass2:[G.grass.sets[1][0]],terrain:[G.terrain.mesh],sky:[G.sky.mesh]};const r={all:m()};for(const k in sets){const s=sets[k].map(q=>q.scale.x);const p=sets[k].map(q=>q.parent);sets[k].forEach(q=>q.removeFromParent());r['-'+k]=m();sets[k].forEach((q,i)=>p[i].add(q))}
+ G.R.shadowMap.enabled=true;G.sky.sun.castShadow=false;r['-shadow']=m();return r})));await o.close()})();

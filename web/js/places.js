@@ -23,7 +23,7 @@ export class Lakes{
        vec3 sk=mix(uHor,uZen,pow(1.-exp(-r.y*4.2),.85));
        if(uMir>.5){vec2 q=vR.xy/vR.w+vec2(dot(n,normalize(vec2(V.z,-V.x))),dot(n,normalize(V.xz))*1.8)*.9;sk=texture2D(tRef,clamp(q,.002,.998)).rgb;}
        else sk=mix(sk,uFogA*.62,smoothstep(.30,.02,r.y)*.6);
-       float sd=max(0.,-(texture2D(uLakeN,(p-vec2(-2901.25,-3351.25))/1002.5).a*255.-128.)/4.);float dp=.10+.02*sd+.0035*sd*sd+4.*smoothstep(8.,31.,sd);
+       float sd=max(0.,-(texture2D(uLakeN,(p-vec2(-2900.625,-3350.625))/1001.25).a*255.-128.)/4.);float dp=.10+.02*sd+.0035*sd*sd+4.*smoothstep(8.,31.,sd);
        vec2 ts=terrainShade(vW);vec3 deep=mix(vec3(.060,.105,.070),vec3(.012,.060,.082),smoothstep(.2,2.4,dp))*(.35+.75*ts.r);
        float al=1.-exp(-dp*1.35/max(cs,.25));vec3 col=mix(deep*al,sk,F);float o=mix(al,1.,F);
        col+=uSunCol*pow(max(dot(r,uSun),0.),900.)*6.*ts.r;
@@ -46,10 +46,11 @@ export class Lakes{
     const off=[];for(const o of this.scene.children)if(o.visible&&!o.isLight&&!show.includes(o)){o.visible=false;off.push(o)}
     const sh=R.shadowMap.autoUpdate,t=R.getRenderTarget();R.shadowMap.autoUpdate=false;R.setRenderTarget(this.rt);R.clear();R.render(this.scene,m);R.setRenderTarget(t);R.shadowMap.autoUpdate=sh;for(const o of off)o.visible=true}}
 
-/** the walk along the lake: starts on the north-western shore with the Schreckhorn straight ahead across the water */
-export function lakeWalk(){const p=[...W.lake.trail.slice().reverse(),[-2161.6,-2750.4],[-2158,-2749],[-2153.6,-2748],[-2149.2,-2747.4]].map(([x,z])=>v3(x,ground(x,z),z)),T=new Track(p),q=new V3(),d=new V3();
+/** the walk along the lake, on the real gravel path (tools/lake.py): from the First side past the stone hut, along the shore and up to the bend above the north-west end */
+export function lakeWalk(){const T=new Track(W.lake.trail.map(([x,z])=>v3(x,ground(x,z),z))),q=new V3();let hut=0,m=1e9;T.s.forEach(s=>{T.at(s,q);const d=Math.hypot(q.x+2152,q.z+2748);if(d<m){m=d;hut=s}});
   lakeBenches(T);
-  return{T,face:.80,floor:ground,roam:s=>{const k=7-4.6*Math.max(0,Math.min(1,(s-T.len+60)/40));return[-k,k]},free:(x,z)=>shore(x,z)>.9&&!inHut(x,z,.35)&&!onBench(x,z)}}
+  // beside the hut one can walk down to the two old benches on the grass
+  return{T,hut,floor:ground,roam:s=>[-6,6+11*Math.max(0,Math.min(1,(34-Math.abs(s-hut-4))/10))],free:(x,z)=>shore(x,z)>.9&&!inHut(x,z,.35)&&!onBench(x,z)}}
 
 // ---- First View (opened in 2023), after the operator's photos and the 10 cm aerial photo: a round concrete core with a crown of upright bars,
 // concrete steps up its north-east side, and seven pointed grating blades that lead down round it, from the north over the west to the south.

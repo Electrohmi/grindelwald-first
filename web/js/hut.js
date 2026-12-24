@@ -58,18 +58,17 @@ export function shelter(scene){const o=[],G=new THREE.Group(),y0=2272.45;G.posit
    on(board(.30,.13,(g,w,h)=>{g.fillStyle='#f6f7f5';g.fillRect(0,0,w,h);g.fillStyle='#15130e';g.textAlign='center';F(g,.048);g.fillText('Bachalpsee',w/2,.04,.28);g.fillText('2271 m',w/2,.093)}),x,y+2.18,z+.055)}
   G.traverse(m=>{m.matrixAutoUpdate=false;m.updateMatrix()});scene.add(G);return G}
 
-// ---- benches: half a log on two short logs. yaw: the way one looks when seated
+// ---- benches: a plank on log stubs. yaw: the way one looks when seated
 export const benches=[];
 export function bench(x,z,yaw,L=2.3){const s=Math.sin(yaw),c=Math.cos(yaw),y=ground(x+s*.42,z+c*.42);benches.push({x,z,yaw,L,y,seat:.45,fx:x+s*.46,fz:z+c*.46});return benches.at(-1)}
 export const nearBench=(x,z,r=4)=>benches.reduce((a,b)=>{const d=Math.hypot(b.fx-x,b.fz-z);return d<r&&(!a||d<a.d)?{b,d}:a},null)?.b||null;
 export const onBench=(x,z)=>benches.some(b=>{const s=Math.sin(b.yaw),c=Math.cos(b.yaw),dx=x-b.x,dz=z-b.z;return Math.abs(dx*c-dz*s)<b.L/2+.25&&Math.abs(dx*s+dz*c)<.5});
 export function buildBenches(scene){const o=[];for(const b of benches){const M=new THREE.Matrix4().makeRotationY(b.yaw).setPosition(b.x,b.y,b.z),add=g=>o.push(g.applyMatrix4(M)),n=10;
-    // the seat: flat, weathered top, the round of the log below
-    add(tint(new THREE.CylinderGeometry(.225,.235,b.L-.04,16).rotateZ(Math.PI/2).scale(1,.52,1).translate(0,b.seat-.155,0),0x6a5440));
-    for(let i=0;i<3;i++)add(box(b.L-rnd(0,.03),.05,.155,0,b.seat-.025-rnd(0,.004),-.16+i*.16,shade(0xa39480,.07)));
-    for(const e of[-1,1]){add(bar(v3(e*b.L*.32,.12,-.34),v3(e*b.L*.32,.12,.34),.155,0x6d5742,11));add(bar(v3(e*b.L*.32,-.25,-.22),v3(e*b.L*.32,.1,-.22),.10,0x5c4936,8));add(bar(v3(e*b.L*.32,-.25,.22),v3(e*b.L*.32,.1,.22),.10,0x5c4936,8))}}
+    // as in the 2017 photographs: a long weathered plank on upright log stubs
+    add(box(b.L,.075,.36,0,b.seat-.0375,0,0x9b8c78));for(const z of[-.06,.07])add(box(b.L-.02,.004,.006,0,b.seat+.001,z,0x5d5245));
+    const N=Math.max(2,Math.round(b.L/1.15));for(let i=0;i<N;i++){const x=(i/(N-1)-.5)*(b.L-.7),r=.155+rnd(0,.02);add(tint(new THREE.CylinderGeometry(r,r+.012,.85,13).translate(x,b.seat-.075-.425,0),shade(0x5f4d3b,.10)))}}
   const m=new THREE.Mesh(merge(o),paint({roughness:.95}));m.castShadow=m.receiveShadow=true;scene.add(m);return m}
-/** benches on the hill side of the lake path, each on the flattest spot near where it is wanted: most look down the lake to the Schreckhorn, one straight across the water */
-const PEAKS=.80;
-export function lakeBenches(T){const p=v3(),d=v3(),L=T.len;for(const[f,view]of[[.03,PEAKS],[.20,PEAKS],[.38,PEAKS],[.62,null]]){let best=null;for(let s=Math.max(5,L*f-22);s<L*f+22;s+=1.5){T.at(s,p);T.dir(s,d,2);const l=Math.hypot(d.x,d.z);let nx=d.z/l,nz=-d.x/l;const g=shore(p.x+nx*6,p.z+nz*6)-shore(p.x-nx*6,p.z-nz*6);if(g<0){nx=-nx;nz=-nz}const at=k=>[p.x+nx*k,p.z+nz*k],y=ground(...at(1.6)),dy=Math.abs(ground(...at(3))-y)+Math.abs(ground(p.x+nx*2.4+nz,p.z+nz*2.4-nx)-ground(p.x+nx*2.4-nz,p.z+nz*2.4+nx))+Math.max(0,24-g*2)*.01+Math.max(0,shore(p.x,p.z)-22)*.05;if(!best||dy<best.dy)best={dy,x:p.x+nx*2.6,z:p.z+nz*2.6,yaw:view??Math.atan2(-nx,-nz)}}bench(best.x,best.z,best.yaw)}
-  const[x,z]=glob(-LX-2.7,LZ+1.6);bench(x,z,YAW-Math.PI/2+.35,1.9)}
+/** benches of the lake walk. The two by the hut stand where the aerial photo shows them. Three more along the shore are placed by the game: beside the path, parallel to it, on the flattest spot nearby, looking at the water. */
+export function lakeBenches(T){const p=v3(),d=v3(),L=T.len;bench(-2175.6,-2746.1,-Math.PI/2+.1,4.2);bench(-2138.5,-2731.2,.36,2.4);
+  for(const f of[.42,.60,.955]){let best=null;for(let s=L*f-20;s<Math.min(L-9,L*f+20);s+=1.5){T.at(s,p);T.dir(s,d,2.5);const l=Math.hypot(d.x,d.z);let nx=d.z/l,nz=-d.x/l;const q=k=>shore(p.x+nx*k,p.z+nz*k)*2+ground(p.x+nx*k,p.z+nz*k);if(q(6)<q(-6)){nx=-nx;nz=-nz}
+      const y=ground(p.x,p.z),h=(k,t)=>ground(p.x+nx*k+nz*t,p.z+nz*k-nx*t)-y,dy=Math.abs(h(3.1,1.2)-h(3.1,-1.2))+Math.abs(h(3.6,0)-h(2.6,0))+Math.abs(h(3,0))*.6;if(!best||dy<best.dy)best={dy,x:p.x+nx*3.1,z:p.z+nz*3.1,yaw:Math.atan2(-nx,-nz)}}bench(best.x,best.z,best.yaw,2.6)}}

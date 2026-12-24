@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {V3,U,W,load,tex,height,ground,shore,roadDist,paved,Terrain,farRing,bakeShade,Sky,sunDir} from './world.js';
+import {V3,U,W,load,tex,height,ground,shore,gravel,roadDist,paved,Terrain,farRing,bakeShade,Sky,sunDir} from './world.js';
 import {Trees,Grass,rocks,cullProps} from './veg.js';
 import {houses} from './houses.js';
 import {cableway,zipline,gliderLine,fences,cartStart,signpost,Track,cabin,v3,guard,edge,FENCE} from './build.js';
@@ -51,7 +51,7 @@ class Road{constructor(n){const r=W.routes[n];this.r=r;this.n=n;this.T=new Track
 const SHORT={ko:'클리프 워크 숏패스',en:'First Cliff Walk',from:'식당 테라스',to:'전망대',hint:'테라스 난간이 열린 곳으로 나가면 바로 전망 데크예요'};
 // places reached on foot, besides the cliff walk itself
 const SPOT={short:SHORT,view:{ko:'피르스트 뷰 전망대',en:'First View',from:'산책로',to:'전망대',hint:'계단을 올라 둥근 기둥을 따라 돌면 아이거와 베터호른이 차례로 보여요'},
-  lake:{ko:'바흐알프 호수',en:'Bachalpsee',from:'북서쪽 물가',to:'돌집 대피소',hint:'물에 비친 슈렉호른을 보며 걷다가, 벤치 옆에서 앉기를 눌러 보세요'}};
+  lake:{ko:'바흐알프 호수',en:'Bachalpsee',from:'피르스트 쪽 산책로',to:'호수 위 굽잇길',hint:'돌집 대피소를 지나 물가를 걸어요. 벤치 옆에서 앉기를 누르면 앉아서 볼 수 있어요'}};
 const info=k=>SPOT[k]||ACT[k],act=()=>info(cur()),cur=()=>st.spot||st.mode,LIST=ORDER.flatMap(k=>k==='walk'?[k,...Object.keys(SPOT)]:[k]);let lakes;const spots={};
 function start(mode){const spot=SPOT[mode]?mode:null,short=spot==='short';if(spot)mode='walk';pause(false);Object.assign(st,{mode,short,spot,s:0,v:0,d:0,psi:0,steer:0,t:0,done:false,paused:false,yaw:0,pitch:0,ph:0,warp:1,lean:0,sw:0,swv:0,off:0,max:0,free:0,vx:0,vz:0,along:0,hit:0,sit:null,snap:true,hy:null});for(const k in key)key[k]=0;
   document.body.dataset.mode=mode;$('#menu').hidden=$('#res').hidden=true;$('#hud').hidden=false;const a=act();$('#ttl').innerHTML=a.en.replace(/^(First)( .+)$/,'<em>$1</em>$2');$('#rt').textContent=`${a.ko} · ${a.from} → ${a.to}`;toast(a.hint);
@@ -63,7 +63,7 @@ function start(mode){const spot=SPOT[mode]?mode:null,short=spot==='short';if(spo
   controls();buildMap();shadowRange();if(ready)step(1/60,true)}
 function finish(){if(st.done)return;st.done=true;snd.chime();const a=act(),b=store.get('best',{}),race=st.mode==='cart'||st.mode==='bike'||st.mode==='flyer',old=b[st.mode];let rec=false;if(race&&(!old||st.t<old)){b[st.mode]=st.t;rec=true;store.set('best',b)}
   const vis=store.get('seen',{});vis[cur()]=1;store.set('seen',vis);const nx=st.spot==='view'?'lake':ORDER[ORDER.indexOf(st.mode)+1];
-  $('#res h2').textContent=st.spot==='lake'?'호숫가를 다 걸었어요':nx?`${a.to} 도착`:'그린델발트로 돌아왔어요';$('#resb').textContent=race?`${fmt(st.t)}, 최고 ${Math.round(st.max*3.6)} km/h${rec?(old?`. 이전 기록보다 ${(old-st.t).toFixed(1)}초 빨라요`:'. 첫 기록이에요'):`. 최고 기록은 ${fmt(old)}`}`:st.mode==='glider'?`놓이는 순간부터 최고 ${Math.round(st.max*3.6)} km/h까지 날았어요`:st.spot==='lake'?'돌로 지은 옛 대피소예요. 수면은 해발 2,266 m, 뒤돌아보면 걸어온 물가가 한눈에 보여요':st.spot==='view'?'정면은 베터호른, 오른쪽으로 돌아보면 아이거 북벽이에요':st.mode==='walk'?'정면 오른쪽에 솟은 봉우리가 아이거예요':'해발 2,166 m, 그린델발트보다 1,100 m 높은 곳이에요';
+  $('#res h2').textContent=st.spot==='lake'?'호숫가를 다 걸었어요':nx?`${a.to} 도착`:'그린델발트로 돌아왔어요';$('#resb').textContent=race?`${fmt(st.t)}, 최고 ${Math.round(st.max*3.6)} km/h${rec?(old?`. 이전 기록보다 ${(old-st.t).toFixed(1)}초 빨라요`:'. 첫 기록이에요'):`. 최고 기록은 ${fmt(old)}`}`:st.mode==='glider'?`놓이는 순간부터 최고 ${Math.round(st.max*3.6)} km/h까지 날았어요`:st.spot==='lake'?'수면은 해발 2,266 m. 뒤돌아보면 걸어온 호수 너머로 슈렉호른이 보여요':st.spot==='view'?'정면은 베터호른, 오른쪽으로 돌아보면 아이거 북벽이에요':st.mode==='walk'?'정면 오른쪽에 솟은 봉우리가 아이거예요':'해발 2,166 m, 그린델발트보다 1,100 m 높은 곳이에요';
   const n=$('#next');n.textContent=nx?nx==='walk'||nx==='lake'?`${info(nx).ko} 걸으러 가기`:`${ACT[nx].ko} 타러 가기`:'처음부터 다시';n.onclick=()=>go(nx||ORDER[0]);$('#again').onclick=()=>go(cur());setTimeout(()=>{if(st.done){$('#res').hidden=false;n.focus({preventScroll:true})}},900)}
 const go=m=>{const f=$('#fade');f.classList.add('on');setTimeout(()=>{start(m);setTimeout(()=>f.classList.remove('on'),120)},280)};
 const fmt=t=>`${Math.floor(t/60)}분 ${(t%60).toFixed(1).padStart(4,'0')}초`;
@@ -129,7 +129,7 @@ function step(dt,force){const m=st.mode;if(!m)return;const w=dt*(m==='gondola'?s
     let ix=key.l-key.r||(key.ax||0),iy=(key.go?1:0)-(key.back?1:0)||key.ay||0,q=Math.hypot(ix,iy);if(q<.12){ix=iy=q=0;if(key.run)iy=q=1}
     const d=T.dir(Math.max(1,Math.min(T.len-1,st.s)),tmp,1.5),h=Math.atan2(d.x,d.z),hl=Math.hypot(d.x,d.z)||1,dx=d.x/hl,dz=d.z/hl,A=st.cy??h;let vx=0,vz=0;
     if(q){const keyed=key.go||key.back||key.l||key.r,sp=key.run||(!keyed&&q>.93)?4.2:keyed?1.55:Math.min(1.75,.4+q*1.6),f=[Math.sin(A),Math.cos(A)];vx=(f[0]*iy+f[1]*ix)/q*sp;vz=(f[1]*iy-f[0]*ix)/q*sp}else if(auto&&!st.done){vx=dx*1.55;vz=dz*1.55}
-    st.vx=damp(st.vx||0,vx,9,dt);st.vz=damp(st.vz||0,vz,9,dt);let a=st.vx*dx+st.vz*dz,b=st.vx*dz-st.vz*dx; // along the path, and across it (positive: towards the rock)
+    st.vx=damp(st.vx||0,vx,9,dt);st.vz=damp(st.vz||0,vz,9,dt);let a=st.vx*dx+st.vz*dz,b=st.vx*dz-st.vz*dx;if(st.spot==='lake'&&Math.abs(st.d)>1){const e=T.dir(Math.min(T.len-1,st.s+2),tmp2,1.5),h2=Math.atan2(e.x,e.z),e0=T.dir(Math.max(1,st.s-2),tmp2,1.5),k=ang(Math.atan2(e0.x,e0.z),h2)/4;a/=Math.max(.45,1+k*st.d)} // along the path, and across it (positive: towards the rock)
     const[lo,hi]=roam(st.s),d0=st.d,s0=st.s;st.d=Math.max(Math.min(lo,d0+.6*dt),Math.min(Math.max(hi,d0-.6*dt),st.d+b*dt));
     if((st.d<=lo&&b<0)||(st.d>=hi&&b>0)){const w=Math.hypot(a,b);if(Math.abs(a)>w*.2)a=Math.sign(a)*Math.min(w,Math.abs(a)*1.35)} // slides along the railing instead of sticking to it
     st.s=Math.max(.5,Math.min(T.len-1.3,st.s+a*dt));const ds=(st.s-s0)/dt,dd=(st.d-d0)/dt;st.along=ds;st.v=Math.hypot(ds,dd);if(st.v>.05)st.t+=dt;T.at(st.s,pos);pos.x+=dz*st.d;pos.z-=dx*st.d;const sp0=!st.short&&spots[st.spot];if(sp0){for(let n=0;n<40&&sp0.free&&!sp0.free(pos.x,pos.z)&&st.d;n++){st.d-=Math.sign(st.d)*Math.min(Math.abs(st.d),.03);T.at(st.s,pos);pos.x+=dz*st.d;pos.z-=dx*st.d}const y=sp0.floor(pos.x,pos.z,st.s);st.fy=st.snap||st.fy==null?y:damp(st.fy,y,14,dt);pos.y=st.fy}st.hy??=h;
@@ -303,6 +303,6 @@ async function boot(){try{
   $('#bar i').style.transform='scaleX(1)';$('#load p').textContent='';$('#bar').hidden=true;$('#go').hidden=$('#pick').hidden=false;document.body.classList.add('ready');
   $('#go').onclick=()=>{snd.start();$('#load').hidden=true;go(ORDER[0])};$('#pick').onclick=()=>{snd.start();$('#load').hidden=true;menu()};
   const h=window.claude?.hot;h?.snapshot?.(()=>({m:cur(),s:st.s,t:st.t}));const re=d=>{if(d?.m&&info(d.m)){$('#load').hidden=true;start(d.m);st.s=d.s;st.t=d.t;pause(true);toast('이어서 하려면 재생을 누르세요')}};h?.ready?h.ready(re):re(h?.data);
-  window.G={sit,benches,spots,lakes,shore,herd,rider,guard,FENCE,cart,bike,harness,roadDist,reflect:()=>reflect(R,sky),st,key,cam,step,camera,render,start,R,scene,roads,cable,zip:()=>zip,glide:()=>glide,eagle,setAuto:v=>auto=v,walk:()=>walkT,Rider,ANKLE,setHour,sky,clock,U,trees,terrain,grass,pos,height,W,hiker,hud,setAssist:v=>assist=v}}
+  window.G={sit,gravel,benches,spots,lakes,shore,herd,rider,guard,FENCE,cart,bike,harness,roadDist,reflect:()=>reflect(R,sky),st,key,cam,step,camera,render,start,R,scene,roads,cable,zip:()=>zip,glide:()=>glide,eagle,setAuto:v=>auto=v,walk:()=>walkT,Rider,ANKLE,setHour,sky,clock,U,trees,terrain,grass,pos,height,W,hiker,hud,setAssist:v=>assist=v}}
   catch(e){console.error(e);fail('불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.')}}
 requestAnimationFrame(frame);boot();

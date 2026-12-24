@@ -46,6 +46,8 @@ const bil=(H,g,x,z)=>{let u=(x-g.x)/g.s,v=(z-g.z)/g.s;u=Math.min(g.w-1.001,Math.
 // the square round the Bachalpsee, west of the core: same 2.5 m grid, laid into the coarse terrain
 const LAKE={x:-2900,z:-3350,s:2.5,w:401,h:401},lakeK=(x,z)=>Math.max(0,Math.min(1,Math.min(x+2900,-1900-x,z+3350,-2350-z)/40));
 const wide=(x,z)=>{const k=lakeK(x,z),m=k<1?bil(W.mid,MID,x,z):0;return k>0?m*(1-k)+bil(W.lakeH,LAKE,x,z)*k:m};
+/** 1.75 at the edge of the gravel path by the lake, less on it (as drawn) */
+export const gravel=(x,z)=>U.uLakeN.value.image.data[(Math.round((z+3350)/1.25)*801+Math.round((x+2900)/1.25))*4+2]/16;
 /** metres to the nearest lake shore, negative on the water; 32 away from the lakes */
 export const shore=(x,z)=>lakeK(x,z)>0?bil(W.shore,LAKE,x,z):32;
 export function height(x,z){
@@ -98,9 +100,11 @@ export async function load(R,Q,prog){
   for(let y=0;y<n;y++)for(let x=0;x<n;x++)for(let c=0;c<4;c++){let s=0,a=.5;for(let o=0;o<4;o++){const k=8<<o,u=x/n*k,v=y/n*k,i=u|0,j=v|0,f=u-i,g=v-j,F=f*f*(3-2*f),G=g*g*(3-2*g),q=(i,j)=>oct[o][((j%k)*k+i%k)*4+c];
     s+=a*((q(i,j)*(1-F)+q(i+1,j)*F)*(1-G)+(q(i,j+1)*(1-F)+q(i+1,j+1)*F)*G);a*=.5}nd[(y*n+x)*4+c]=s/.9375*255}
   const nt=new THREE.DataTexture(nd,n,n);nt.wrapS=nt.wrapT=THREE.RepeatWrapping;nt.magFilter=THREE.LinearFilter;nt.minFilter=THREE.LinearMipmapLinearFilter;nt.generateMipmaps=true;nt.needsUpdate=true;U.uNoise.value=nt}
-function lakes(H,m,im){W.lakeH=H;const n=401*401,S=W.shore=new Float32Array(n),N=normals(H,LAKE),o=new Uint8Array(n*4),d=N.image.data;
-  for(let i=0;i<n;i++){S[i]=(m.d[i*3+1]-128)/4;o[i*4]=d[i*2];o[i*4+1]=d[i*2+1];o[i*4+2]=S[i]<.6?255:m.d[i*3];o[i*4+3]=m.d[i*3+1]} // slope, distance to the trail, distance to the shore
-  const t=new THREE.DataTexture(o,401,401);t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=4;t.needsUpdate=true;U.uLakeN.value=t;U.uLakeH.value=ftex(H,401,401);
+function lakes(H,m,im){W.lakeH=H;const n=401*401,S=W.shore=new Float32Array(n),N=normals(H,LAKE),o=new Uint8Array(801*801*4),d=N.image.data;
+for(let i=0;i<n;i++)S[i]=(m.d[((i/401|0)*2*801+i%401*2)*3+1]-128)/4;
+  // every 1.25 m: slope, distance to the gravel, distance to the shore
+  for(let j=0;j<801;j++)for(let i=0;i<801;i++){const k=j*801+i,q=k*4,a=((j>>1)*401+(i>>1))*2,x=i&1?2:0,y=j&1?802:0;for(let c=0;c<2;c++)o[q+c]=(d[a+c]+d[a+x+c]+d[a+y+c]+d[a+x+y+c])/4;const w=m.d[k*3+1];o[q+2]=w<130?255:m.d[k*3];o[q+3]=w}
+  const t=new THREE.DataTexture(o,801,801);t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=4;t.needsUpdate=true;U.uLakeN.value=t;U.uLakeH.value=ftex(H,401,401);
   const c=new THREE.Texture(im);c.flipY=false;c.colorSpace=THREE.SRGBColorSpace;c.anisotropy=8;c.minFilter=THREE.LinearMipmapLinearFilter;c.needsUpdate=true;U.uLakeC.value=c;
   const v=W.photoL=Object.assign(document.createElement('canvas'),{width:512,height:512}),g=v.getContext('2d');g.drawImage(im,0,0,512,512);g.fillStyle='#1d4a5c';for(const l of W.lake.lakes){g.beginPath();l.p.forEach(([x,z],i)=>g[i?'lineTo':'moveTo']((x+2900)*.512,(z+3350)*.512));g.fill()}}
 export function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
@@ -193,7 +197,7 @@ uniform mediump sampler2DArray uCoreC,uMidC;uniform sampler2D uMask,uPave,uCoreN
        nW=unpackN(texture2D(uMidN,(p-vec2(-11005.,-5985.))/20490.).rg);
        vec4 mk=vec4(1.,1.,0.,1.);
        float lk=ck<1.?lakeK(p):0.;if(lk>0.){vec2 lu=(p-vec2(-2900.,-3350.))/1000.,lx=dFdx(p)/1000.,ly=dFdy(p)/1000.;vec3 c1=textureGrad(uLakeC,lu,lx,ly).rgb;float nr=smoothstep(90.,8.,D);if(nr>0.)c1=mix(c1,textureLod(uLakeC,lu,2.6).rgb,nr*.8);
-         vec4 ln=texture2D(uLakeN,(p-vec2(-2901.25,-3351.25))/1002.5);col=mix(col,c1,lk);nW=normalize(mix(nW,unpackN(ln.rg),lk));mk.g=mix(1.,ln.b,lk);}
+         vec4 ln=texture2D(uLakeN,(p-vec2(-2900.625,-3350.625))/1001.25);col=mix(col,c1,lk);nW=normalize(mix(nW,unpackN(ln.rg),lk));mk.g=mix(1.,ln.b,lk);}
        if(ck>0.){vec2 cu=clamp((p+vec2(2000.,3000.))/1000.,vec2(0.),vec2(3.9999,5.9999)),ci=floor(cu);float L=ci.y*4.+ci.x;
          vec2 gx=dFdx(p)/1000.,gy=dFdy(p)/1000.;vec3 c1=textureGrad(uCoreC,vec3(cu-ci,L),gx,gy).rgb;
          float nr=smoothstep(90.,8.,D);if(nr>0.)c1=mix(c1,textureLod(uCoreC,vec3(cu-ci,L),2.6).rgb,nr*.8);

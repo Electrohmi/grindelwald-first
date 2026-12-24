@@ -138,18 +138,34 @@ for r in routes.values():
 other=[[p[:2] for p in l] for v in roads.values() if v["p"]["objektart"] in(8,9,10,11,12,15) for l in v["g"]["coordinates"]]
 cab=json.load(open(RAW+"/cables.json"))
 # the valley station: ground cut for the hall and the stairs down to the ramp (terminal.py), yards paved as on the 10 cm aerial photo; game x,z
-YARD=[[(-809.5,2019),(-779.5,2021),(-782,2038),(-789,2037),(-791.5,2049),(-815,2047),(-815,2042)],[(-840,2053),(-830,2053),(-829,2068),(-823,2070),(-825,2092),(-829,2094),(-836,2075)],[(-813,2106),(-804,2106),(-804,2113),(-813,2113)],[(-812.6,2117),(-805,2117),(-801.5,2128),(-801.5,2150),(-812.6,2138)]]
+YARD=[[(-809.5,2019),(-779.5,2021),(-782,2038),(-789,2037),(-791.5,2049),(-815,2047),(-815,2042)],[(-840,2053),(-830,2053),(-829,2068),(-823,2070),(-825,2092),(-829,2094),(-836,2075)],[(-817,2105.5),(-802.5,2105.5),(-801.5,2113),(-801.5,2119),(-812.6,2119),(-817,2114)],[(-812.6,2117),(-805,2117),(-801.5,2128),(-801.5,2150),(-812.6,2138)]]
 zs=CN-NN
 def inside(q): im=Image.new("L",(1601,2401));ImageDraw.Draw(im).polygon([((x+2000)/2.5,(z+3000)/2.5) for x,z in q],fill=1);return np.array(im)>0
 def cut(q,y): m=inside(q);core[m]=np.minimum(core[m],y(zs[m]) if callable(y) else y) # no higher than y (a number or a function of z)
 cut([(-822,2048),(-795,2051),(-799,2081),(-808,2081),(-809,2097),(-822,2095)],1061.4)
 cut([(-814.5,2094),(-806,2094),(-805.4,2108),(-813.6,2108)],lambda z:np.interp(z,[2099.4,2106.6],[1058.4,1054.8]))
 paths=[[p[:2] for p in l] for v in roads.values() if v["p"]["objektart"]==16 for l in v["g"]["coordinates"] if not(l[0][0]>2647000 and l[0][0]<2647090 and 1167725<l[0][1]<1167899)]
-do=dist_field(other);dp=dist_field(paths)
-for q in YARD: do[inside(q)]=0
+# every other road at its own width (half): 10 m, 6 m, 4 m, 3 m, 2 m classes; the shader paints asphalt up to 1.92
+do=np.full(core.shape,99.);dp=dist_field(paths)
+for ks,hw_ in(((8,),4.),((9,),3.5),((10,),2.3),((11,12,15),1.92)):
+    L_=[[p[:2] for p in l] for v in roads.values() if v["p"]["objektart"] in ks for l in v["g"]["coordinates"]]
+    if L_: d_=dist_field(L_);do=np.minimum(do,np.where(d_<hw_,d_*1.92/hw_,d_-hw_+1.92))
+# the village centre: forecourts, car parks and squares as on the aerial photo (pixels of 2646000,1163740..2646320,1163920 at 7.5 px/m)
+PX=[[(1040,700),(1050,655),(1108,590),(1235,590),(1240,562),(1335,562),(1345,545),(1470,540),(1540,545),(1690,560),(1870,560),(1905,538),(2035,515),(2190,455),(2400,350),(2400,425),(2190,515),(2000,600),(1960,650),(1800,672),(1600,680),(1450,650),(1330,655),(1200,730),(1100,820),(1060,800)],
+ [(1480,650),(1955,635),(1955,712),(1480,722)],[(900,690),(1110,650),(1100,725),(960,750),(700,770),(450,790),(430,600),(490,560),(560,560),(545,680),(700,700)],
+ [(1185,775),(1265,728),(1455,728),(1505,790),(1400,860),(1330,850),(1230,825)],[(1950,635),(2060,560),(2190,590),(2200,800),(2245,1000),(2030,1000),(1950,940)],
+ [(1060,370),(1150,350),(1300,270),(1330,300),(1325,485),(1110,490),(1060,440)],[(1465,300),(1500,300),(1520,490),(1690,440),(1690,590),(1480,590)]]
+YARD+=[[(x*320/2400-1000,y*180/1350+2080) for x,y in q] for q in PX]
+def yard(q,k=8): # signed distance to the outline, on a fine raster, so that edges stay smooth
+    a=np.array(q);i0,j0=((a.min(0)+[2000,3000])/2.5-6).astype(int);i1,j1=((a.max(0)+[2000,3000])/2.5+7).astype(int)
+    im=Image.new("L",((i1-i0)*k,(j1-j0)*k));ImageDraw.Draw(im).polygon([(((x+2000)/2.5-i0+.5)*k,((z+3000)/2.5-j0+.5)*k) for x,z in q],fill=1);m=np.array(im)>0
+    d=(nd.distance_transform_edt(~m)-nd.distance_transform_edt(m))*2.5/k;s_=np.s_[j0:j1,i0:i1];do[s_]=np.minimum(do[s_],np.clip(d[k//2::k,k//2::k]+1.92,0,99))
+for q in YARD: yard(q)
+# pavement before the hotel: level with the street
+m_=inside([(-806,2166),(-735,2164),(-732,2178),(-806,2178)]);_,i_=cKDTree(routes["bike"]["P"]).query(np.c_[EE[m_],NN[m_]]);core[m_]=np.minimum(core[m_],routes["bike"]["y"][i_]+.08)
 # pavements along the main street (village.js): no grass there
 BP,BX=routes["bike"]["P"],routes["bike"]["ex"];t_=np.gradient(BP,axis=0);t_/=np.linalg.norm(t_,axis=1)[:,None]
-k_=np.flatnonzero((BX>1.3)&(BP[:,1]<1163990)&(np.arange(len(BP))<len(BP)-27))
+k_=np.flatnonzero((BX>1.3)&(BP[:,1]<1163990)&(BP[:,0]>2646262))
 for s_ in(1,-1): do=np.minimum(do,np.maximum(0,dist_field([BP[k_]+np.c_[t_[k_,1],-t_[k_,0]]*4.5*s_])-.9))
 hs=json.load(open(RAW+"/walls.json"))
 def off_houses(E,N): # keep trees out of every surveyed roof

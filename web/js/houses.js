@@ -30,6 +30,8 @@ function atlas(){const[c,g]=cv(CELL*CW,CELL*CH),r=mulberry(31),at=(i,f)=>{g.save
   at(7,()=>{R('#1d130b',0,0,256,256);for(let y=0;y<13;y++)for(let x=0;x<13;x++){const X=x*21+(y&1?10:0)+r()*4,Y=y*20.5+8+r()*4,q=8+r()*4,l=150+r()*70;g.fillStyle=`rgb(${l},${l*.76|0},${l*.48|0})`;g.beginPath();if(r()<.6){g.moveTo(X-q,Y+q*.7);g.lineTo(X+q,Y+q*.7);g.lineTo(X+(r()-.5)*q,Y-q)}else g.arc(X,Y,q,0,7);g.fill();g.strokeStyle='rgba(70,40,18,.8)';g.lineWidth=1.5;g.stroke()}});
   at(8,()=>flowers(0,0,256,256,900));
   return ctex(c,0)}
+// houses whose real look is known: t timber, r roof, w wall style (4: plaster all the way up), s shutters
+const DKW=[.075,.042,.026],GRY=[.125,.120,.110],ORG=[.40,.150,.062],LOOK={'-844,2155':{t:DKW,r:GRY,w:1,all:1},'-830,2146':{w:2,white:1,s:2,r:GRY},'-816,2137':{t:DKW,r:GRY},'-766,2147':{r:ORG,w:2,white:1},'-739,2146':{t:DKW,r:GRY},'-773,2202':{t:DKW,r:GRY,s:3,w:1,all:1},'-834,2221':{t:DKW,r:GRY,s:3,w:1,all:1}};
 export function houses(scene,skip){
   const near=(x,z)=>skip.some(s=>Math.hypot(x-s.x,z-s.z)<s.r);
   const mat=lam({side:2},{key:'houses',uniforms:{tWood:{value:wood()},tTiles:{value:tiles()},tAtlas:{value:atlas()}},
@@ -47,10 +49,10 @@ export function houses(scene,skip){
   const cells=new Map(),cell=(x,z,s,d)=>{const k=d+','+Math.floor(x/s)+','+Math.floor(z/s);let c=cells.get(k);if(!c)cells.set(k,c={d,p:[],n:[],u:[],c:[],i:[]});return c};
   const TB=[[.215,.098,.048],[.150,.075,.040],[.27,.118,.052],[.36,.19,.085],[.175,.112,.072]],BN=[[.115,.066,.040],[.165,.105,.066],[.20,.155,.120]],RF=[[.215,.168,.118],[.180,.157,.120],[.25,.140,.080],[.148,.140,.122],[.265,.245,.200],[.205,.150,.098]],DK=[.120,.064,.034];
   let nH=0;for(const h of W.houses){const[x0,z0,y0]=h.o;if(near(x0,z0))continue;nH++;
-    const r=mulberry(h.g*7919+13),R1=r(),R2=r(),R3=r(),pick=(a,q)=>a[q*a.length|0],m=.85+R1*.3,tc=pick(h.k===1?BN:TB,R2).map(v=>v*m),rc=pick(RF,R3).map(v=>v*(.85+r()*.3));
-    const S=cell(x0,z0,500,0),D=cell(x0,z0,250,1),v=h.v,P=i=>[x0+v[i*3]/100,y0+v[i*3+2]/100,z0+v[i*3+1]/100],yt=y0+h.yt/100;
+    const r=mulberry(h.g*7919+13),R1=r(),R2=r(),R3=r(),pick=(a,q)=>a[q*a.length|0],m=.85+R1*.3,LK=LOOK[Math.round(h.o[0])+','+Math.round(h.o[1])]||{},tc=LK.t||pick(h.k===1?BN:TB,R2).map(v=>v*m),rc0=pick(RF,R3).map(v=>v*(.85+r()*.3)),rc=LK.r||rc0;
+    const S=cell(x0,z0,500,0),D=cell(x0,z0,250,1),v=h.v,P=i=>[x0+v[i*3]/100,y0+v[i*3+2]/100,z0+v[i*3+1]/100],yt=y0+(LK.white?90:LK.all?-90:0)+h.yt/100;
     // wall style: 1 plaster below and timber above, 2 plaster up to the second floor, 3 stone below
-    const ws=h.k===3?5:(a=>a<.22||h.k===1&&a<.6?3:a<.36||h.k===2&&a<.7?2:1)(r()),sh=r()*3|0;
+    const ws0=h.k===3?5:(a=>a<.22||h.k===1&&a<.6?3:a<.36||h.k===2&&a<.7?2:1)(r()),ws=LK.w||ws0,sh0=r()*3|0,sh=LK.s??sh0;
     const tri=(c,a,b,d,u,col)=>{const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=d[0]-a[0],vy=d[1]-a[1],vz=d[2]-a[2];let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;const l=Math.hypot(nx,ny,nz)||1;nx/=l;ny/=l;nz/=l;const i=c.p.length/3;for(const q of[a,b,d]){c.p.push(q[0],q[1],q[2]);c.n.push(nx*127,ny*127,nz*127);const t=u(q,nx,ny,nz);c.u.push(t[0],t[1],t[2]);c.c.push(col[0]*255,col[1]*255,col[2]*255)}c.i.push(i,i+1,i+2)};
     const uR=(q,nx,ny,nz)=>{const l=Math.hypot(nx,nz);if(l<.03)return[q[0]-x0,q[2]-z0,0];const tx=nz/l,tz=-nx/l;return[(q[0]-x0)*tx+(q[2]-z0)*tz,(q[1]-y0)/l,0]},uW=(q,nx,ny,nz)=>[(q[0]-x0)*nz-(q[2]-z0)*nx,q[1]-yt,ws];
     for(let i=0;i<h.w.length;i+=3)tri(S,P(h.w[i]),P(h.w[i+2]),P(h.w[i+1]),uW,tc);
@@ -59,7 +61,7 @@ export function houses(scene,skip){
     for(const e of E.values())if(e){const a=P(e[0]),b=P(e[1]),dx=b[0]-a[0],dz=b[2]-a[2],l=Math.hypot(dx,dz);if(l<.05)continue;const f=.20;quad(D,[a[0],a[1]-f,a[2]],[b[0],b[1]-f,b[2]],b,a,[-dz/l,0,dx/l],U0,5,DK)}
     const uvc=(i,a=0,b=1,t=0,q=1)=>{const x=i%CW,y=i/CW|0,e=.012,A=(x+e+(1-2*e)*a)/CW,B=(x+e+(1-2*e)*b)/CW,T=(y+e+(1-2*e)*t)/CH,Q=(y+e+(1-2*e)*q)/CH;return[A,Q,B,Q,B,T,A,T]},one=[1,1,1];
     const face=(c,x,y,z,s,k,w,hh,uv,col=one,off=0)=>{const px=x+s*off,pz=z+k*off,a=k*w/2,b=-s*w/2;quad(c,[px-a,y-hh/2,pz-b],[px+a,y-hh/2,pz+b],[px+a,y+hh/2,pz+b],[px-a,y+hh/2,pz-b],[s,0,k],uv,4,col)};
-    for(const[qx,qz,qy,an,t,w,hh]of h.p){const s=Math.sin(an*Math.PI/180),k=Math.cos(an*Math.PI/180),x=x0+qx/100,z=z0+qz/100,y=y0+qy/100;
+    for(const[qx,qz,qy,an,t,w,hh]of h.p){if(LK.r&&t===6)continue;const s=Math.sin(an*Math.PI/180),k=Math.cos(an*Math.PI/180),x=x0+qx/100,z=z0+qz/100,y=y0+qy/100;
       if(t===0)w<90?face(D,x,y,z,s,k,.95,1.12,uvc(3),one,.035):face(D,x,y-.04,z,s,k,1.79,1.44,uvc(sh),one,.035);else face(D,x,y,z,s,k,w/100,hh/100,uvc(t===6?7:t===4?4:5),one,t===6?.38:.03)}
     for(const[qx,qz,qy,an,w,d]of h.b){const s=Math.sin(an*Math.PI/180),k=Math.cos(an*Math.PI/180),x=x0+qx/100,z=z0+qz/100,y=y0+qy/100,L=w/100,dd=d/100,T=(a,h,o)=>[x+k*a+s*o,y+h,z-s*a+k*o],H=L/2,n=[s,0,k],q=[k,0,-s],up=[0,1,0],dn=[0,-1,0],bc=[.86*m,.76*m,.70*m];
       quad(D,T(-H,0,0),T(H,0,0),T(H,0,dd),T(-H,0,dd),up,U0,5,TB[4]);quad(D,T(-H,-.16,0),T(H,-.16,0),T(H,-.16,dd),T(-H,-.16,dd),dn,U0,5,DK);quad(D,T(-H,-.16,dd),T(H,-.16,dd),T(H,0,dd),T(-H,0,dd),n,U0,5,DK);

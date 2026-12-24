@@ -5,6 +5,7 @@ import {W,V3,height,lam} from './world.js';
 import {MODELS} from './models.js';
 import {merge,cull} from './veg.js';
 import {box,bar,v3,paint,tint} from './build.js';
+import {street} from './street.js';
 const card=(w,h,px,draw,o={})=>{const c=document.createElement('canvas');c.width=Math.round(w*px);c.height=Math.round(h*px);const g=c.getContext('2d');g.scale(px,px);draw(g,w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return lam({map:t,side:2,...o},{key:o.alphaTest?'cardcut':'card'})};
 const FONT='"Fira Sans",Inter,sans-serif',write=(g,t,x,y,s,c,w=700)=>{g.font=`${w} ${s}px ${FONT}`;g.fillStyle=c;g.textAlign='center';g.textBaseline='middle';g.fillText(t,x,y)};
 export function valley(scene){
@@ -16,8 +17,8 @@ export function valley(scene){
   const g=[],add=(m,range=420)=>{m.castShadow=m.receiveShadow=true;m.geometry.computeBoundingSphere();m.userData.range=range;cull.push(m);scene.add(m);return m};
   const strip=(i0,i1,f,c,step=1)=>{const p=[],ix=[],q=f(i0).length;for(let i=i0,k=0;i<=i1+.001;i+=step,k++){for(const v of f(i))p.push(v.x,v.y,v.z);if(k)for(let j=0;j<q-1;j++){const a=(k-1)*q+j,b=k*q+j;ix.push(a,b,a+1,b,b+1,a+1)}}const G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.Float32BufferAttribute(p,3));G.setAttribute('uv',new THREE.Float32BufferAttribute(new Float32Array(p.length/3*2),2));G.setIndex(ix);const F=G.toNonIndexed();F.computeVertexNormals();return tint(F,c)};
   // pavements with a granite kerb on both sides of the main street, open where side roads join
-  const s0=near(2646470,1163924),s1=near(2646212,1163837),gaps=[[near(2646300,1163860),near(2646278,1163850),-1],[near(2646226,1163838),near(2646219,1163837),0]];
-  for(const s of[1,-1]){let a=s0;const cuts=gaps.filter(q=>q[2]===s).sort((p,q)=>p[0]-q[0]);for(const q of[...cuts,[s1,s1]]){if(q[0]-a>4){const f=(o,w)=>i=>{if(w>1)w=Math.min(1.75,Math.max(.12,room(i,s)-o-.05));const v=[at(i,s*o,-.05),at(i,s*o,.12),at(i,s*(o+w),.12),at(i,s*(o+w),-.6)];return s<0?v:v.reverse()};g.push(strip(a,q[0],f(3.55,.16),0xb9b6ae),strip(a,q[0],f(3.70,1.75),0x6f7173))}a=q[1]}}
+  const s0=near(2646470,1163924),s1=near(2646264,1163845),gaps=[[near(2646300,1163860),near(2646278,1163850),-1],[near(2646226,1163838),near(2646219,1163837),0]];
+  for(const s of[1,-1]){let a=s0;const cuts=gaps.filter(q=>q[2]===s).sort((p,q)=>p[0]-q[0]);for(const q of[...cuts,[s1,s1]]){if(q[0]-a>4){const f=(o,w)=>i=>{if(w>1)w=Math.min(1.75,Math.max(.12,room(i,s)-o-.05));const v=[at(i,s*o,-.05),at(i,s*o,.07),at(i,s*(o+w),.07),at(i,s*(o+w),-.6)];return s<0?v:v.reverse()};g.push(strip(a,q[0],f(3.55,.16),0x9d9c97),strip(a,q[0],f(3.70,1.75),0x6f7173))}a=q[1]}}
   // yellow crossings, laid on the road
   const lay=(i,w,l,m,o=0)=>{const n=8,k=6,p=[],u=[],ix=[];for(let a=0;a<=n;a++)for(let b=0;b<=k;b++){const v=at(i+(a/n-.5)*l/2,o+(b/k-.5)*w);v.y=Math.max(v.y,height(v.x,v.z))+.028;p.push(v.x,v.y,v.z);u.push(b/k,a/n);if(a<n&&b<k){const c=a*(k+1)+b;ix.push(c,c+k+1,c+1,c+1,c+k+1,c+k+2)}}const G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.Float32BufferAttribute(p,3));G.setAttribute('uv',new THREE.Float32BufferAttribute(u,2));G.setIndex(ix);G.computeVertexNormals();const q=new THREE.Mesh(G,m);add(q,260);q.castShadow=false};
   const worn=(g,w,h)=>{g.globalCompositeOperation='destination-out';for(let k=0;k<w*h*26;k++){const a=Math.sin(k*12.9898)*43758.5453,b=Math.sin(k*78.233)*12543.137;g.fillStyle='rgba(0,0,0,.75)';g.fillRect((a-Math.floor(a))*w,(b-Math.floor(b))*h,.03+.05*(k%3),.02)}g.globalCompositeOperation='source-over'},cut={transparent:false,alphaTest:.5,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4};
@@ -38,7 +39,7 @@ export function valley(scene){
   // no entry for cars, at the foot of the ramp
   {const p=at(r0-1,-3.0),y=height(p.x,p.z),d=P(r0-1).sub(P(r0+1)),q=Math.atan2(d.x,d.z);g.push(bar(v3(p.x,y-.2,p.z),v3(p.x,y+2.5,p.z),.03,0xb4babd,8));
     const m=card(.62,.62,200,(c,a)=>{c.fillStyle='#c81e24';c.beginPath();c.arc(a/2,a/2,a/2,0,7);c.fill();c.fillStyle='#f5f4f0';c.beginPath();c.arc(a/2,a/2,a*.37,0,7);c.fill()},{alphaTest:.5});face(.62,.62,m,p.x+Math.sin(q)*.04,y+2.2,p.z+Math.cos(q)*.04,q,160)}
-  parked(scene);
+  street({scene,g,add,face,card,write});parked(scene);
   add(new THREE.Mesh(merge(g),paint()),600)}
 /** rows of trottibikes waiting for their riders */
 const top=(x,z)=>Math.max(1053,height(x,z)); // the flat roof of the hire shop, level with the ramp

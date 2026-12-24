@@ -18,6 +18,8 @@ for n in('cart','bike'):
 d=at((nd.distance_transform_edt(ride)*2.5).astype('f4')); od=at(mask[...,1])/16
 lum=.3*r+.59*g+.11*b; green=ss(-.004,.022,g-np.maximum(r*.96,b*1.12))
 k=(1-green)*ss(.05,.09,lum)*(1-ss(34,48,d))*ss(1.6,2.6,np.where(d<14,99,od))
+# the village centre: everything between the paved squares is lawn, however bright the photo
+wx,wz=X*1000/1024-2000,Y*1000/1024-3000; vb=(wx>-1040)&(wx<-690)&(wz>2060)&(wz<2270); k=np.where(vb,(1-green)*ss(.05,.09,lum)*ss(.9,1.9,np.minimum(od,99)),k)
 # leave the real squares alone: the stations, and the cliff
 for x,z,R in((89,-1838,60),(41,-1886,130),(875,-1612,45)): wx,wz=X*1000/1024-2000,Y*1000/1024-3000; k*=ss(R*.8,R,np.hypot(wx-x,wz-z))
 k=nd.gaussian_filter(nd.maximum_filter(k,3),.8)

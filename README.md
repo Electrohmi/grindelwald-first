@@ -91,3 +91,9 @@
 - 걷기·달리기는 CMU 모션 캡처(`data/gait.json`)를 `models.js`의 `gait()`가 재생합니다. 캡처에는 무릎이 완전히 펴진 순간의 방향이 없어 왼무릎이 옆으로 튀었으므로, 무릎은 늘 발끝 쪽으로 굽히고 좌우는 `even()`으로 고르게 맞춥니다.
 - 키보드(`web/js/keys.js`): WASD·방향키 이동과 핸들, Shift 달리기·가속, Space 멈춤·브레이크, F 자동, Z 되감기, E 앉기, C 시점, M 여정, P·Esc 일시정지, R 두 번 처음부터, H 키 안내.
 - 검사: `node tests/gait.cjs`, `node tests/keys.cjs`
+
+## 하늘에서 고르기 (첫 화면)
+
+- `web/js/air.js`: 로딩 그림(`data/eiger_*.webp`)을 찍은 자리와 똑같은 화각에서 3D로 이어받아 뒤로 물러나며 올라갑니다. 다섯 곳(그린델발트, 보르트, 피르스트, 슈렉펠트, 바흐알프 호수)을 누르면 다가가고, 거기서 시작하는 체험을 카드로 고릅니다. 게임 중에는 여정 메뉴의 "하늘에서 고르기"로 엽니다.
+- 메뉴 사진은 게임 화면을 `node tools/thumbs.cjs 폴더`로 찍고 `python3 tools/thumbs.py 폴더`로 줄인 것입니다. 모습이 바뀌면 다시 찍습니다.
+- 검사: `node tests/air.cjs 390x800`

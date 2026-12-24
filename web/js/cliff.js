@@ -108,9 +108,12 @@ function rock(scene,C,T3,mat,cut,sod){const b=atob(C.pos),u=new Uint8Array(b.len
     let dm=1e9;for(const p of W3){const d=(p[0]-x)**2+(p[1]-y)**2+(p[2]-z)**2;if(d<dm)dm=d}far[k/3]=dm;const a0=Math.max(0,i-ka)*nr+j,a1=Math.min(nc-1,i+ka)*nr+j,sp=Math.hypot(P0[a1*3]-P0[a0*3],P0[a1*3+1]-P0[a0*3+1],P0[a1*3+2]-P0[a0*3+2])/1.5,f=st*Math.min(1,Math.max(.12,(sp-.2)/.5))*(.55+.45*Math.min(1,Math.max(0,(Math.sqrt(dm)-1.5)/3))),d=broken(x,y,z),o=-(d*f)*sg;ad[k/3]=d*st;D[k]=N[k]*o;D[k+1]=N[k+1]*o*.35;D[k+2]=N[k+2]*o;sw[k/3]=st}
   lip(D,sw,nc,nr);for(let k=0;k<n*3;k++)pos[k]+=D[k];
   clear(pos,n,ka<3?.2:0);
+  // under the First View platform, which brings its own finer rock (places.js)
+  {const K=W.lake.knob;for(let k=0;k<n*3;k+=3)if(pos[k+1]>2181){const x=pos[k],z=pos[k+2],r=Math.hypot(x-26.8,z+1861.6);if(r<6.6)pos[k+1]=Math.min(pos[k+1],2182.3+Math.max(0,r-(x>27.5?4.1:5.2))*1.6);
+    const i=Math.round((x-K.x)/K.d),j=Math.round((z-K.z)/K.d),e=Math.min(i,j,K.w-1-i,K.h-1-j);if(e>=2){let h=1e9;for(let b=-1;b<2;b++)for(let a=-1;a<2;a++)h=Math.min(h,2150+K.y[(j+b)*K.w+i+a]/100);if(h>2181)pos[k+1]=Math.min(pos[k+1],h-.35+Math.max(0,6-e)*.07)}}}
   const old=N.slice();g.computeVertexNormals();const N2=g.attributes.normal.array;
   for(let i=0;i<n;i++){const k=i*3,x=pos[k],y=pos[k+1],z=pos[k+2],a=x*.5+z*.9,mc=old[k+1]*sg,ny=N2[k+1]*sg,big=vn(a/9+50,y/7+90),e=ss(.50,.66,ny*.42+Math.max(0,mc)*.40+(big-.5)*.62+(vn(a/1.6,y/.8+40)-.5)*.42+.045);gd[i]=e;
-    if(e>.42&&mc<.90&&far[i]<700)sod.push([x+(hash(i,1)-.5)*.3,y,z+(hash(i,2)-.5)*.3,vn(a/5,y/4)])}
+    if(e>.42&&mc<.90&&far[i]<700&&!(y>2182&&Math.hypot(x-26.8,z+1861.6)<6))sod.push([x+(hash(i,1)-.5)*.3,y,z+(hash(i,2)-.5)*.3,vn(a/5,y/4)])}
   g.setAttribute('aD',new THREE.BufferAttribute(ad,1));g.setAttribute('aS',new THREE.BufferAttribute(gd,1))}
   if(!FACE)FACE=pos;const m=new THREE.Mesh(g,ROCK.m=mat||lam({side:2},{key:'cliff',uniforms:{tRock:{value:T3.rock},tGrass:{value:T3.grass}},vp:'attribute float aD,aS;varying float vD,vS;',vb:'vD=aD;vS=aS;',fp:COL+`uniform sampler2D tRock,tGrass;varying float vD,vS;vec3 nW;`+SLATE,
     fc:`{nW=normalize(transpose(mat3(viewMatrix))*normalize(vNormal));if(!gl_FrontFacing)nW=-nW;vec2 p=vW.xz;
@@ -119,7 +122,10 @@ function rock(scene,C,T3,mat,cut,sod){const b=atob(C.pos),u=new Uint8Array(b.len
      float grit=texture2D(tRock,vec2(p.x*.6+p.y*.9,vW.y)/2.9).b;vec2 nn;vec3 r=slate(vW,p.x*.5+p.y*.9,w1,w2,grit,nn)*mix(1.18,.50,smoothstep(.25,1.15,vD));
      vec3 pc=coreCol(p,2.6);float wall=smoothstep(.94,.76,nW.y);vec2 gp=mix(p,vec2(p.x*.5+p.y*.9,vW.y),wall);float gt=texture2D(tGrass,gp/1.3).b*.6+texture2D(tGrass,gp.yx/4.1).b*.4;
      gt=clamp(.5+(gt-.5)*2.4,.05,1.)*(.62+.76*w3.r);vec3 gr=mix(pc*1.05*gt*2.,mix(vec3(.060,.092,.016),vec3(.150,.125,.040),smoothstep(.3,.7,w2.b*.5+w3.g*.5))*(.35+1.5*gt),.7),moss=mix(vec3(.050,.066,.018),vec3(.150,.118,.050),smoothstep(.32,.62,w3.g*.6+w2.b*.4))*(.2+1.6*gt);gr=mix(roofCol(vW)*(.52+.96*gt),mix(gr,moss,wall),smoothstep(0.,.5,wall));
-     float gk=max(smoothstep(.35,.62,vS+(w3.r-.5)*.9+(gt-.5)*1.5),1.-wall);diffuseColor.rgb=mix(r,gr,gk);
+     // as in the photographs: a dark, weathered face with rust and lichen, seams of white quartz, and grass wherever it finds a hold
+     {float ru=smoothstep(.52,.68,w2.g*.55+w3.a*.45),qz=smoothstep(.60,.70,w2.r*.5+w3.g*.5)*smoothstep(.45,.75,grit);r*=mix(.30,.54,w1.b);r=mix(r,r*vec3(1.75,1.0,.42),ru*.7);r=mix(r,vec3(.46,.45,.43)*(.55+.7*grit),qz*.55);}
+     float hold=smoothstep(.50,.62,w1.g*.5+w2.b*.3+w3.r*.2+(gt-.5)*.10+.07*smoothstep(.1,.8,-nW.z)*smoothstep(2181.,2176.,vW.y))*smoothstep(-.34,.0,nW.y);
+     float gk=max(max(smoothstep(.35,.62,vS+(w3.r-.5)*.9+(gt-.5)*1.5),hold*.92),1.-wall);{float od=maskAt(p).g*15.94,tr=smoothstep(2.0,1.1,od+(w3.g-.5)*.9)*(1.-wall);gr=mix(gr,vec3(.236,.226,.202)*(.62+.34*(texture2D(uNoise,p/1.3).g+texture2D(uNoise,p.yx/.47).r)),tr);}diffuseColor.rgb=mix(r,gr,gk);
      nW=normalize(mix(nW,fl,.75*(1.-gk)));vec3 T=normalize(vec3(-nW.z,0.,nW.x)+1e-4);nW=normalize(nW+(T*nn.x+vec3(0.,1.,0.)*nn.y)*(1.-gk)+vec3(w3.b-.5,gt-.3,w3.a-.5)*.9*gk*wall);}`,
     fn:'normal=normalize((viewMatrix*vec4(nW,0.)).xyz);'}));m.castShadow=m.receiveShadow=true;scene.add(m);
   const jx=[];for(let i=0;i+ka<nc;i+=ka)for(let j=0;j+kb<nr;j+=kb){const a=i*nr+j,b=a+ka*nr;jx.push(a,b,a+kb,a+kb,b,b+kb)}const g2=new THREE.BufferGeometry();for(const k in g.attributes)g2.setAttribute(k,g.attributes[k]);g2.setIndex(jx);const m2=new THREE.Mesh(g2,m.material);m2.receiveShadow=true;m2.visible=false;scene.add(m2);LOD.push([m,m2]);return m.material}

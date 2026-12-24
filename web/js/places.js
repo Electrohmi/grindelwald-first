@@ -1,6 +1,6 @@
 // Places to walk to: the Bachalpsee, whose water mirrors the mountains, and the First View platform.
 import * as THREE from 'three';
-import {W,V3,U,FOGF,ground,shore,lam} from './world.js';
+import {W,V3,U,FOGF,ground,roadDist,shore,lam} from './world.js';
 import {merge} from './veg.js';
 import {blades} from './roof.js';
 import {ROCK} from './cliff.js';
@@ -58,25 +58,35 @@ export function lakeWalk(){const T=new Track(W.lake.trail.map(([x,z])=>v3(x,grou
   return{T,hut,open:true,floor:ground,inside:lakeSq,free:(x,z)=>lakeSq(x,z)&&shore(x,z)>.9&&!inHut(x,z,.35)&&!onBench(x,z)&&!B.some(b=>Math.hypot(x-b.x,z-b.z)<b.r)&&Math.hypot(ground(x+1,z)-ground(x-1,z),ground(x,z+1)-ground(x,z-1))<2.1}}
 
 // ---- First View (opened in 2023), after the operator's photos and the 10 cm aerial photo: a round concrete core with a crown of upright bars,
-// concrete steps up its north-east side, and seven pointed grating blades that lead down round it, from the north over the west to the south.
-// Position and heights: swissSURFACE3D and swissALTI3D, 0.5 m (core 2185.3 m, crown 2186.5 m, first blade 2185.0 m, last 2184.0 m).
-const CX=26.8,CZ=-1861.6,Y0=2185.0,DROP=.165,R0=2.1,N=7,SEG=Math.PI/6;
+// a crescent of concrete at its eastern foot, a short straight flight of steps along its north side, and seven pointed grating blades that lead down round it, from the north over the west to the south.
+// Position and heights: swissSURFACE3D and swissALTI3D, 0.5 m (core 2185.3 m, first blade 2185.0 m, last 2184.0 m); the whole of it is set 0.6 m lower here, so that the concrete at its foot lies level with the path.
+const CX=26.8,CZ=-1861.6,Y0=2184.4,DROP=.165,R0=2.1,N=7,SEG=Math.PI/6;
 const at=(r,a,y=0)=>v3(CX-Math.sin(a)*r,y,CZ-Math.cos(a)*r); // a: from the north towards the west
 const step=a=>Y0-DROP*Math.floor(Math.max(0,Math.min(N-.001,a/SEG)));
-const FOOT=4,LOW=7,STOP=1.85,EIGER=-.363; // the walk begins a few steps before the concrete, ends on the western blade, and looks at the Eiger from there
-export function firstView(scene,grass=1){const STEEL=0x9aa3a8,ZINC=0xb4bcc0,CONC=0xb9b7b0,out=[],V={},net=[],deck=[],dy=(q,h)=>v3(q.x,q.y+h,q.z);
-  const CR=[[34.6,-1858.4],[34.5,-1861.6],[33.3,-1864.5],[31.2,-1865],[28.9,-1865]],cr=new THREE.CatmullRomCurve3(CR.map(([x,z])=>v3(x,0,z))).getSpacedPoints(24),yA=2182.35,yB=2183.58,I=14;cr.forEach((q,i)=>q.y=i<I?yA+(yB-yA)*Math.min(1,i/(I-4)):yB+(Y0-yB)*(i-I)/(24-I));
-  const p=cr.slice(FOOT,-1);for(let a=.02;a<=SEG*6.72;a+=.05)p.push(at(3.35,a,step(a)));
-  const T=new Track(p),sR=T.s[LOW-FOOT],sB=T.s[24-FOOT],stop=T.s[24-FOOT+Math.round((STOP-.02)/.05)];
-  for(let i=LOW;i<24;i++){const a=cr[i],b=cr[i+1],m=a.clone().lerp(b,.5),y=Math.max(a.y,b.y);out.push(box(2.3,1.5,a.distanceTo(b)+(i<I?.14:.03),0,0,0,CONC).applyMatrix4(new THREE.Matrix4().makeRotationY(Math.atan2(b.x-a.x,b.z-a.z)).setPosition(m.x,y-.75-(i<I?.01:0),m.z)))}
-  out.push(box(2.2,1.6,2.5,27.85,Y0-.8,-1864.85,CONC)); // landing between the steps and the first blade
+const STOP=1.85,EIGER=-.363; // the walk begins on the concrete before the steps, ends on the western blade, and looks at the Eiger from there
+// measured on the operator's photograph from the north, matched to the game's own mountains: five risers from the foot of the steps up to the first blade
+const YA=2183.6,X0=27.75,X1=26.5,ZS=-1864.42,NS=5;
+// guard rails on the edge of the drop, from the 10 cm aerial photo
+const FENCE=[[[29.5,-1865.05],[33,-1866.3],[36.6,-1867.4]],[[28.9,-1856.9],[34.7,-1852.8],[40.6,-1848.7],[45.4,-1842.3],[51.7,-1835.6],[54.4,-1830.4],[55.2,-1824.6],[55.4,-1817.5]]];
+export function firstView(scene,grass=1){const STEEL=0x74746f,ZINC=0x9c9c95,CONC=0xa5a29a,out=[],V={},net=[],deck=[],dy=(q,h)=>v3(q.x,q.y+h,q.z);
+  const p=[];for(let a=-1.3;a<-.42;a+=.12)p.push(at(3.0,a,YA));const nA=p.length;for(let i=0;i<=NS;i++)p.push(v3(X0+(X1-X0)*i/NS,YA+(Y0-YA)*i/NS,ZS));const nB=p.length;for(let a=.16;a<=SEG*6.72;a+=.05)p.push(at(3.35,a,step(a)));
+  const T=new Track(p),sR=T.s[nA],sB=T.s[nB],stop=T.s[nB+Math.round((STOP-.16)/.05)];
+  const slab=(P2,y0,y1,c=CONC)=>{const sh=new THREE.Shape(P2.map(([x,z])=>new THREE.Vector2(x,-z)));out.push(tint(new THREE.ExtrudeGeometry(sh,{depth:y1-y0,bevelEnabled:false}).rotateX(-Math.PI/2).translate(0,y0,0),c))};
+  // crescent at the foot
+  {const o=[],q=[];for(let a=-.24;a>=-2.62;a-=.119){const e=at(3.9,a),i=at(R0-.1,a);o.push([e.x,e.z]);q.unshift([i.x,i.z])}slab([...o,...q],YA-.75,YA,0xb0aca2)}
+  // steps with their slanting cheek
+  {const dx=(X0-X1)/NS,rise=(Y0-YA)/NS,zi=-1863.45,zo=-1865.12;for(let i=0;i<NS;i++){const x=X0-dx*i;slab([[x,zi],[x,zo],[i===NS-1?25.95:x-dx-.02,zo],[i===NS-1?25.95:x-dx-.02,zi]],YA-.9,YA+rise*(i+1)-(i===NS-1?.012:0))}
+   const sh=new THREE.Shape([[X0+.45,YA+.06],[X0+.45,YA-.8],[25.95,YA-.8],[25.95,Y0+.05],[X1-.02,Y0+.05]].map(q=>new THREE.Vector2(...q)));out.push(tint(new THREE.ExtrudeGeometry(sh,{depth:.17,bevelEnabled:false}).translate(0,0,zo-.17),CONC))}
   // core and crown
-  const top=2185.3,open=a=>a>.02&&a<.62; // the crown is open towards the first blade
+  const top=2184.7,open=a=>a>.02&&a<.62; // the crown is open towards the first blade
   out.push(tint(new THREE.CylinderGeometry(R0,R0,4,48).translate(CX,top-2,CZ),CONC));
-  for(let k=0;k<78;k++){const a=k/78*Math.PI*2,b=(k+1)/78*Math.PI*2;if(open(a))continue;const c=at(R0+.03,a,top);out.push(bar(dy(c,-.34),dy(c,1.2),.014,ZINC,5));for(const[h,r]of[[1.2,.026],[-.30,.018]])out.push(bar(dy(c,h),at(R0+.03,b,top+h),r,ZINC,6))}
+  for(let k=0;k<78;k++){const a=k/78*Math.PI*2,b=(k+1)/78*Math.PI*2;if(open(a))continue;const c=at(R0+.03,a,top);out.push(box(.012,1.62,.062,0,0,0,ZINC).applyMatrix4(new THREE.Matrix4().makeRotationY(a).setPosition(c.x,top+.39,c.z)));for(const[h,r]of[[1.2,.026],[-.40,.018]])out.push(bar(dy(c,h),at(R0+.03,b,top+h),r,ZINC,6))}
   // the rock it stands on, from the half-metre survey: the 2.5 m ground is too coarse for this knob
-  {const K=W.lake.knob,P=[],D=[],X=[];for(let j=0;j<K.h;j++)for(let i=0;i<K.w;i++){const k=j*K.w+i,x=K.x+i*K.d,z=K.z+j*K.d;let y=2150+K.y[k]/100-.06;const r=Math.hypot(x-CX,z-CZ),e=Math.min(i,j,K.w-1-i,K.h-1-j);
-      if(r<6.3)y=Math.min(y,step((Math.atan2(CX-x,CZ-z)+Math.PI*2)%(Math.PI*2))-.55);for(const q of cr)if(Math.hypot(q.x-x,q.z-z)<1.7)y=Math.min(y,q.y-.22);if(e<2)y-=.25*(2-e);
+  {const K=W.lake.knob,P=[],D=[],X=[],N7=7*SEG;for(let j=0;j<K.h;j++)for(let i=0;i<K.w;i++){const k=j*K.w+i,x=K.x+i*K.d,z=K.z+j*K.d;let y=2150+K.y[k]/100-.06;const r=Math.hypot(x-CX,z-CZ),e=Math.min(i,j,K.w-1-i,K.h-1-j);
+      {const a=(Math.atan2(CX-x,CZ-z)+Math.PI*2)%(Math.PI*2),bl=a<N7+.12&&!(a<.25&&x>25.9)||a>6.1&&x<25.9,lim=bl?step(a>6.1?0:a)-.24:YA-.09,q=bl?4.55:4.35+(z<-1864?.55:0),f=Math.max(0,r-q+.22*Math.sin(a*7+1)+.12*Math.sin(a*17));
+       // rock and turf reach up to the steel and bury the foot of the concrete, as on the photograph from the north
+       if(r<6.3){y=Math.min(y,lim);if(r<6.1)y=Math.max(y,lim-f*(bl||z<-1864?1.35:.4))}}
+      if(e<2)y-=.14*(2-e);
       const h=Math.sin(x*12.9+z*78.2)*43758.5,f=h-Math.floor(h);P.push(x+(f-.5)*.16,y,z+((f*7)%1-.5)*.16);D.push(f*.5);}
     // seen from above the survey only knows the brow. Below it the rock leans back over the cliff walk, to the face that stands behind the path (cliff.js); a curtain straight down would be a pillar in front of the path
     const E=new Map(),tri=(a,b,c)=>{if(Math.min(P[a*3+1],P[b*3+1],P[c*3+1])<2176)return;X.push(a,b,c);for(const[p,q]of[[a,b],[b,c],[c,a]])if(!E.delete(q+'_'+p))E.set(p+'_'+q,[p,q])};for(let j=1;j<K.h;j++)for(let i=1;i<K.w;i++){const k=j*K.w+i,a=k-K.w-1,c=k-K.w,d=k-1;tri(a,d,c);tri(c,d,k)}
@@ -85,15 +95,20 @@ export function firstView(scene,grass=1){const STEEL=0x9aa3a8,ZINC=0xb4bcc0,CONC
     for(const[a,b]of[...E.values()]){if(rim(a)&&rim(b))continue;const A=under(a),B=under(b);for(let i=0;i<R;i++)X.push(B[i],A[i],A[i+1],B[i],A[i+1],B[i+1])}
     const n=P.length/3,G=new Float32Array(n);
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setIndex(X);g.computeVertexNormals();const N=g.attributes.normal.array;for(let k=0;k<n;k++)G[k]=Math.max(0,(N[k*3+1]-.74)*3.2)*(Math.hypot(P[k*3]-CX,P[k*3+2]-CZ)<6?.35:1);g.setAttribute('aD',new THREE.Float32BufferAttribute(D,1));g.setAttribute('aS',new THREE.BufferAttribute(G,1));const m=new THREE.Mesh(g,ROCK.m);m.receiveShadow=m.castShadow=true;scene.add(m);
-    const P3=[];let area=0;for(let i=0;i<X.length;i+=3){const t=[0,1,2].map(k=>X[i+k]),q=t.map(k=>[P[k*3],P[k*3+1],P[k*3+2]]),[x,,z]=q[0];if(q[0][1]<2179||t.some(k=>N[k*3+1]<.78)||Math.hypot(x-CX,z-CZ)<5.9||cr.some((c,i)=>i>LOW-2&&Math.hypot(c.x-x,c.z-z)<1.45))continue;const a=Math.abs((q[1][0]-q[0][0])*(q[2][2]-q[0][2])-(q[1][2]-q[0][2])*(q[2][0]-q[0][0]))/2;area+=a;P3.push([a,q])}
+    const trod=(x,z)=>roadDist(x,z)<1||W.mask[(Math.round((z+3000)/2.5)*1601+Math.round((x+2000)/2.5))*4+1]<24||(x<34&&z>-1865+(29.5-x)*.33&&z<-1857+(x-28.9)*.7);
+    const P3=[];let area=0;for(let i=0;i<X.length;i+=3){const t=[0,1,2].map(k=>X[i+k]),q=t.map(k=>[P[k*3],P[k*3+1],P[k*3+2]]),[x,,z]=q[0];if(q[0][1]<2179||t.some(k=>N[k*3+1]<.78)||(r=>r<4.2||(r<5.9&&x<27.5))(Math.hypot(x-CX,z-CZ))||trod(x,z))continue;const a=Math.abs((q[1][0]-q[0][0])*(q[2][2]-q[0][2])-(q[1][2]-q[0][2])*(q[2][0]-q[0][0]))/2;area+=a;P3.push([a,q])}
     blades(scene,P3,Math.round(Math.min(5200,area*60)*grass))}
   // railing: posts, a round handrail and wire mesh
   const rail=(L,h=1.12)=>L.forEach((a,i)=>{out.push(bar(dy(a,-.12),dy(a,h),.028,STEEL,6));const b=L[i+1];if(!b)return;out.push(bar(dy(a,h),dy(b,h),.027,ZINC,8));for(const k of[.10,h-.10])out.push(bar(dy(a,k),dy(b,k),.012,STEEL,5));net.push([dy(a,.10),dy(b,.10),dy(b,h-.10),dy(a,h-.10)])});
-  for(let k=0;k<N;k++){const a0=k*SEG,h=Y0-DROP*k,r0=4.25,r1=5.6,A=at(R0-.02,a0,h),B=at(R0-.02,a0+SEG,h),D=at(r0,a0-.02,h),E=at(r1,a0+SEG*.86,h),G=at(r0+.02,a0+SEG,h); // the outer edge runs out to a point, then steps back to the next blade
-    deck.push(A,D,E,A,E,G,A,G,B);for(const[q,w]of[[A,D],[D,E],[E,G],[G,B]])out.push(bar(dy(q,-.10),dy(w,-.10),.07,ZINC,6));rail([D,D.clone().lerp(E,.5),E,G]);
-    const m=at(4.3,a0+SEG*.7,h-.14);out.push(bar(m,at(R0-.1,a0+SEG*.5,h-1.3),.08,ZINC,10),bar(at(R0-.1,a0+SEG*.5,h-.16),m,.06,ZINC,8))}
+  for(let k=0;k<N;k++){const a0=k?k*SEG:.2,a1=(k+1)*SEG,h=Y0-DROP*k,r0=4.25,r1=5.6,A=at(R0-.02,a0,h),B=at(R0-.02,a1,h),D=at(r0,a0-(k?.02:0),h),E=at(r1,k*SEG+SEG*.86,h),G=at(r0+.02,a1,h); // the outer edge runs out to a point, then steps back to the next blade
+    deck.push(A,D,E,A,E,G,A,G,B);for(const[q,w]of[[A,D],[D,E],[E,G],[G,B]])out.push(bar(dy(q,-.10),dy(w,-.10),.07,ZINC,6));if(k)rail([D,D.clone().lerp(E,.5),E,G]);
+    const m=at(4.3,a0+SEG*.7,h-.14);out.push(bar(at(R0-.1,a0+SEG*.5,h-.19),m,.085,ZINC,8))}
   {const a=N*SEG,h=Y0-DROP*(N-1);rail([at(R0+.15,a,h),at(4.27,a,h)])}
-  {const a=[],b=[];cr.forEach((q,i)=>{if(i%3||i<LOW)return;const n=cr[Math.min(24,i+1)].clone().sub(cr[Math.max(0,i-1)]).setY(0).normalize();a.push(q.clone().add(v3(n.z,0,-n.x).multiplyScalar(1.08)));b.push(q.clone().add(v3(-n.z,0,n.x).multiplyScalar(1.08)))});b.push(v3(26.85,Y0,-1865.95));a.push(at(R0+.1,-.75,Y0));rail(a);rail(b)}
+  // open rails of round bars along the steps; mesh along the drop
+  const bars=(L,h=1.25)=>L.forEach((a,i)=>{out.push(bar(dy(a,-.15),dy(a,h),.027,STEEL,6));const b=L[i+1];if(b)for(const[k,w]of[[h,.027],[h-.27,.016],[.42,.014],[.16,.014]])out.push(bar(dy(a,k),dy(b,k),w,ZINC,6))});
+  const y3=v3(25.96,Y0,-1865.2);bars([v3(29.5,YA,-1865.05),v3(28.6,YA,-1865.2),v3(X0+.05,YA,-1865.2),v3(X1,Y0,-1865.2),y3,at(4.25,.2,Y0),at(4.25,.2,Y0).lerp(at(5.6,SEG*.86,Y0),.5),at(5.6,SEG*.86,Y0),at(4.27,SEG,Y0)]);
+  {const K=W.lake.knob,gy=(x,z)=>{const i=Math.round((x-K.x)/K.d),j=Math.round((z-K.z)/K.d);return i>=0&&j>=0&&i<K.w&&j<K.h?2150+K.y[j*K.w+i]/100-.06:ground(x,z)};
+   for(const F of FENCE){const L=[];for(let i=0;i+1<F.length;i++){const[a,b]=[F[i],F[i+1]],n=Math.max(1,Math.round(Math.hypot(b[0]-a[0],b[1]-a[1])/1.9));for(let k=0;k<n+(i===F.length-2);k++){const x=a[0]+(b[0]-a[0])*k/n,z=a[1]+(b[1]-a[1])*k/n;L.push(v3(x,Math.max(gy(x,z),x<30&&z<-1864?YA-.05:0),z))}}rail(L,1.15)}}
   const tex=f=>{const c=document.createElement('canvas');c.width=c.height=128;f(c.getContext('2d'));const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;return t};
   const put=(P,uv,mat,sh)=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P.flatMap(q=>[q.x,q.y,q.z]),3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.computeVertexNormals();const m=new THREE.Mesh(g,mat);m.castShadow=sh;m.receiveShadow=true;scene.add(m);return m};
   put(deck,deck.flatMap(q=>[q.x/.5,q.z/.5]),lam({map:tex(g=>{g.fillStyle='#a4adb1';g.fillRect(0,0,128,128);for(let i=0;i<8;i++)for(let j=0;j<8;j++)g.clearRect(i*16+3,j*16+3,11,11)}),alphaTest:.45,side:THREE.DoubleSide},{key:'blade',fn:'normal=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);'}),true);
@@ -102,4 +117,4 @@ export function firstView(scene,grass=1){const STEEL=0x9aa3a8,ZINC=0xb4bcc0,CONC
   for(let i=0;i<out.length;i+=900){const q=new THREE.Mesh(merge(out.slice(i,i+900)),paint({roughness:.5,metalness:.25}));q.castShadow=q.receiveShadow=true;scene.add(q)}
   signpost(scene,58.6,-1806,-.6,'First View','Aussichtsplattform');
   const ang=(x,z)=>{const a=Math.atan2(CX-x,CZ-z);return a<-.6?a+Math.PI*2:a};
-  return{T,sR,sB,stop,gaze:EIGER,floor:(x,z,s)=>s<sR?Math.max(ground(x,z),T.at(s,V.t??=new V3()).y-.12):s<sB?T.at(s,V.t??=new V3()).y:step(ang(x,z)),roam:s=>{const k=Math.max(0,Math.min(1,(sR-s)/4));return[-.68-1.9*k,.68+1.9*k]}}}
+  return{T,sR,sB,stop,gaze:EIGER,floor:(x,z,s)=>s<sB?T.at(s,V.t??=new V3()).y:step(ang(x,z)),roam:s=>s<sB+.5?[-.45,.45]:[-.68,.68]}}

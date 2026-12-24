@@ -142,6 +142,7 @@ export class Grass{
          if(uRoad>0.)k*=smoothstep(uRoad,uRoad*.55,rd+ns.a*2.)*(.35+.65*smoothstep(.36,.56,ns.r*.5+texture(uNoise,p/7.).g*.5)); // rank grass nobody mows, in drifts along the lane
          if(k>.02){float h=hAt(p);vec4 z=zones(p,h);float s=uHH*(.62+.55*aG.w*aG.w+.55*ns.r)*k*mix(.62,1.,smoothstep(2.4,4.2,rd))*(uRoad>0.?1.:z.x),w=gust(p);
           vec3 g=meadow(c,p,h,z,ns,aG.w);
+          s*=1.-smoothstep(1.1,2.,length(vec2(hAt(p+vec2(1.,0.))-h,hAt(p+vec2(0.,1.))-h))); // on a drop the blades would be drawn out to strings
           float y=h-.03+.12*step(dot(p-vec2(36.,-1904.),p-vec2(36.,-1904.)),420.)+.26*step(dot(p-vec2(52.,-1735.),p-vec2(52.,-1735.)),1000.)-1000.;
           o0=vec4(floor(y),fract(y),hAt(p+vec2(1.,0.))-h,hAt(p+vec2(0.,1.))-h);o1=vec4(g,s);if(uBand.x>=8.&&uBand.w>60.){vec3 n=normalize(vec3(-o0.z,1.,-o0.w));b*=1.-smoothstep(.42,.70,dot(n,normalize(cameraPosition-vec3(p.x,h,p.y))));} // seen from above, the clump pictures would lie on the slope like scales
           o2=vec4(w,b,terrainShade(vec3(p.x,h,p.y)));if(z.w<fract(aG.w*37.7)&&uBand.y<-1.)o1.a=0.;}}}`.replaceAll('texture2D(','texture('),

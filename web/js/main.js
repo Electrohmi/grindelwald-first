@@ -9,6 +9,7 @@ import {Sound} from './audio.js';
 import {Cows} from './cows.js';
 import {Tape,Vhs} from './rewind.js';
 import {Lakes,lakeWalk,firstView} from './places.js';
+import {shelter,buildBenches,benches,nearBench} from './hut.js';
 const tape=new Tape(),vhs=new Vhs();
 
 const $=s=>document.querySelector(s),P=new URLSearchParams(location.search);
@@ -50,9 +51,9 @@ class Road{constructor(n){const r=W.routes[n];this.r=r;this.n=n;this.T=new Track
 const SHORT={ko:'클리프 워크 숏패스',en:'First Cliff Walk',from:'식당 테라스',to:'전망대',hint:'테라스 난간이 열린 곳으로 나가면 바로 전망 데크예요'};
 // places reached on foot, besides the cliff walk itself
 const SPOT={short:SHORT,view:{ko:'피르스트 뷰 전망대',en:'First View',from:'산책로',to:'전망대',hint:'계단을 올라 둥근 기둥을 따라 돌면 아이거와 베터호른이 차례로 보여요'},
-  lake:{ko:'바흐알프 호수',en:'Bachalpsee',from:'북서쪽 물가',to:'아래 호수 갈림길',hint:'물에 비친 슈렉호른을 보고 호숫가 길을 따라 걸어 보세요'}};
+  lake:{ko:'바흐알프 호수',en:'Bachalpsee',from:'북서쪽 물가',to:'돌집 대피소',hint:'물에 비친 슈렉호른을 보며 걷다가, 벤치 옆에서 앉기를 눌러 보세요'}};
 const info=k=>SPOT[k]||ACT[k],act=()=>info(cur()),cur=()=>st.spot||st.mode,LIST=ORDER.flatMap(k=>k==='walk'?[k,...Object.keys(SPOT)]:[k]);let lakes;const spots={};
-function start(mode){const spot=SPOT[mode]?mode:null,short=spot==='short';if(spot)mode='walk';pause(false);Object.assign(st,{mode,short,spot,s:0,v:0,d:0,psi:0,steer:0,t:0,done:false,paused:false,yaw:0,pitch:0,ph:0,warp:1,lean:0,sw:0,swv:0,off:0,max:0,free:0,vx:0,vz:0,along:0,hit:0,snap:true,hy:null});for(const k in key)key[k]=0;
+function start(mode){const spot=SPOT[mode]?mode:null,short=spot==='short';if(spot)mode='walk';pause(false);Object.assign(st,{mode,short,spot,s:0,v:0,d:0,psi:0,steer:0,t:0,done:false,paused:false,yaw:0,pitch:0,ph:0,warp:1,lean:0,sw:0,swv:0,off:0,max:0,free:0,vx:0,vz:0,along:0,hit:0,sit:null,snap:true,hy:null});for(const k in key)key[k]=0;
   document.body.dataset.mode=mode;$('#menu').hidden=$('#res').hidden=true;$('#hud').hidden=false;const a=act();$('#ttl').innerHTML=a.en.replace(/^(First)( .+)$/,'<em>$1</em>$2');$('#rt').textContent=`${a.ko} · ${a.from} → ${a.to}`;toast(a.hint);
   hiker.root.removeFromParent();st.pull=0;st.hold=0;st.rew=0;tape.clear();st.dv=0;st.kk=0;st.sm=0;[cart,bike,harness,eagle].forEach(o=>o.root.visible=false);myCabin.visible=false;hiker.gear(mode==='cart'||mode==='bike'||mode==='flyer'||mode==='glider');hiker.root.visible=true;hiker.root.position.set(0,0,0);hiker.root.rotation.set(0,0,0);
   const seat={cart:[cart,'sit',2],bike:[bike,'bike',2],flyer:[harness,'fly',0]}[mode];if(seat){seat[0].root.visible=true;seat[0].body.add(hiker.root);hiker.pose(seat[1]);st.v=seat[2]}
@@ -62,7 +63,7 @@ function start(mode){const spot=SPOT[mode]?mode:null,short=spot==='short';if(spo
   controls();buildMap();shadowRange();if(ready)step(1/60,true)}
 function finish(){if(st.done)return;st.done=true;snd.chime();const a=act(),b=store.get('best',{}),race=st.mode==='cart'||st.mode==='bike'||st.mode==='flyer',old=b[st.mode];let rec=false;if(race&&(!old||st.t<old)){b[st.mode]=st.t;rec=true;store.set('best',b)}
   const vis=store.get('seen',{});vis[cur()]=1;store.set('seen',vis);const nx=st.spot==='view'?'lake':ORDER[ORDER.indexOf(st.mode)+1];
-  $('#res h2').textContent=st.spot==='lake'?'호숫가를 다 걸었어요':nx?`${a.to} 도착`:'그린델발트로 돌아왔어요';$('#resb').textContent=race?`${fmt(st.t)}, 최고 ${Math.round(st.max*3.6)} km/h${rec?(old?`. 이전 기록보다 ${(old-st.t).toFixed(1)}초 빨라요`:'. 첫 기록이에요'):`. 최고 기록은 ${fmt(old)}`}`:st.mode==='glider'?`놓이는 순간부터 최고 ${Math.round(st.max*3.6)} km/h까지 날았어요`:st.spot==='lake'?'수면은 해발 2,266 m, 뒤돌아보면 걸어온 물가가 한눈에 보여요':st.spot==='view'?'정면은 베터호른, 오른쪽으로 돌아보면 아이거 북벽이에요':st.mode==='walk'?'정면 오른쪽에 솟은 봉우리가 아이거예요':'해발 2,166 m, 그린델발트보다 1,100 m 높은 곳이에요';
+  $('#res h2').textContent=st.spot==='lake'?'호숫가를 다 걸었어요':nx?`${a.to} 도착`:'그린델발트로 돌아왔어요';$('#resb').textContent=race?`${fmt(st.t)}, 최고 ${Math.round(st.max*3.6)} km/h${rec?(old?`. 이전 기록보다 ${(old-st.t).toFixed(1)}초 빨라요`:'. 첫 기록이에요'):`. 최고 기록은 ${fmt(old)}`}`:st.mode==='glider'?`놓이는 순간부터 최고 ${Math.round(st.max*3.6)} km/h까지 날았어요`:st.spot==='lake'?'돌로 지은 옛 대피소예요. 수면은 해발 2,266 m, 뒤돌아보면 걸어온 물가가 한눈에 보여요':st.spot==='view'?'정면은 베터호른, 오른쪽으로 돌아보면 아이거 북벽이에요':st.mode==='walk'?'정면 오른쪽에 솟은 봉우리가 아이거예요':'해발 2,166 m, 그린델발트보다 1,100 m 높은 곳이에요';
   const n=$('#next');n.textContent=nx?nx==='walk'||nx==='lake'?`${info(nx).ko} 걸으러 가기`:`${ACT[nx].ko} 타러 가기`:'처음부터 다시';n.onclick=()=>go(nx||ORDER[0]);$('#again').onclick=()=>go(cur());setTimeout(()=>{if(st.done){$('#res').hidden=false;n.focus({preventScroll:true})}},900)}
 const go=m=>{const f=$('#fade');f.classList.add('on');setTimeout(()=>{start(m);setTimeout(()=>f.classList.remove('on'),120)},280)};
 const fmt=t=>`${Math.floor(t/60)}분 ${(t%60).toFixed(1).padStart(4,'0')}초`;
@@ -123,7 +124,7 @@ function step(dt,force){const m=st.mode;if(!m)return;const w=dt*(m==='gondola'?s
     const inp=Math.max(-1,Math.min(1,key.l-key.r+(key.ax||0)));st.swv+=(-st.sw*4.2-st.swv*.6+inp*1.1+Math.sin(st.t*1.5)*.10*Math.min(1,st.v/12))*dt;st.sw+=st.swv*dt;st.pw=damp(st.pw||0,Math.max(-.22,Math.min(.22,-a*.030)),3,dt);
     const d=L.dir(Math.max(2,Math.min(L.len-2,st.s)),tmp,2),gr=Math.asin(d.y);st.head=Math.atan2(d.x,d.z);fwd.set(Math.sin(st.head),0,Math.cos(st.head));L.at(st.s,eagle.root.position);eagle.root.position.y+=.0;eagle.root.rotation.order='YXZ';eagle.root.rotation.set(-gr*.75+st.pw,st.head,st.sw);
     eagle.flap(Math.sin(st.t*2.3)*.03+Math.min(.10,st.v*.003)*Math.sin(st.t*7.1)*.4+st.v*.003);pos.copy(tmp.set(0,-1.8,.2).applyEuler(eagle.root.rotation)).add(eagle.root.position);st.kk=damp(st.kk||0,key.tuck?1:0,5,dt)}
-  if(m==='walk'){const T=st.T;
+  if(m==='walk'&&st.sit)seated(dt);else if(m==='walk'){const T=st.T;
     // free walking: the stick points where to go as seen on screen, whichever way the camera looks
     let ix=key.l-key.r||(key.ax||0),iy=(key.go?1:0)-(key.back?1:0)||key.ay||0,q=Math.hypot(ix,iy);if(q<.12){ix=iy=q=0;if(key.run)iy=q=1}
     const d=T.dir(Math.max(1,Math.min(T.len-1,st.s)),tmp,1.5),h=Math.atan2(d.x,d.z),hl=Math.hypot(d.x,d.z)||1,dx=d.x/hl,dz=d.z/hl,A=st.cy??h;let vx=0,vz=0;
@@ -135,6 +136,16 @@ function step(dt,force){const m=st.mode;if(!m)return;const w=dt*(m==='gondola'?s
     if(q||st.v>.25){const to=st.v>.25?Math.atan2(dx*ds+dz*dd,dz*ds-dx*dd):Math.atan2(vx,vz);let dh=to-st.hy;dh=Math.atan2(Math.sin(dh),Math.cos(dh));st.hy+=dh*(1-Math.exp(-10*dt))}st.th=h;st.head=A;fwd.set(Math.sin(A),0,Math.cos(A));
     const sp=Math.abs(st.v),op=st.ph;st.sm=damp(st.sm||0,Math.max(0,Math.min(1,(sp-1.9)/1.5)),6,dt);st.kk=damp(st.kk||0,Math.min(1,sp/.9),sp>.3?9:7,dt);const g=W.gait,stride=(g.walk.L*(1-st.sm)+g.run.L*st.sm)*(hiker.gr?.L||.82)*(1-.10*st.sm+.0);st.ph=(st.ph+sp*dt/stride)%1;if(Math.floor(op*2)!==Math.floor(st.ph*2))st.s>(st.spot==='lake'?1e9:st.spot==='view'?spots.view.sB:st.short?walkT.short.deck:W.cliff.sec[0])?snd.tick(1500+Math.random()*500,.10,.09):snd.tick(420+Math.random()*160,.12,.10);st.grade=damp(st.grade||0,d.y/Math.max(.2,Math.hypot(d.x,d.z))*(st.v>.1?st.along/st.v:0),8,dt);hiker.root.position.copy(pos);hiker.root.rotation.y=st.hy;if(st.s>T.len-2)finish()}
 }
+
+// ---- sitting down on a bench: walk up to it, turn round, sit; any wish to move gets up again and goes back to where it began
+const ang=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
+function sit(){if(st.mode!=='walk')return;if(st.sit){st.sit.up=true;return}const b=nearBench(pos.x,pos.z);if(!b)return;st.sit={b,k:0,t:0,up:false,x:pos.x,y:pos.y,z:pos.z,go:1};st.free=9;snd.start()}
+function seated(dt){const q=st.sit,b=q.b,move=key.go||key.back||key.l||key.r||key.run||Math.hypot(key.ax||0,key.ay||0)>.3;q.t+=dt;if(move&&(q.k>.9||q.go&&q.t>.4))q.up=true;st.along=0;
+  const to=q.up&&q.k<=0?[q.x,q.z,q.y]:[b.fx,b.fz,b.y],dx=to[0]-pos.x,dz=to[1]-pos.z,D=Math.hypot(dx,dz);let sp=0;
+  if(q.go||(q.up&&q.k<=0)){if(D>.03){sp=Math.min(1.5,D*4+.25);const k=Math.min(1,sp*dt/D);pos.x+=dx*k;pos.z+=dz*k;pos.y+=(spots[st.spot]?.floor(pos.x,pos.z,st.s)??to[2])-pos.y;if(D>.12)st.hy+=ang(st.hy,Math.atan2(dx,dz))*(1-Math.exp(-10*dt))}else if(q.up){st.sit=null;st.fy=pos.y;st.vx=st.vz=0;return}else q.go=0}
+  else{const e=ang(st.hy,b.yaw);if(!q.up&&q.k<=0&&Math.abs(e)>.04)st.hy+=Math.sign(e)*Math.min(Math.abs(e),dt*5);else{st.hy=b.yaw;q.k=Math.max(0,Math.min(1,q.k+dt*(q.up?-1.5:1.15)));const w=q.k*q.k*(3-2*q.k);pos.x=b.fx+(b.x-b.fx)*w;pos.z=b.fz+(b.z-b.fz)*w;pos.y=b.y}}
+  if(!st.drag&&st.free>.7&&!q.up)st.cy+=ang(st.cy,b.yaw)*(1-Math.exp(-2*dt));st.v=sp;st.kk=damp(st.kk||0,Math.min(1,sp/.9),9,dt);st.sm=damp(st.sm||0,0,6,dt);const op=st.ph,g=W.gait;st.ph=(st.ph+sp*dt/(g.walk.L*(hiker.gr?.L||.82)))%1;if(Math.floor(op*2)!==Math.floor(st.ph*2))snd.tick(420+Math.random()*160,.12,.10);
+  st.head=st.cy;fwd.set(Math.sin(st.cy),0,Math.cos(st.cy));hiker.root.position.copy(pos);hiker.root.rotation.y=st.hy}
 
 // ---- the rider: hands and feet are solved onto the grips, pegs, deck and ground every frame
 /** lying face down in sling i of the eagle; k = arms out to the sides */
@@ -156,6 +167,9 @@ function rider(){const m=st.mode;if(m==='glider'){prone(1,st.kk||0,st.t);return}
   else{ // standing pose; walking and running are motion capture laid over it
     H3[0]=0;H3[1]=.935+Math.sin(clock.t*1.6)*.002;H3[2]=0;o.pitch=.03;o.nod=-.02;o.fist=.65*(st.sm||0)*(st.kk||0);fL.forEach((f,i)=>{const s=i?-1:1;W3(f.p,s*.095,ANKLE,-.02)});
     o.hand=[1,-1].map(s=>({p:W3(new V3(),s*.236,.862,.055),f:new V3(-s*.10,-1,.20),l:new V3(-s*.42,0,1),pole:new V3(s*.42,-.2,-1)}));
+    if(st.sit?.k>0){const q=st.sit.k,w=q*q*(3-2*q),f=.46*(1-w),b=st.sit.b,sw=Math.sin(Math.PI*w); // the feet stay where they stood; the hips go down and back, the trunk leans forward on the way
+      H3[1]+=(b.seat+.097-H3[1])*w;H3[2]=0;o.pitch=.03+.42*sw-.05*w;o.nod=-.02-.18*sw+.03*w;o.look=w*Math.sin(clock.t*.21)*.35;fL.forEach((l,i)=>{const s=i?-1:1;W3(l.p,s*(.095+.045*w),ANKLE,.46*w-.02);l.pole=new V3(s*.08,1,.6)});
+      o.hand=[1,-1].map(s=>{const a=new V3(s*.236,.862,.055).lerp(new V3(s*.135,b.seat+.217,.33),w);return{p:W3(a,a.x,a.y,a.z),f:new V3(-s*.11,-1+.82*w,.2+.8*w),l:new V3(-s*(.42+.58*w),0,1-w),pole:new V3(s*(.42+.4*w),-.2-.4*w,-1+.5*w)}})}
     hiker.apply(o);if(st.kk>.004)hiker.gait(W.gait,st.ph,st.sm,Math.min(1,st.kk),st.grade||0);return}
   hiker.apply(o)}
 
@@ -169,9 +183,9 @@ function camera(dt){const m=st.mode;let dist,hgt,ah,ty=1.1,first=st.view===1,wid
     if(!drag&&st.free>.7&&go>.4&&Math.abs(st.along)>.25){const to=st.along>0?(st.spot==='lake'&&st.s<14?st.cy:wh):st.th+Math.PI;st.cy+=turn(st.cy,to)*(1-Math.exp(-2.2*Math.min(1,st.v/1.4)*dt))}st.head=st.cy}
   hiker.root.visible=!first;if(m==='bike'||m==='cart'||m==='flyer'||m==='glider')hiker.root.visible=!first;
   let fov=portrait?74:58;
-  if(first){let e=tmp;const a=st.head+st.yaw;if(m==='gondola'){e.set(-.1,-2.92,.30).applyEuler(myCabin.rotation).add(myCabin.position);cam.position.copy(e);fov=portrait?82:68}else{if(m==='glider'){e.copy(eagle.slot[1]).add(tmp2.set(0,.30,.86)).applyEuler(eagle.root.rotation).add(eagle.root.position);cam.position.copy(e);fov=portrait?86:74}else{const y={cart:1.12,bike:1.80,flyer:.55,walk:1.63}[m],f={cart:.02,bike:.12,flyer:.12,walk:.08}[m];cam.position.copy(pos);cam.position.x+=Math.sin(st.head)*f;cam.position.z+=Math.cos(st.head)*f;cam.position.y+=y+st.bump;fov=portrait?84:70}}
+  if(first){let e=tmp;const a=st.head+st.yaw;if(m==='gondola'){e.set(-.1,-2.92,.30).applyEuler(myCabin.rotation).add(myCabin.position);cam.position.copy(e);fov=portrait?82:68}else{if(m==='glider'){e.copy(eagle.slot[1]).add(tmp2.set(0,.30,.86)).applyEuler(eagle.root.rotation).add(eagle.root.position);cam.position.copy(e);fov=portrait?86:74}else{const y={cart:1.12,bike:1.80,flyer:.55,walk:1.63}[m],f={cart:.02,bike:.12,flyer:.12,walk:.08}[m];cam.position.copy(pos);cam.position.x+=Math.sin(st.head)*f;cam.position.z+=Math.cos(st.head)*f;cam.position.y+=y+st.bump-(m==='walk'&&st.sit?st.sit.k*.40:0);fov=portrait?84:70}}
     const p=-.06+st.pitch+(m==='glider'?-.16:0)+(m==='cart'||m==='bike'?st.grade*.55:0);look.set(cam.position.x+Math.sin(a)*Math.cos(p),cam.position.y+Math.sin(p),cam.position.z+Math.cos(a)*Math.cos(p));cam.up.set(0,1,0);cam.lookAt(look);if(m==='bike')cam.rotateZ(st.lean*.5);if(m==='flyer'||m==='glider')cam.rotateZ(-st.sw*.6)}
-  else{[dist,hgt,ah]={cart:[4.7,1.95,5],bike:[4.5,2.25,5],flyer:[5.6,1.4,6],glider:[7.4,2.3,7],walk:[3.7,1.95,3],gondola:[11,1.5,0]}[m];if(wide){dist*=2.6;hgt*=2.3}if(portrait)dist*=1.25;const zm=st.zoom||1;dist*=zm;hgt*=zm;ah*=Math.min(1,zm);ty={cart:1.0,bike:1.35,flyer:.1,glider:.5,walk:1.35,gondola:.4}[m];
+  else{[dist,hgt,ah]={cart:[4.7,1.95,5],bike:[4.5,2.25,5],flyer:[5.6,1.4,6],glider:[7.4,2.3,7],walk:[3.7,1.95,3],gondola:[11,1.5,0]}[m];if(wide){dist*=2.6;hgt*=2.3}if(portrait)dist*=1.25;const zm=st.zoom||1;dist*=zm;hgt*=zm;ah*=Math.min(1,zm);ty={cart:1.0,bike:1.35,flyer:.1,glider:.5,walk:1.35,gondola:.4}[m];if(st.sit)ty-=.3*st.sit.k;
     // follow the road a little ahead so bends open up
     let base=m==='walk'?st.cy:(st.cy=st.cy==null||st.snap?st.head:st.cy+Math.atan2(Math.sin(st.head-st.cy),Math.cos(st.head-st.cy))*(1-Math.exp(-4.2*dt*(st.rew?tape.rate:1))));
     const a=base+st.yaw,el=Math.max(-.35,Math.min(1.2,Math.atan2(hgt,dist)-st.pitch)),D=Math.hypot(dist,hgt),gr=(m==='cart'||m==='bike')?Math.tan(st.grade)*dist*.72:m==='flyer'?.9:m==='glider'?1.1:0;
@@ -190,7 +204,8 @@ function setHour(h,now){hour=h;store.set('hour2',h);sky.set(h);bakeShade(R,Q.pho
 // ---- HUD
 const mapC=$('#map'),mx=mapC.getContext('2d');let mapP=null;
 function buildMap(){const m=st.mode,T=m==='gondola'?cable.line:m==='flyer'?zip.T:m==='glider'?glide.T:m==='walk'?(st.short?walkT.short:st.spot?spots[st.spot].T:walkT):roads[m].T;mapP=T.p.filter((_,i)=>i%2===0||i===T.p.length-1).map(p=>[p.x,p.z]);st.T=T}
-let hudT=0;function hud(dt){hudT-=dt;if(hudT>0)return;hudT=.09;const L=st.T.len,gl=st.mode==='glider',tr=gl?(st.pull===1?(glide.bot-st.s):glide.bot-glide.top+st.s):0,al=gl?2*(glide.bot-glide.top):0,k=gl?Math.min(1,tr/al):Math.min(1,st.s/L);$('#spd').textContent=Math.round(Math.abs(st.v)*3.6);$('#alt').textContent=Math.round(st.mode==='gondola'?pos.y:pos.y).toLocaleString();$('#rem').textContent=Math.max(0,Math.round((gl?al-tr:L-st.s)/10)*10).toLocaleString();$('#pg').style.transform=`scaleX(${k})`;
+let told=false;function sitBtn(){const b=$('#ctl [data-k=sit]');if(!b)return;const on=!!st.sit||!!nearBench(pos.x,pos.z),t=st.sit&&!st.sit.up?'일어나기':'앉기';b.style.display=on?'':'none';if(b.lastChild.textContent!==t)b.lastChild.textContent=t;b.classList.toggle('on',!!st.sit);if(on&&!told&&!st.sit){told=true;toast(matchMedia('(pointer:fine)').matches?'벤치가 있어요. E 키나 앉기 버튼을 눌러 보세요':'벤치가 있어요. 앉기를 눌러 보세요')}}
+let hudT=0;function hud(dt){hudT-=dt;if(hudT>0)return;hudT=.09;sitBtn();const L=st.T.len,gl=st.mode==='glider',tr=gl?(st.pull===1?(glide.bot-st.s):glide.bot-glide.top+st.s):0,al=gl?2*(glide.bot-glide.top):0,k=gl?Math.min(1,tr/al):Math.min(1,st.s/L);$('#spd').textContent=Math.round(Math.abs(st.v)*3.6);$('#alt').textContent=Math.round(st.mode==='gondola'?pos.y:pos.y).toLocaleString();$('#rem').textContent=Math.max(0,Math.round((gl?al-tr:L-st.s)/10)*10).toLocaleString();$('#pg').style.transform=`scaleX(${k})`;
   const w=mapC.width,z=st.mode==='walk'?.42:st.mode==='gondola'?1/9:1/4.2,c=w/2;mx.setTransform(1,0,0,1,0,0);mx.clearRect(0,0,w,w);mx.save();mx.beginPath();mx.arc(c,c,c,0,7);mx.clip();mx.fillStyle='#3d5a3a';mx.fillRect(0,0,w,w);
   mx.translate(c,c);mx.scale(z*w/150,z*w/150);mx.rotate(Math.PI+st.head);mx.translate(-pos.x,-pos.z);drawPhoto(mx);mx.lineJoin=mx.lineCap='round';
   const u=150/z/w;path(mx,mapP,'rgba(10,20,24,.55)',15*u);path(mx,mapP,'#ffd94f',8*u);mx.restore();
@@ -211,11 +226,11 @@ function bigMap(){$('#toast').classList.remove('on');pause(true);$('#set').hidde
   c.setTransform(d,0,0,d,X(pos.x)*d,Y(pos.z)*d);c.rotate(Math.PI-st.head);arrow(c,13);$('#lg').textContent=act().ko}
 $('#mb').onclick=bigMap;$('#mx').onclick=()=>{$('#mapw').hidden=true;pause(false)};
 
-const I={rew:'<path d="M11 6.5v11L4 12zM19.5 6.5v11l-7-5.5z"/>',brake:'<path d="M6 6l6 6 6-6M6 13l6 6 6-6"/>',kick:'<path d="M6 11l6-6 6 6M6 18l6-6 6 6"/>',run:'<path d="M6 6l6 6-6 6M13 6l6 6-6 6"/>',tuck:'<path d="M12 3v7M8.5 7L12 10.5 15.5 7M12 21v-7M8.5 17l3.5-3.5 3.5 3.5"/>',wing:'<path d="M12 9v9M12 11C9 6.5 5.5 6 2.5 7c1.2 3.6 4.5 5.6 9.5 6M12 11c3-4.5 6.5-5 9.5-4-1.2 3.6-4.5 5.6-9.5 6"/>',warp:'<path d="M4 6l7 6-7 6zM13 6l7 6-7 6z"/>'};
+const I={rew:'<path d="M11 6.5v11L4 12zM19.5 6.5v11l-7-5.5z"/>',brake:'<path d="M6 6l6 6 6-6M6 13l6 6 6-6"/>',kick:'<path d="M6 11l6-6 6 6M6 18l6-6 6 6"/>',sit:'<path d="M8 4.5a1.6 1.6 0 1 0 0 .1M8 9v5h6v5.5M5 19.5v-9M3 14.5h3"/>',run:'<path d="M6 6l6 6-6 6M13 6l6 6-6 6"/>',tuck:'<path d="M12 3v7M8.5 7L12 10.5 15.5 7M12 21v-7M8.5 17l3.5-3.5 3.5 3.5"/>',wing:'<path d="M12 9v9M12 11C9 6.5 5.5 6 2.5 7c1.2 3.6 4.5 5.6 9.5 6M12 11c3-4.5 6.5-5 9.5-4-1.2 3.6-4.5 5.6-9.5 6"/>',warp:'<path d="M4 6l7 6-7 6zM13 6l7 6-7 6z"/>'};
 // right thumb: actions. The last one is the main one
-const BTN={cart:[['rew','되감기',I.rew],['brake','브레이크',I.brake]],bike:[['rew','되감기',I.rew],['kick','발 구르기',I.kick],['brake','브레이크',I.brake]],flyer:[['tuck','웅크리기',I.tuck]],glider:[['tuck','팔 벌리기',I.wing]],walk:[['run','달리기',I.run]],gondola:[['warp','4배 빨리',I.warp]]};
+const BTN={cart:[['rew','되감기',I.rew],['brake','브레이크',I.brake]],bike:[['rew','되감기',I.rew],['kick','발 구르기',I.kick],['brake','브레이크',I.brake]],flyer:[['tuck','웅크리기',I.tuck]],glider:[['tuck','팔 벌리기',I.wing]],walk:[['sit','앉기',I.sit],['run','달리기',I.run]],gondola:[['warp','4배 빨리',I.warp]]};
 function controls(){const c=$('#ctl');c.innerHTML=BTN[st.mode].map(([k,t,i],n,a)=>`<button data-k="${k}" class="${n===a.length-1?'pri':''}"><svg viewBox="0 0 24 24" aria-hidden="true">${i}</svg><span>${t}</span></button>`).join('');stick.end();$('#stick').hidden=$('#pad').hidden=st.mode==='gondola';$('#au').hidden=!['cart','bike','walk'].includes(st.mode);$('#stick').classList.toggle('all',st.mode==='walk');
-  c.querySelectorAll('button').forEach(b=>{const k=b.dataset.k;if(k==='warp'){b.onclick=()=>{st.warp=st.warp>1?1:4;b.lastChild.textContent=st.warp>1?'원래 속도':'4배 빨리';b.classList.toggle('on',st.warp>1)};return}
+  c.querySelectorAll('button').forEach(b=>{const k=b.dataset.k;if(k==='sit'){b.onclick=()=>{sit();b.blur()};b.style.display='none';return}if(k==='warp'){b.onclick=()=>{st.warp=st.warp>1?1:4;b.lastChild.textContent=st.warp>1?'원래 속도':'4배 빨리';b.classList.toggle('on',st.warp>1)};return}
     const s=v=>e=>{e.preventDefault();key[k]=v;b.classList.toggle('on',!!v);if(v)try{b.setPointerCapture(e.pointerId)}catch{}};b.onpointerdown=s(1);b.onpointerup=b.onpointercancel=b.onlostpointercapture=s(0);b.oncontextmenu=e=>e.preventDefault()})}
 /** left thumb: a floating stick. Wherever the thumb lands in the lower left is the neutral point, and only the way it moves from there counts.
  *  Small movements stay small (dead zone and curve); past the rim the stick is pulled along, so turning back answers at once. */
@@ -233,7 +248,7 @@ const stick=(()=>{const el=$('#stick'),pad=$('#pad'),k=el.querySelector('i');let
   pad.addEventListener('pointermove',mv);for(const n of['pointerup','pointercancel','lostpointercapture'])pad.addEventListener(n,e=>{if(lent.delete(e.pointerId))eyes.up(e);else if(e.pointerId===id)o.end()});pad.addEventListener('contextmenu',e=>e.preventDefault());return o})();
 const KM={ArrowLeft:'l',KeyA:'l',ArrowRight:'r',KeyD:'r',ArrowDown:'brake',KeyS:'brake',Space:'brake',ArrowUp:'go',KeyW:'go',KeyZ:'rew',Backspace:'rew',ShiftLeft:'run',ShiftRight:'run'};
 addEventListener('keydown',e=>{if(!st.mode||!$('#menu').hidden)return;if(!$('#mapw').hidden){if(e.code==='Escape')$('#mx').click();return}if(e.target.matches('input'))return;let k=KM[e.code];if(k){if(e.target.closest?.('#res'))return;e.preventDefault();const m=st.mode;if(m==='walk'){if(k==='brake')k='back'}if(m==='bike'&&k==='go')k='kick';if((m==='flyer'||m==='glider')&&(k==='go'||k==='brake'))k='tuck';if(m==='walk'&&k==='go'&&e.shiftKey)k='run';key[k]=1}
-  if(e.repeat)return;if(e.code==='KeyC')view();if(e.code==='KeyR')go(cur());if(e.code==='KeyM')menu();if(e.code==='KeyP'||e.code==='Escape')$('#bp').click()});
+  if(e.repeat)return;if(e.code==='KeyC')view();if(e.code==='KeyE')sit();if(e.code==='KeyR')go(cur());if(e.code==='KeyM')menu();if(e.code==='KeyP'||e.code==='Escape')$('#bp').click()});
 addEventListener('keyup',e=>{const k=KM[e.code];if(!k)return;key[k]=0;if(k==='go'||k==='brake'){key.kick=key.tuck=key.back=0;key.go=0}if(k==='go'||k==='run')key.run=0});
 addEventListener('blur',()=>{stick.end();for(const k in key)key[k]=0});
 // one finger looks around, two fingers (or the wheel) zoom
@@ -280,7 +295,7 @@ async function boot(){try{
   $('#load p').textContent='나무와 집을 세우는 중';await new Promise(r=>setTimeout(r,30));
   terrain=new Terrain(Q,T);const ring=farRing();mirror.push(terrain.mesh,ring,sky.mesh);scene.add(terrain.mesh,ring,sky.mesh,sky.sun,sky.sun.target,sky.hemi);
   const L=sky.sun;L.castShadow=true;L.shadow.mapSize.set(Q.shadow,Q.shadow);L.shadow.bias=-.00006;L.shadow.normalBias=.035;L.shadow.radius=1.3;shadowRange();
-  cable=cableway(scene);walkT=cliffWalk(scene,T,Q);zip=zipline(scene);glide=gliderLine(scene);houses(scene,[...cable.stations,{x:185,z:-1742,r:14},{x:915,z:-1650,r:14},{x:187.5,z:-1725.6,r:12},{x:878,z:-1612,r:14},{x:69.7,z:-1780.3,r:9},{x:114.6,z:-1789.8,r:9},{x:143,z:-1914.4,r:9}]);{const m=MODELS.summit;m.position.set(75,2165,-1785);m.updateMatrixWorld(true);scene.add(m)}fences(scene);cartStart(scene);lakes=new Lakes(R,scene,Q,terrain,sky);spots.lake=lakeWalk();spots.view=firstView(scene);rocks(scene,T,NAT);herd=new Cows(scene,COW,T.cow);
+  cable=cableway(scene);walkT=cliffWalk(scene,T,Q);zip=zipline(scene);glide=gliderLine(scene);houses(scene,[...cable.stations,{x:185,z:-1742,r:14},{x:915,z:-1650,r:14},{x:187.5,z:-1725.6,r:12},{x:878,z:-1612,r:14},{x:69.7,z:-1780.3,r:9},{x:114.6,z:-1789.8,r:9},{x:143,z:-1914.4,r:9},{x:-2149.4,z:-2755.1,r:8}]);{const m=MODELS.summit;m.position.set(75,2165,-1785);m.updateMatrixWorld(true);scene.add(m)}fences(scene);cartStart(scene);lakes=new Lakes(R,scene,Q,terrain,sky);spots.lake=lakeWalk();spots.view=firstView(scene);{const h=shelter(scene);buildBenches(scene);mirror.push(h)}rocks(scene,T,NAT);herd=new Cows(scene,COW,T.cow);
   for(const k of['cart','bike']){roads[k]=new Road(k);const r=roads[k];for(let km=500;km<r.len;km+=500){r.place(km,3.1,tmp);signpost(scene,tmp.x,tmp.z,r.T.dir(km,tmp2).x?Math.atan2(-tmp2.x,-tmp2.z):0,k==='cart'?'Bort':'Grindelwald',`${k==='cart'?'Mountain Cart':'Trottibike'} · ${((r.len-km)/1000).toFixed(1)} km`,{bg:'#b3202a',ink:'#fff'})}}
   await new Promise(r=>setTimeout(r,10));trees=new Trees(R,scene,Q,T);grass=new Grass(scene,Q,NAT,T);
   hiker=new Rider();mirror.push(hiker.root);cart=new Cart();bike=new Bike();harness=new Harness();eagle=new Eagle();scene.add(eagle.root);myCabin=new THREE.Group();myCabin.add(cabin());scene.add(cart.root,bike.root,harness.root,myCabin);[cart,bike,harness,eagle].forEach(o=>o.root.visible=false);myCabin.visible=false;
@@ -288,6 +303,6 @@ async function boot(){try{
   $('#bar i').style.transform='scaleX(1)';$('#load p').textContent='';$('#bar').hidden=true;$('#go').hidden=$('#pick').hidden=false;document.body.classList.add('ready');
   $('#go').onclick=()=>{snd.start();$('#load').hidden=true;go(ORDER[0])};$('#pick').onclick=()=>{snd.start();$('#load').hidden=true;menu()};
   const h=window.claude?.hot;h?.snapshot?.(()=>({m:cur(),s:st.s,t:st.t}));const re=d=>{if(d?.m&&info(d.m)){$('#load').hidden=true;start(d.m);st.s=d.s;st.t=d.t;pause(true);toast('이어서 하려면 재생을 누르세요')}};h?.ready?h.ready(re):re(h?.data);
-  window.G={spots,lakes,shore,herd,rider,guard,FENCE,cart,bike,harness,roadDist,reflect:()=>reflect(R,sky),st,key,cam,step,camera,render,start,R,scene,roads,cable,zip:()=>zip,glide:()=>glide,eagle,setAuto:v=>auto=v,walk:()=>walkT,Rider,ANKLE,setHour,sky,clock,U,trees,terrain,grass,pos,height,W,hiker,hud,setAssist:v=>assist=v}}
+  window.G={sit,benches,spots,lakes,shore,herd,rider,guard,FENCE,cart,bike,harness,roadDist,reflect:()=>reflect(R,sky),st,key,cam,step,camera,render,start,R,scene,roads,cable,zip:()=>zip,glide:()=>glide,eagle,setAuto:v=>auto=v,walk:()=>walkT,Rider,ANKLE,setHour,sky,clock,U,trees,terrain,grass,pos,height,W,hiker,hud,setAssist:v=>assist=v}}
   catch(e){console.error(e);fail('불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.')}}
 requestAnimationFrame(frame);boot();

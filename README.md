@@ -53,5 +53,8 @@
 
 ## 걸어서 가는 곳
 - 바흐알프 호수: `tools/lake.py RAW web/data`가 swissALTI3D 2.5 m 격자와 항공사진으로 `lake.png`, `lakem.png`, `c_lake.webp`, `lake.json`을 만듦(수면 2,266.1 m와 2,258.4 m는 측량값, 물속 깊이는 추정). 물은 `places.js`의 `Lakes`가 거울 카메라로 산과 하늘을 비추고, 호수 가까이에 있을 때만 그림
-- 피르스트 뷰 전망대(First View, 2023년 개장): 위치와 기둥 크기는 항공사진에서 재고, 세로 살 난간·콘크리트 계단·톱니 모양 발판 7장은 [융프라우철도의 공개 사진](https://www.jungfrau.ch/en-gb/corporate/news/grindelwald-first-first-view-vantage-platform-now-open/)을 보고 만듦(사진은 저장소에 없음). 발판 한 단의 높이 17 cm 등 세부 치수는 추정
+- 피르스트 뷰 전망대(First View, 2023년 개장): 위치와 기둥 크기는 항공사진에서 재고, 세로 살 난간·콘크리트 계단·톱니 모양 발판 7장은 [융프라우철도의 공개 사진](https://www.jungfrau.ch/en-gb/corporate/news/grindelwald-first-first-view-vantage-platform-now-open/)을 보고 만듦(사진은 저장소에 없음). 난간 살 간격 같은 세부 치수는 추정
+- 돌집 대피소와 벤치: `web/js/hut.js`. 위치와 크기는 swissSURFACE3D 0.5 m, 모습은 2017년 6월에 직접 찍은 사진을 참고(사진은 저장소에 없음). 벤치 자리는 물가 길에서 평평한 곳을 골라 놓은 것
+- 피르스트 뷰 전망대의 기둥 높이(2,185.3 m), 난간 끝(2,186.5 m), 발판 높이는 swissSURFACE3D 0.5 m에서 읽음
+- 앉기: 벤치 옆에서 `E` 키나 앉기 버튼, 움직이면 일어남
 - 검사: `node tests/places.cjs`

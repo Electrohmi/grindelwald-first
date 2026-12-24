@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import {W,V3,U,FOGF,ground,shore,lam} from './world.js';
 import {merge} from './veg.js';
+import {ROCK} from './cliff.js';
+import {bench,inHut,lakeBenches,onBench} from './hut.js';
 import {bar,box,paint,tint,Track,v3,signpost} from './build.js';
 
 // ---- water: the outlines are the surveyed ones, drawn a few metres wider so that the bank itself cuts the edge
@@ -45,37 +47,48 @@ export class Lakes{
     const sh=R.shadowMap.autoUpdate,t=R.getRenderTarget();R.shadowMap.autoUpdate=false;R.setRenderTarget(this.rt);R.clear();R.render(this.scene,m);R.setRenderTarget(t);R.shadowMap.autoUpdate=sh;for(const o of off)o.visible=true}}
 
 /** the walk along the lake: starts on the north-western shore with the Schreckhorn straight ahead across the water */
-export function lakeWalk(){const p=W.lake.trail.slice().reverse().map(([x,z])=>v3(x,ground(x,z),z)),T=new Track(p),q=new V3(),d=new V3();
-  return{T,face:.80,floor:ground,roam:s=>[-7,7],free:(x,z)=>shore(x,z)>.9}}
+export function lakeWalk(){const p=[...W.lake.trail.slice().reverse(),[-2161.6,-2750.4],[-2158,-2749],[-2153.6,-2748],[-2149.2,-2747.4]].map(([x,z])=>v3(x,ground(x,z),z)),T=new Track(p),q=new V3(),d=new V3();
+  lakeBenches(T);
+  return{T,face:.80,floor:ground,roam:s=>{const k=7-4.6*Math.max(0,Math.min(1,(s-T.len+60)/40));return[-k,k]},free:(x,z)=>shore(x,z)>.9&&!inHut(x,z,.35)&&!onBench(x,z)}}
 
 // ---- First View (opened in 2023), after the operator's photos and the 10 cm aerial photo: a round concrete core with a crown of upright bars,
 // concrete steps up its north-east side, and seven pointed grating blades that lead down round it, from the north over the west to the south.
-const CX=26.8,CZ=-1860.8,Y0=2185.4,DROP=.17,R0=2.05,N=7,SEG=Math.PI/6;
+// Position and heights: swissSURFACE3D and swissALTI3D, 0.5 m (core 2185.3 m, crown 2186.5 m, first blade 2185.0 m, last 2184.0 m).
+const CX=26.8,CZ=-1861.6,Y0=2185.0,DROP=.165,R0=2.1,N=7,SEG=Math.PI/6;
 const at=(r,a,y=0)=>v3(CX-Math.sin(a)*r,y,CZ-Math.cos(a)*r); // a: from the north towards the west
 const step=a=>Y0-DROP*Math.floor(Math.max(0,Math.min(N-.001,a/SEG)));
 const LANE=[[55,2173.9,-1801],[56.6,2174.55,-1811],[57.4,2175.5,-1822],[56.4,2176.1,-1830],[54,2176.7,-1836],[50.5,2177.5,-1841.5],[46,2178.4,-1845],[40,2180.2,-1851],[36.6,2181.5,-1855.4],[34.6,2182.3,-1858.4]]; // swissALTI3D 0.5 m
 export function firstView(scene){const STEEL=0x9aa3a8,ZINC=0xb4bcc0,CONC=0xb9b7b0,out=[],V={},net=[],deck=[],dy=(q,h)=>v3(q.x,q.y+h,q.z);
-  const cr=new THREE.CatmullRomCurve3([[34.6,-1858.4],[33.4,-1861.6],[31.2,-1864.0],[28.6,-1864.75]].map(([x,z])=>v3(x,0,z))).getSpacedPoints(24),yA=2182.35;cr.forEach((q,i)=>q.y=yA+(Y0-yA)*i/24);
+  const CR=[[34.6,-1858.4],[34.5,-1861.6],[33.3,-1864.5],[31.2,-1865],[28.9,-1865]],cr=new THREE.CatmullRomCurve3(CR.map(([x,z])=>v3(x,0,z))).getSpacedPoints(24),yA=2182.35,yB=2183.58,I=14;cr.forEach((q,i)=>q.y=i<I?yA+(yB-yA)*Math.min(1,i/(I-4)):yB+(Y0-yB)*(i-I)/(24-I));
   const lane=new THREE.CatmullRomCurve3(LANE.map(q=>v3(...q))).getSpacedPoints(70),p=[...lane.slice(0,-1),...cr.slice(0,-1)];for(let a=.02;a<=SEG*6.72;a+=.05)p.push(at(3.35,a,step(a)));
   const T=new Track(p),sR=T.s[69],sB=T.s[93];
-  for(let i=0;i<12;i++){const a=cr[i*2],b=cr[i*2+2],m=a.clone().lerp(b,.5);out.push(box(2.3,2.6,a.distanceTo(b)+.10,0,0,0,CONC).applyMatrix4(new THREE.Matrix4().makeRotationY(Math.atan2(b.x-a.x,b.z-a.z)).setPosition(m.x,m.y-1.3,m.z)))}
-  out.push(box(2.1,2.6,2.6,27.72,Y0-1.3,-1864.2,CONC)); // landing between the steps and the first blade
+  for(let i=I-3;i<24;i++){const a=cr[i],b=cr[i+1],m=a.clone().lerp(b,.5),y=Math.max(a.y,b.y);out.push(box(2.3,1.5,a.distanceTo(b)+(i<I?.14:.03),0,0,0,CONC).applyMatrix4(new THREE.Matrix4().makeRotationY(Math.atan2(b.x-a.x,b.z-a.z)).setPosition(m.x,y-.75-(i<I?.01:0),m.z)))}
+  out.push(box(2.2,1.6,2.5,27.85,Y0-.8,-1864.85,CONC)); // landing between the steps and the first blade
   // core and crown
-  const top=Y0+.38;out.push(tint(new THREE.CylinderGeometry(R0,R0,9,48).translate(CX,top-4.5,CZ),CONC));
-  for(let k=0;k<72;k++){const a=k/72*Math.PI*2,b=(k+1)/72*Math.PI*2,c=at(R0+.03,a,top);out.push(bar(dy(c,-.38),dy(c,1.35),.014,ZINC,5));for(const[h,r]of[[1.35,.026],[-.30,.018]])out.push(bar(dy(c,h),at(R0+.03,b,top+h),r,ZINC,6))}
+  const top=2185.3,open=a=>a>.02&&a<.62; // the crown is open towards the first blade
+  out.push(tint(new THREE.CylinderGeometry(R0,R0,4,48).translate(CX,top-2,CZ),CONC));
+  for(let k=0;k<78;k++){const a=k/78*Math.PI*2,b=(k+1)/78*Math.PI*2;if(open(a))continue;const c=at(R0+.03,a,top);out.push(bar(dy(c,-.34),dy(c,1.2),.014,ZINC,5));for(const[h,r]of[[1.2,.026],[-.30,.018]])out.push(bar(dy(c,h),at(R0+.03,b,top+h),r,ZINC,6))}
+  // the rock it stands on, from the half-metre survey: the 2.5 m ground is too coarse for this knob
+  {const K=W.lake.knob,n=K.w*K.h,P=new Float32Array(n*3),D=new Float32Array(n),G=new Float32Array(n),X=[];for(let j=0;j<K.h;j++)for(let i=0;i<K.w;i++){const k=j*K.w+i,x=K.x+i*K.d,z=K.z+j*K.d;let y=2150+K.y[k]/100-.06;const r=Math.hypot(x-CX,z-CZ),e=Math.min(i,j,K.w-1-i,K.h-1-j);
+      if(r<6.3)y=Math.min(y,step((Math.atan2(CX-x,CZ-z)+Math.PI*2)%(Math.PI*2))-.55);for(const q of cr)if(Math.hypot(q.x-x,q.z-z)<1.7)y=Math.min(y,q.y-.22);if(e<2)y-=.25*(2-e);
+      const h=Math.sin(x*12.9+z*78.2)*43758.5,f=h-Math.floor(h);P.set([x+(f-.5)*.16,y,z+((f*7)%1-.5)*.16],k*3);D[k]=f*.5;}
+    const w=W.routes.walk,near=new Uint8Array(n);for(let k=0;k<n;k++)for(let i=0;i<w.x.length;i++)if(Math.hypot(P[k*3]-w.x[i],P[k*3+2]-w.z[i])<2.6)near[k]=1; // keeps clear of the cliff walk, which passes below: the surveyed face stands there already
+    const tri=(a,b,c)=>{if(!((near[a]||near[b]||near[c])&&Math.min(P[a*3+1],P[b*3+1],P[c*3+1])<2181))X.push(a,b,c)};for(let j=1;j<K.h;j++)for(let i=1;i<K.w;i++){const k=j*K.w+i,a=k-K.w-1,c=k-K.w,d=k-1;tri(a,d,c);tri(c,d,k)}
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(P,3));g.setIndex(X);g.computeVertexNormals();const N=g.attributes.normal.array;for(let k=0;k<n;k++)G[k]=Math.max(0,(N[k*3+1]-.74)*3.2)*(Math.hypot(P[k*3]-CX,P[k*3+2]-CZ)<6?.35:1);g.setAttribute('aD',new THREE.BufferAttribute(D,1));g.setAttribute('aS',new THREE.BufferAttribute(G,1));const m=new THREE.Mesh(g,ROCK.m);m.receiveShadow=m.castShadow=true;scene.add(m)}
   // railing: posts, a round handrail and wire mesh
   const rail=(L,h=1.12)=>L.forEach((a,i)=>{out.push(bar(dy(a,-.12),dy(a,h),.028,STEEL,6));const b=L[i+1];if(!b)return;out.push(bar(dy(a,h),dy(b,h),.027,ZINC,8));for(const k of[.10,h-.10])out.push(bar(dy(a,k),dy(b,k),.012,STEEL,5));net.push([dy(a,.10),dy(b,.10),dy(b,h-.10),dy(a,h-.10)])});
   for(let k=0;k<N;k++){const a0=k*SEG,h=Y0-DROP*k,r0=4.25,r1=5.6,A=at(R0-.02,a0,h),B=at(R0-.02,a0+SEG,h),D=at(r0,a0-.02,h),E=at(r1,a0+SEG*.86,h),G=at(r0+.02,a0+SEG,h); // the outer edge runs out to a point, then steps back to the next blade
     deck.push(A,D,E,A,E,G,A,G,B);for(const[q,w]of[[A,D],[D,E],[E,G],[G,B]])out.push(bar(dy(q,-.10),dy(w,-.10),.07,ZINC,6));rail([D,D.clone().lerp(E,.5),E,G]);
-    const m=at(4.3,a0+SEG*.7,h-.14);out.push(bar(m,at(R0-.1,a0+SEG*.5,h-2.6),.08,ZINC,10),bar(at(R0-.1,a0+SEG*.5,h-.16),m,.06,ZINC,8))}
+    const m=at(4.3,a0+SEG*.7,h-.14);out.push(bar(m,at(R0-.1,a0+SEG*.5,h-1.3),.08,ZINC,10),bar(at(R0-.1,a0+SEG*.5,h-.16),m,.06,ZINC,8))}
   {const a=N*SEG,h=Y0-DROP*(N-1);rail([at(R0+.15,a,h),at(4.27,a,h)])}
-  {const a=[],b=[];cr.forEach((q,i)=>{if(i%4)return;const n=cr[Math.min(24,i+1)].clone().sub(cr[Math.max(0,i-1)]).setY(0).normalize();a.push(q.clone().add(v3(n.z,0,-n.x).multiplyScalar(1.08)));b.push(q.clone().add(v3(-n.z,0,n.x).multiplyScalar(1.08)))});b.push(v3(26.85,Y0,-1865.4));a.push(at(R0+.1,-.75,Y0));rail(a);rail(b)}
+  {const a=[],b=[];cr.forEach((q,i)=>{if(i%3||i<11)return;const n=cr[Math.min(24,i+1)].clone().sub(cr[Math.max(0,i-1)]).setY(0).normalize();a.push(q.clone().add(v3(n.z,0,-n.x).multiplyScalar(1.08)));b.push(q.clone().add(v3(-n.z,0,n.x).multiplyScalar(1.08)))});b.push(v3(26.85,Y0,-1865.95));a.push(at(R0+.1,-.75,Y0));rail(a);rail(b)}
   const tex=f=>{const c=document.createElement('canvas');c.width=c.height=128;f(c.getContext('2d'));const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;return t};
   const put=(P,uv,mat,sh)=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P.flatMap(q=>[q.x,q.y,q.z]),3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.computeVertexNormals();const m=new THREE.Mesh(g,mat);m.castShadow=sh;m.receiveShadow=true;scene.add(m);return m};
   put(deck,deck.flatMap(q=>[q.x/.5,q.z/.5]),lam({map:tex(g=>{g.fillStyle='#a4adb1';g.fillRect(0,0,128,128);for(let i=0;i<8;i++)for(let j=0;j<8;j++)g.clearRect(i*16+3,j*16+3,11,11)}),alphaTest:.45,side:THREE.DoubleSide},{key:'blade',fn:'normal=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);'}),true);
   {const P=[],uv=[];for(const[a,b,c,d]of net){const w=Math.hypot(b.x-a.x,b.z-a.z)/.24;P.push(a,b,c,a,c,d);uv.push(0,0,w,0,w,3.8,0,0,w,3.8,0,3.8)}
    put(P,uv,lam({map:tex(g=>{g.lineWidth=5;g.strokeStyle='rgba(205,212,216,.95)';for(let k=-128;k<256;k+=32){g.beginPath();g.moveTo(k,0);g.lineTo(k+128,128);g.moveTo(k+128,0);g.lineTo(k,128);g.stroke()}}),transparent:true,depthWrite:false,side:THREE.DoubleSide},{key:'net',fn:'normal=normalize((viewMatrix*vec4(0.,.8,0.,0.)).xyz)*.6+normal*.4;'}),false).renderOrder=3}
   for(let i=0;i<out.length;i+=900){const q=new THREE.Mesh(merge(out.slice(i,i+900)),paint({roughness:.5,metalness:.25}));q.castShadow=q.receiveShadow=true;scene.add(q)}
+  bench(54.7,-1822.6,1.25);
   signpost(scene,58.6,-1806,-.6,'First View','Aussichtsplattform');
   const ang=(x,z)=>{const a=Math.atan2(CX-x,CZ-z);return a<-.6?a+Math.PI*2:a};
   return{T,sR,sB,floor:(x,z,s)=>s<sR?Math.max(ground(x,z),T.at(s,V.t??=new V3()).y-.12):s<sB?T.at(s,V.t??=new V3()).y:step(ang(x,z)),roam:s=>{const k=Math.max(0,Math.min(1,(sR-s)/4));return[-.68-1.9*k,.68+1.9*k]}}}

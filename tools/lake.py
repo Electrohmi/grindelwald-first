@@ -1,6 +1,6 @@
 """Bachalpsee: 1 km square x -2900..-1900, z -3350..-2350 next to the core. lake.py RAW web/data
 RAW holds H.npy (swissALTI3D on the 2.5 m grid) and tile.jpg (SWISSIMAGE, 2048 px). Writes lake.png (heights, bed carved below the water), lakem.png (R distance to the trail x16, G signed distance to the shore x4 + 128), c_lake.webp, lake.json (outlines, trail)."""
-import sys,json
+import os,sys,json
 import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
@@ -40,3 +40,16 @@ json.dump({'h':meta,'x':X0,'z':Z0,'lakes':polys,'trail':[[round(a,2),round(b,2)]
 v=im.copy(); from PIL import ImageDraw; dd=ImageDraw.Draw(v); s=1024/1000; dd.line([((a-X0)*s,(b-Z0)*s) for a,b in T],fill=(255,0,0),width=2)
 for p in polys: dd.line([((a-X0)*s,(b-Z0)*s) for a,b in p['p']],fill=(255,255,0))
 v.save(RAW+'/check.jpg')
+
+# the rock under the First View platform: 0.5 m survey, x 18.75.., z -1870.75.. (needs dtm05/2647_1167.tif next to RAW: see fetch_dem.py)
+f=RAW+'/../raw/dtm05/2647_1167.tif'
+if os.path.exists(f):
+    import tifffile
+    a=np.maximum(tifffile.imread(f)[258:292,37:70].astype(float),2150); L=json.load(open(OUT+'/lake.json')); L['knob']={'x':18.75,'z':-1870.75,'d':.5,'w':33,'h':34,'y':[int(round((v-2150)*100)) for v in a.ravel()]}; json.dump(L,open(OUT+'/lake.json','w'),separators=(',',':'))
+
+# gravel (no grass) from the lake path to the stone shelter, on its forecourt and inside it
+m=np.array(Image.open(OUT+'/lakem.png')); zz,xx=np.mgrid[0:m.shape[0],0:m.shape[1]]*S; xx=xx+X0; zz=zz+Z0; d=np.full(xx.shape,99.)
+P=[(-2163.6,-2751.9),(-2161.6,-2750.4),(-2158,-2749),(-2153.6,-2748),(-2149.2,-2747.4),(-2143,-2746)]
+for (a,b),(e,f) in zip(P,P[1:]):
+    t=np.clip(((xx-a)*(e-a)+(zz-b)*(f-b))/((e-a)**2+(f-b)**2),0,1); d=np.minimum(d,np.hypot(xx-a-t*(e-a),zz-b-t*(f-b)))
+d=np.minimum(d,np.maximum(np.hypot(xx+2149.4,zz+2754)-3.2,0)); m[...,0]=np.minimum(m[...,0],np.clip(d*16,0,255)).astype('u1'); Image.fromarray(m).save(OUT+'/lakem.png',optimize=True)

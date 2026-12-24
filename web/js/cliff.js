@@ -96,7 +96,7 @@ function clear(pos,n,wide){const IN=IN0-wide,LOW=LOW0-wide; // coarser cells cut
     const u=Math.min(o-OUT,-.02),v=Math.min(h-TOP,-.02),tx=(IN-OUT)/u,ty=(low-TOP)/v,t=Math.min(tx,ty),no=OUT+u*t,nh=TOP+v*t,back=tx<ty?-.32*broken(x*1.3,y+b[5]*.02,z*1.3):0;
     pos[k]+=b[3]*(no-o+back);pos[k+2]+=b[4]*(no-o+back);pos[k+1]=b[1]+nh}}
 /** where the rock face stands at stretch s, h metres above the deck: distance from the axis (negative: mountain side) */
-let FACE=null;const face=(s,h)=>{const p=F.T.at(s),d=F.nrm(s);let m=-9;for(let k=0;k<FACE.length;k+=3){const x=FACE[k]-p.x,z=FACE[k+2]-p.z;if(Math.abs(FACE[k+1]-p.y-h)>.3||Math.abs(x)>7||Math.abs(z)>7)continue;const o=x*d.x+z*d.z;if(o<-.6&&o>m&&Math.abs(-x*d.z+z*d.x)<.3)m=o}return m};
+let FACE=null;export const ROCK={};const face=(s,h)=>{const p=F.T.at(s),d=F.nrm(s);let m=-9;for(let k=0;k<FACE.length;k+=3){const x=FACE[k]-p.x,z=FACE[k+2]-p.z;if(Math.abs(FACE[k+1]-p.y-h)>.3||Math.abs(x)>7||Math.abs(z)>7)continue;const o=x*d.x+z*d.z;if(o<-.6&&o>m&&Math.abs(-x*d.z+z*d.x)<.3)m=o}return m};
 /** cut: subdivisions of the surveyed 0.75 m mesh; the extra vertices carry the broken slate */
 function rock(scene,C,T3,mat,cut,sod){const b=atob(C.pos),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);const q=new Int16Array(u.buffer),[ka,kb]=cut,n0=C.nc,m0=C.nr,nc=(n0-1)*ka+1,nr=(m0-1)*kb+1,n=nc*nr,pos=new Float32Array(n*3),ad=new Float32Array(n),gd=new Float32Array(n),far=new Float32Array(n).fill(1e9);
   for(let i=0;i<nc;i++){const a=Math.min(n0-2,i/ka|0),s=i/ka-a;for(let j=0;j<nr;j++){const c=Math.min(m0-2,j/kb|0),t=j/kb-c,k=(i*nr+j)*3,o=(a*m0+c)*3;for(let e=0;e<3;e++)pos[k+e]=((q[o+e]*(1-t)+q[o+3+e]*t)*(1-s)+(q[o+m0*3+e]*(1-t)+q[o+m0*3+3+e]*t)*s)/100+[0,2150,-1830][e]}}
@@ -111,7 +111,7 @@ function rock(scene,C,T3,mat,cut,sod){const b=atob(C.pos),u=new Uint8Array(b.len
   for(let i=0;i<n;i++){const k=i*3,x=pos[k],y=pos[k+1],z=pos[k+2],a=x*.5+z*.9,mc=old[k+1]*sg,ny=N2[k+1]*sg,big=vn(a/9+50,y/7+90),e=ss(.50,.66,ny*.42+Math.max(0,mc)*.40+(big-.5)*.62+(vn(a/1.6,y/.8+40)-.5)*.42+.045);gd[i]=e;
     if(e>.42&&mc<.90&&far[i]<700)sod.push([x+(hash(i,1)-.5)*.3,y,z+(hash(i,2)-.5)*.3,vn(a/5,y/4)])}
   g.setAttribute('aD',new THREE.BufferAttribute(ad,1));g.setAttribute('aS',new THREE.BufferAttribute(gd,1))}
-  if(!FACE)FACE=pos;const m=new THREE.Mesh(g,mat||lam({side:2},{key:'cliff',uniforms:{tRock:{value:T3.rock},tGrass:{value:T3.grass}},vp:'attribute float aD,aS;varying float vD,vS;',vb:'vD=aD;vS=aS;',fp:GC+`uniform sampler2D tRock,tGrass;varying float vD,vS;vec3 nW;`+SLATE,
+  if(!FACE)FACE=pos;const m=new THREE.Mesh(g,ROCK.m=mat||lam({side:2},{key:'cliff',uniforms:{tRock:{value:T3.rock},tGrass:{value:T3.grass}},vp:'attribute float aD,aS;varying float vD,vS;',vb:'vD=aD;vS=aS;',fp:GC+`uniform sampler2D tRock,tGrass;varying float vD,vS;vec3 nW;`+SLATE,
     fc:`{nW=normalize(transpose(mat3(viewMatrix))*normalize(vNormal));if(!gl_FrontFacing)nW=-nW;vec2 p=vW.xz;
      vec3 fl=normalize(cross(dFdx(vW),dFdy(vW)));if(dot(fl,cameraPosition-vW)<0.)fl=-fl; // facets: the breaks stay sharp
      vec4 w1=texture2D(uNoise,vec2(p.x+p.y,vW.y*1.6)/61.),w2=texture2D(uNoise,vec2(p.x-p.y,vW.y*1.3)/14.),w3=texture2D(uNoise,vec2(p.x+p.y*.6,vW.y+p.y*.5)/4.3);

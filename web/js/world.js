@@ -98,7 +98,7 @@ export async function load(R,Q,prog){
     for(let j=Math.max(0,j0);j<=Math.min(mask.h-1,j1);j++)for(let i=Math.max(0,i0);i<=Math.min(w-1,i1);i++){const px=i*2.5-2000-ax,pz=j*2.5-3000-az,t=Math.min(1,Math.max(0,(px*dx+pz*dz)/L/L)),d=Math.hypot(px-dx*t,pz-dz*t)*(P.ex?1.92/(1.92+P.ex[q]):1),k=j*w+i;
       if(d<best[k]){best[k]=d;m[k*4+3]=Math.max(0,Math.min(255,Math.round(128+(dx*pz-dz*px>0?d:-d)*15.8)))}}}}}
   const mt=new THREE.DataTexture(m,mask.w,mask.h);mt.magFilter=THREE.LinearFilter;mt.minFilter=THREE.LinearMipmapLinearFilter;mt.generateMipmaps=true;mt.needsUpdate=true;
-  U.uMask.value=mt;{const n=pave.w*pave.h,d=new Uint8Array(n);for(let i=0;i<n;i++)d[i]=pave.d[i*3];for(const k of W.lane)d[k]=0;W.pave=d;const pt=new THREE.DataTexture(d,pave.w,pave.h,THREE.RedFormat);pt.unpackAlignment=1;pt.magFilter=THREE.LinearFilter;pt.minFilter=THREE.LinearMipmapLinearFilter;pt.generateMipmaps=true;pt.needsUpdate=true;U.uPave.value=pt}U.uCoreH.value=ftex(core,1601,2401);U.uMidH.value=ftex(mid,2049,2049);U.uCoreN.value=normals(core,CORE);U.uMidN.value=normals(mid,MID);U.uCoreC.value=cc;U.uMidC.value=mc;
+  U.uMask.value=mt;{const n=pave.w*pave.h,d=new Uint8Array(n),rg=new Uint8Array(n*2);for(let i=0;i<n;i++)d[i]=pave.d[i*3];for(const k of W.lane)d[k]=0;for(let i=0;i<n;i++){rg[i*2]=d[i];rg[i*2+1]=pave.d[i*3+1]}W.pave=d;W.street=(x,z)=>(rg[(Math.round((z+3000)/2.5)*pave.w+Math.round((x+2000)/2.5))*2+1])/16;const pt=new THREE.DataTexture(rg,pave.w,pave.h,THREE.RGFormat);pt.unpackAlignment=1;pt.magFilter=THREE.LinearFilter;pt.minFilter=THREE.LinearMipmapLinearFilter;pt.generateMipmaps=true;pt.needsUpdate=true;U.uPave.value=pt}U.uCoreH.value=ftex(core,1601,2401);U.uMidH.value=ftex(mid,2049,2049);U.uCoreN.value=normals(core,CORE);U.uMidN.value=normals(mid,MID);U.uCoreC.value=cc;U.uMidC.value=mc;
   // tiling value noise
   const n=128,nd=new Uint8Array(n*n*4),rnd=mulberry(7),oct=[];for(let o=0;o<4;o++){const k=8<<o;oct.push(Array.from({length:k*k*4},rnd))}
   for(let y=0;y<n;y++)for(let x=0;x<n;x++)for(let c=0;c<4;c++){let s=0,a=.5;for(let o=0;o<4;o++){const k=8<<o,u=x/n*k,v=y/n*k,i=u|0,j=v|0,f=u-i,g=v-j,F=f*f*(3-2*f),G=g*g*(3-2*g),q=(i,j)=>oct[o][((j%k)*k+i%k)*4+c];
@@ -246,7 +246,7 @@ uniform mediump sampler2DArray uCoreC,uMidC,uNearC,uWideC;uniform sampler2D uMas
        float road=smoothstep(2.45,1.75,rd+wob),verge=smoothstep(3.9,1.9,rd+wob*1.6);float oth=smoothstep(2.2,1.4,od+wob*.7)*smoothstep(260.,90.,D);
        vec4 n3=texture2D(uNoise,p/29.+.4);mat2 rt=mat2(.829,.559,-.559,.829);
        vec3 gv=vec3(.5),gv2=vec3(.5);if(verge+oth>.004){gv=vary(tGravel,p/1.9,n3.a);gv2=vary(tGravel,rt*p/4.7,n1.b);if(D<40.){vec3 g3=texture2D(tGravel,rt*p.yx/.83).rgb;gv=mix(gv,g3,.45*smoothstep(.40,.62,n3.g)*smoothstep(40.,10.,D));}}
-       float pv=smoothstep(.35,.65,texture2D(uPave,(p+vec2(2000.,3000.)+1.25)/vec2(4002.5,6002.5)).r);
+       vec2 pt=texture2D(uPave,(p+vec2(2000.,3000.)+1.25)/vec2(4002.5,6002.5)).rg;float pv=smoothstep(.35,.65,pt.r),sd=pt.g*15.94,sa=max(.02,fwidth(sd)*.7),st=(1.-smoothstep(3.44-sa,3.44+sa,sd))*step(p.x,-532.);
        float gl=mix(gv.b,gv2.b,.18+.22*n2.a)*2.;gl=max(.12,1.+(gl-1.)*mix(1.2,2.3,smoothstep(45.,6.,D)));
        float track=smoothstep(.60,.10,abs(ax-.80)),mid=smoothstep(.52,.12,ax),sand=n4.g;
        vec3 rc=mix(mix(vec3(.215,.210,.200),vec3(.262,.260,.254),n1.g),vec3(.262,.246,.214),sand*.55)*(.42+.66*gl)*mix(.92,1.10,track)*mix(1.,.86,mid)*(.95+.10*n2.g);
@@ -255,7 +255,7 @@ uniform mediump sampler2DArray uCoreC,uMidC,uNearC,uWideC;uniform sampler2D uMas
        rc=mix(rc,vec3(.385,.375,.355)*(.30+.80*gv2.b*2.),(1.-pv)*smoothstep(1.25,1.65,ax)*smoothstep(2.9,2.2,ax)*smoothstep(.30,.55,n3.r)*.75); // loose pale stones thrown to the edge of the cart track
        col=mix(col,vec3(.16,.14,.078)*(.4+.7*gl),verge*.5*ck*step(D,900.)*(1.-pv));
        // worn mountain asphalt: pale fine grain, darker patches, cracks, a crumbling edge with the grass right up to it
-       float aw=0.;if(pv>.01&&verge+oth>.004){float cr=(texture2D(uNoise,p/4.1).b-.5)*.16+(texture2D(uNoise,rt*p/.9).g-.5)*.10,dE=max(ax,rd-.4)+cr,aa=max(.03,fwidth(ax)*.8);
+       float aw=0.;if(pv>.01&&verge+oth+st>.004){float cr=(texture2D(uNoise,p/4.1).b-.5)*.16+(texture2D(uNoise,rt*p/.9).g-.5)*.10,dE=max(ax,rd-.4)+cr,aa=max(.03,fwidth(ax)*.8);
          aw=pv*max(1.-smoothstep(1.92-aa,1.92+aa,dE),1.-smoothstep(1.75,2.05,od+cr));
          float gn=1.;if(D<60.){float g1=vary(tGravel,p/.43,n3.b).b,g2=texture2D(tGravel,rt*p/.71).b;gn=1.+(g1*.6+g2*.4-.5)*mix(.25,.9,smoothstep(30.,5.,D));float fw=max(fwidth(p.x),fwidth(p.y));vec2 c1=floor(p*58.),c2=floor(rt*p*31.);gn+=(grit(c1)-.5)*.42*clamp(1.6-fw*58.,0.,1.)+(grit(c2)-.5)*.34*clamp(1.6-fw*31.,0.,1.);}
          float pn=texture2D(uNoise,rt*p/67.).r*.8+n2.g*.2,pa=smoothstep(.585,.592,pn),pe=1.-smoothstep(0.,.006+fwidth(pn),abs(pn-.588));
@@ -263,6 +263,10 @@ uniform mediump sampler2DArray uCoreC,uMidC,uNearC,uWideC;uniform sampler2D uMas
          if(D<45.){float f1=texture2D(uNoise,p/7.3).r,f2=texture2D(uNoise,rt*p/5.1+.3).g,w1=fwidth(f1),w2=(texture2D(uNoise,p/1.7).b-.5)*.22+(n2.r-.5)*.9;
            float c1=min(1.,.004/(w1+.0005))*(1.-smoothstep(.0015,.003+w1,abs(f1-.5)))*smoothstep(.60,.66,n4.r),c2=min(1.,.011/(fwidth(ax)+.001))*(1.-smoothstep(.003,.009+fwidth(ax),abs(ax-1.42+w2)))*smoothstep(.54,.60,f2);
            ac*=1.-.58*max(c1,c2)*smoothstep(45.,20.,D);}
+         // the main street: one dark, even carriageway from kerb to kerb, a row of granite setts along each side
+         float sk=(1.-smoothstep(3.64-sa,3.64+sa,sd))*step(p.x,-532.);
+         if(sk>0.){vec3 sc=mix(vec3(.168,.172,.176),vec3(.196,.199,.202),n1.r*.5+n2.b*.5)*(1.+.10*smoothstep(.42,.12,abs(sd-1.65)))*mix(1.,.90,pa);sc=mix(sc,ac*.62,.18);
+           ac=mix(mix(ac,vec3(.40,.395,.375)*(.86+.28*n4.r),min(1.,.16/sa)),sc,st);aw=max(aw,sk);dE=mix(dE,9.,sk);}
          col=mix(col,vec3(.17,.155,.10)*(.4+.7*gl),pv*ck*(1.-smoothstep(1.95,2.45,dE))*.55);rc=mix(rc,ac*gn,step(.001,pv));}
        col=mix(col,rc,mix(max(road,oth*.8),aw,pv)*ck);
        nW.xz=mix(nW.xz,nW.xz*.8+(gv.rg-.5)*1.7*smoothstep(80.,5.,D)*(1.-.75*pv),max(road,oth)*ck);

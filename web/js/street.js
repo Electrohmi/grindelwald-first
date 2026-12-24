@@ -1,13 +1,26 @@
 // Dorfstrasse round the First station: shop fronts, the Sunstar and Alte Post hotels, parked cars, lamps, walls and flags.
 // Places measured on the swissimage aerial photo; the character of each house from street-level photos (looked at, not copied).
 import * as THREE from 'three';
-import {height} from './world.js';
+import {W,height} from './world.js';
 import {merge,cull} from './veg.js';
 import {box,bar,v3,paint,tint} from './build.js';
 const G=(px,py)=>[px*320/2400-1000,py*180/1350+2080]; // pixel of the aerial photo -> game x,z
+/** middle line of the street west of the hotel (swissTLM3D; the same list as WEST in tools/mainstreet.py) */
+export const STREET=[[-735.1,2155.5],[-745.3,2158.2],[-756.2,2160.6],[-764.9,2161.7],[-781.7,2162.8],[-801.1,2162.6],[-809.9,2162.8],[-822.2,2164.5],[-832.5,2167.4],[-839.7,2171],[-848.1,2177.9],[-857.3,2188],[-869.8,2200.7],[-877.2,2208.1],[-884.4,2213.9],[-892.4,2219.3],[-899.6,2223.2],[-916.4,2229.4],[-942.4,2236],[-971.8,2243],[-1004.2,2250],[-1037.4,2257.2]];
+export const PROPS=[]; // what stands beside the carriageway [name,x,z]: tests/street.cjs keeps it clear
 const CREAM=0xe4ddcb,DARK=0x3a2a1f;
 /** things standing in the street; k = tools of village.js {g,add,face,card,write} */
 export function street({scene,g,add,face,card,write}){
+  // --- the street goes on: pavements and kerbs from the car park past the hotel to the edge of the village. a..b = metres along the line, + is the south side
+  const len=[0];for(let i=1;i<STREET.length;i++)len.push(len[i-1]+Math.hypot(STREET[i][0]-STREET[i-1][0],STREET[i][1]-STREET[i-1][1]));
+  const raw=s=>{let i=0;while(i<len.length-2&&len[i+1]<s)i++;const t=(s-len[i])/(len[i+1]-len[i]);return[STREET[i][0]+(STREET[i+1][0]-STREET[i][0])*t,STREET[i][1]+(STREET[i+1][1]-STREET[i][1])*t]};
+  const on=(s,o)=>{const a=raw(s-2.5),b=raw(s+2.5),m=raw(s),l=Math.hypot(b[0]-a[0],b[1]-a[1]);return[(a[0]+b[0]+m[0])/3+(b[1]-a[1])/l*o,(a[1]+b[1]+m[1])/3-(b[0]-a[0])/l*o]};
+  const post=(n,x,z)=>{PROPS.push([n,x,z]);return[x,z,height(x,z)]};
+  const ribbon=(a,b,o,c)=>{const p=[],ix=[],q=o.length,n=Math.ceil((b-a)/1.5);for(let i=0;i<=n;i++){const s=a+(b-a)*i/n;for(const[d,e]of o){const[x,z]=on(s,d);p.push(x,height(x,z)+e,z)}if(i)for(let j=0;j<q-1;j++){const u=(i-1)*q+j,v=i*q+j;ix.push(u,u+1,v,v,u+1,v+1)}}
+    const B=new THREE.BufferGeometry();B.setAttribute('position',new THREE.Float32BufferAttribute(p,3));B.setAttribute('uv',new THREE.Float32BufferAttribute(new Float32Array(p.length/3*2),2));B.setIndex(ix);const F=B.toNonIndexed();F.computeVertexNormals();if(F.attributes.normal.getY(((q-2)*6)|0)<0){const A=F.attributes.position.array;for(let i=0;i<A.length;i+=9)for(let k=0;k<3;k++){const t=A[i+k];A[i+k]=A[i+3+k];A[i+3+k]=t}F.computeVertexNormals()}g.push(tint(F,c))};
+  const walk=(a,b,side,w)=>{const k=side;ribbon(a,b,[[k*3.58,-.06],[k*3.58,.09],[k*3.74,.09]],0x9d9c97);if(w)ribbon(a,b,[[k*3.74,.09],[k*(3.74+w/3),.09],[k*(3.74+w*2/3),.09],[k*(3.74+w),.09],[k*(3.75+w),-.5]],0x6f7173)};
+  const S=x=>{let s=0;while(s<len.at(-1)-1&&raw(s)[0]>x)s+=.25;return s};
+  walk(S(-740),S(-838),1,1.7);walk(S(-852),S(-894),1,1.3);walk(S(-861),S(-936),-1,0);walk(S(-900),S(-938),1,1.3);
   // --- shop fronts: a glazed ground floor with a name board and an awning, set against a surveyed wall (seen from the street, left to right)
   const shop=(xa,za,xb,zb,o)=>{const L=Math.hypot(xb-xa,zb-za),q=Math.atan2(-(zb-za),xb-xa),nx=Math.sin(q),nz=Math.cos(q),cx=(xa+xb)/2,cz=(za+zb)/2,y=Math.min(height(xa+nx,za+nz),height(xb+nx,zb+nz)),H=o.h||2.9,at=(t,d)=>[xa+(xb-xa)*t+nx*d,za+(zb-za)*t+nz*d];
     const m=card(L,H+.6,56,(c,w,h)=>{let s=o.seed||7;const r=()=>(s=(s*16807)%2147483647)/2147483647;c.fillStyle=o.wall||'#5b5148';c.fillRect(0,0,w,h);c.fillStyle='rgba(0,0,0,.18)';for(let i=0;i<w*8;i++)c.fillRect(r()*w,r()*h,.25,.03);
@@ -21,8 +34,7 @@ export function street({scene,g,add,face,card,write}){
   // dark timber house with shops below (Dorfstrasse, west of the hotel)
   shop(-850.6,2162.05,-834.6,2159.55,{seed:11,wall:'#4a4a4a',frame:'#cfcac0',sign:'SOUVENIRS · UHREN',sw:5,bg:'#2c211a',fg:'#efe2c0',door:0});
   // number 179: sports shop, red striped awning, two broad stone steps
-  const S1=shop(-820.4,2156.05,-808.4,2154.55,{seed:23,wall:'#8b8983',frame:'#6b4a30',sign:'SPORT · OUTLET CORNER',sw:6.4,bg:'#b3262a',fg:'#fff',awn:[0xb4553a,0xd9b79a],door:2});
-  for(let k=0;k<2;k++){const[x,z]=S1.at(.55,.55+(1-k)*.35);g.push(box(8-k*.6,.17,1.1+(1-k)*.7,x,S1.y+.02+k*.17,z,0x9b9a94,S1.q))}
+  shop(-820.4,2156.05,-808.4,2154.55,{seed:23,wall:'#8b8983',frame:'#6b4a30',sign:'SPORT · OUTLET CORNER',sw:6.4,bg:'#b3262a',fg:'#fff',awn:[0xb4553a,0xd9b79a],door:2});
   shop(-770,2155.72,-754,2155.52,{seed:31,wall:'#d8d0bf',sign:'BÄCKEREI · CAFÉ',sw:5,awn:[0xe9e2d0,0xd98a3a]});shop(-746.3,2152.98,-730.1,2149.4,{seed:41,wall:'#cfc7b6',sign:'SPORT · SHOP',sw:4,bg:'#1c3f7a',fg:'#fff'});
   // --- Hotel Alte Post: covered terrace on timber posts, long name board
   {const xa=-834.8,xb=-824.7,z=2157.1,y=height(-830,2159);for(let i=0;i<5;i++){const x=xa+.2+(xb-xa-.4)*i/4;g.push(box(.18,2.7,.18,x,y+1.25,z+2.1,0x5a3a22),bar(v3(x,y+2.05,z+2.1),v3(x+(i<4?.7:-.7),y+2.6,z+2.1),.06,0x5a3a22,6))}
@@ -48,13 +60,16 @@ export function street({scene,g,add,face,card,write}){
   // --- white pavilion between the ramp and the bakery
   {const x=-787.4,z=2152.9,y=height(x,z);for(const a of[-1,1])for(const b of[-1,0,1])g.push(bar(v3(x+b*6,y,z+a*3.6),v3(x+b*6,y+2.5,z+a*3.6),.05,0xd8dadb,6));for(const b of[-1,0,1])g.push(tint(new THREE.CylinderGeometry(.05,3.0,1.3,4,1).rotateY(Math.PI/4).scale(.95,1,1.72).translate(x+b*4.05,y+3.12,z),0xf0eee8));for(let i=0;i<6;i++){const X=x-5+i*2,Z=z+(i%2?1.4:-1.4);g.push(box(1.5,.05,.7,X,y+.74,Z,0xb08a5c),box(1.5,.05,.28,X,y+.45,Z+.65,0xb08a5c),box(1.5,.05,.28,X,y+.45,Z-.65,0xb08a5c),box(.06,.74,.6,X-.6,y+.37,Z,0x3b3b3b),box(.06,.74,.6,X+.6,y+.37,Z,0x3b3b3b))}}
   // --- lamps, flags, bins, bus stop, manhole covers, shrubs
-  for(const[px,py,a]of[[1958,622,3.14],[1700,668,3.14],[1455,668,3.14],[1196,706,3.9],[1062,836,4],[905,985,4],[640,1172,3.3],[2196,470,.3]]){const[x,z]=G(px,py),y=height(x,z);g.push(bar(v3(x,y-.2,z),v3(x,y+5.6,z),.055,0x3d4245,8),bar(v3(x,y+5.55,z),v3(x+Math.sin(a)*1.2,y+5.75,z+Math.cos(a)*1.2),.035,0x3d4245,6),box(.22,.09,.62,x+Math.sin(a)*1.3,y+5.74,z+Math.cos(a)*1.3,0x53595c,a))}
+  // lamps in one row at the back of the south pavement, the arm over the road
+  const lamp=(x0,z0,tx,tz)=>{const[x,z,y]=post('lamp',x0,z0),a=Math.atan2(tx-x,tz-z);g.push(bar(v3(x,y-.2,z),v3(x,y+5.6,z),.055,0x3d4245,8),bar(v3(x,y+5.55,z),v3(x+Math.sin(a)*1.2,y+5.75,z+Math.cos(a)*1.2),.035,0x3d4245,6),box(.22,.09,.62,x+Math.sin(a)*1.3,y+5.74,z+Math.cos(a)*1.3,0x53595c,a))};
+  for(const x of[-744,-774,-804,-834,-864,-888,-922]){const s=S(x);lamp(...on(s,x<-850?5.0:5.35),...raw(s))}
+  for(const[px,py]of[[2392,426],[2201,508]]){const[x,z]=G(px,py);lamp(x,z,x-1,z-2)} // these two posts show on the photo
   const flag=card(1.5,1.5,90,(c,w)=>{c.fillStyle='#c8161d';c.fillRect(0,0,w,w);c.fillStyle='#fff';c.fillRect(w*.41,w*.19,w*.18,w*.62);c.fillRect(w*.19,w*.41,w*.62,w*.18)});
   for(const[px,py]of[[985,800],[1050,742]]){const[x,z]=G(px,py),y=height(x,z);g.push(bar(v3(x,y-.2,z),v3(x,y+6.2,z),.045,0xe6e6e2,8));face(1.5,1.5,flag,x+.78,y+5.3,z,.12)}
-  for(const[px,py]of[[1112,700],[1455,588],[1945,662]]){const[x,z]=G(px,py),y=height(x,z);g.push(box(.42,.95,.36,x,y+.5,z,0x4c5254),box(.46,.06,.40,x,y+1.0,z,0x2f3335))}
-  {const[x,z]=G(1105,722),y=height(x,z);g.push(bar(v3(x,y-.2,z),v3(x,y+2.6,z),.035,0x9aa0a2,8),box(.55,.45,.05,x,y+2.35,z,0xe8b91e),box(.5,.6,.22,x+.5,y+1.05,z,0xe8b91e),bar(v3(x+.5,y,z),v3(x+.5,y+.8,z),.04,0x55595b,6))}
-  for(const[px,py]of[[1250,640],[1390,622],[1625,628],[1130,745],[960,905],[1760,612]]){const[x,z]=G(px,py);g.push(tint(new THREE.CylinderGeometry(.34,.34,.02,18).translate(x,height(x,z)+.012,z),0x4d4a46))}
-  for(const[px,py,r]of[[1236,732,.9],[1292,712,.8],[1332,700,1],[1382,690,.8],[1438,694,1.1],[1110,812,1.1],[1062,880,1],[1690,600,.45],[1110,602,.45],[1230,612,.45]]){const[x,z]=G(px,py),y=height(x,z);if(r<.6)g.push(box(1.1,.42,.42,x,y+.2,z,0x6b4a2e));const s=new THREE.IcosahedronGeometry(r,2),p=s.attributes.position;for(let i=0;i<p.count;i++){const n=1+.16*Math.sin(p.getX(i)*9/r+px)*Math.cos(p.getZ(i)*8/r+py);p.setXYZ(i,p.getX(i)*n,p.getY(i)*n*.8,p.getZ(i)*n)}for(let i=0;i<p.count;i++){const l=Math.hypot(p.getX(i),p.getY(i),p.getZ(i));s.attributes.normal.setXYZ(i,p.getX(i)/l,p.getY(i)/l,p.getZ(i)/l)}g.push(tint(s.translate(x,y+r*(r<.6?1.2:.55),z),r<.6?0x9c2f3a:[0x35521f,0x2c4a24,0x456327][px%3]))}
+  {const s=S(-826),[x,z,y]=post('bus stop',...on(s,5.1));g.push(bar(v3(x,y-.2,z),v3(x,y+2.6,z),.035,0x9aa0a2,8),box(.55,.45,.05,x,y+2.35,z,0xe8b91e,Math.PI/2));const[u,w,v]=post('bin',...on(s+1.6,5.1));g.push(box(.36,.85,.36,u,v+.48,w,0x4c5254),box(.40,.06,.40,u,v+.93,w,0x2f3335))}
+  for(const[px,py]of[[1390,622],[1130,745],[960,905],[1760,612],[2166,489]]){const[x,z]=G(px,py);g.push(tint(new THREE.CylinderGeometry(.34,.34,.02,18).translate(x,height(x,z)+.012,z),0x4d4a46))}
+  // low shrubs on the hotel lawn, behind the wall: each a few leafy clumps grown together
+  for(const[px,py,r]of[[1240,738,.55],[1292,716,.5],[1332,704,.6],[1382,694,.5],[1436,696,.6],[1142,818,.6],[1092,893,.6]]){const[x,z,y]=post('shrub',...G(px,py));for(let k=0;k<7;k++){const a=k*2.4+px,d=k?r*.75:0,q=r*(k?.55+.2*Math.sin(k*5+py):.95),s=new THREE.IcosahedronGeometry(q,3),p=s.attributes.position,n=s.attributes.normal;for(let i=0;i<p.count;i++){const X=p.getX(i)/q,Y=p.getY(i)/q,Z=p.getZ(i)/q,h=1+.13*Math.sin(X*13+k)*Math.cos(Z*11+k)+.10*Math.sin(Y*17+X*9);p.setXYZ(i,X*q*h,Y*q*h*.85,Z*q*h);n.setXYZ(i,X,Y,Z)}g.push(tint(s.translate(x+Math.cos(a)*d,y+q*.55,z+Math.sin(a)*d),[0x35521f,0x2c4a24,0x3f5e24][(px+k)%3]))}}
   // --- white parasols on the terrace of the hotel at the corner
   for(let i=0;i<8;i++){const[x,z]=G(712+(i%4)*42,628-(i%4)*13-(i>>2)*34),y=height(x,z);g.push(bar(v3(x,y,z),v3(x,y+2.4,z),.03,0x8a6a48,6),tint(new THREE.CylinderGeometry(.04,1.75,.5,4,1).rotateY(Math.PI/4+.28).translate(x,y+2.35,z),0xf0ede4))}
   cars(scene)}
@@ -77,10 +92,9 @@ function car(S){const g=[],P=[],body=[],glass=[],sec=([z,a,b,r,w,t])=>[[w*.80,a]
     g.push(box(.30,.13,.10,s*(S[S.length-2][4]-.20),S[S.length-2][2]-.10,F-.05,0xe9eef0),box(.16,.20,.08,s*(w-.14),b-.14,Bk+.06,0xa01618),box(.12,.10,.17,s*(w+.10),b+.06,.62,0x2a2c2f),box(.012,.03,.16,s*(w+.022),b-.12,-.1,0x55595c))}
   g.push(box(.52,.11,.02,0,.52,Bk-.01,0xeceae2),box(.52,.11,.02,0,.42,F+.01,0xeceae2),box(w*1.1,.12,.05,0,.56,F-.0,0x202224),box(w*1.75,.10,(F-Bk)*.86,0,.22,0,0x17181a));
   return merge(g)}
-function cars(scene){const C={hatch:[],wagon:[],van:[]},col=[0xe9eaea,0x24272b,0x9ea4a8,0x5d656b,0xe9eaea,0x1d2f4d,0x8d1a1c,0xb9bdbf,0x303538,0xf0f0ee,0x2f4a63],put=(px,py,a,k,c)=>{const[x,z]=G(px,py);const y=height(x,z),e=.9,n=v3(height(x-e,z)-height(x+e,z),2*e,height(x,z-e)-height(x,z+e)).normalize(),f=v3(Math.sin(a),0,Math.cos(a)).addScaledVector(n,-(Math.sin(a)*n.x+Math.cos(a)*n.z)).normalize(),r=v3().crossVectors(n,f);C[k].push([new THREE.Matrix4().makeBasis(r,n,f).setPosition(x,y+.01,z),c??col[(px*7+py*3)%col.length]])};
+function cars(scene){const C={hatch:[],wagon:[],van:[]},col=[0xe9eaea,0x24272b,0x9ea4a8,0x5d656b,0xe9eaea,0x1d2f4d,0x8d1a1c,0xb9bdbf,0x303538,0xf0f0ee,0x2f4a63],put=(px,py,a,k,c)=>{const[x,z,y]=(PROPS.push(['car',...G(px,py)]),[...G(px,py),height(...G(px,py))]),e=.9,n=v3(height(x-e,z)-height(x+e,z),2*e,height(x,z-e)-height(x,z+e)).normalize(),f=v3(Math.sin(a),0,Math.cos(a)).addScaledVector(n,-(Math.sin(a)*n.x+Math.cos(a)*n.z)).normalize(),r=v3().crossVectors(n,f);C[k].push([new THREE.Matrix4().makeBasis(r,n,f).setPosition(x,y+.01,z),c??col[(px*7+py*3)%col.length]])};
   const E=Math.PI/2,K=['hatch','wagon','hatch','wagon','hatch'];let i=0;const row=(px,a,...ys)=>ys.forEach(y=>put(px,y,a,K[i++%5]));
   row(1972,E,662,687,710,767,798,908,940);row(2084,-E,640,735,813,831,850,870,890,908);row(2126,E,645,690,738,770,810,830,868,886);row(2214,-E,812,835,858,880,902,924,948,972);put(2206,650,-E,'van',0xf0f0ee);
   for(const[x,y]of[[1278,770],[1298,765],[1319,757],[1339,752]])put(x,y,.18+(x%2)*Math.PI,K[i++%5]);put(1423,752,0,'van',0xf0f0ee); // the hotel's own yard
   row(440,E,611,634,656,679,701,725,749);put(962,735,.1,'wagon');put(1030,722,.1,'hatch');put(1078,700,.1,'wagon');put(1190,355,1.3,'hatch');put(1285,285,1.2,'wagon');put(1084,374,.6,'hatch');put(1113,455,.2,'wagon');put(1086,475,.2,'hatch');put(1250,380,.05,'wagon');put(1270,376,.05,'hatch');put(1650,512,.1,'hatch',0x24272b);put(1672,512,.1,'wagon',0x9ea4a8);
-  put(812,1050,-.94+Math.PI,'hatch',0xe9eaea);put(560,1152,-1.25,'van',0xb9bdbf); // on their way out of the village
   const m=paint();for(const k in C){if(!C[k].length)continue;const q=new THREE.InstancedMesh(car(CAR[k]),m,C[k].length),c=new THREE.Color();C[k].forEach(([M,h],i)=>{q.setMatrixAt(i,M);q.setColorAt(i,c.set(h))});q.castShadow=q.receiveShadow=true;q.computeBoundingSphere();q.userData.range=420;cull.push(q);scene.add(q)}}

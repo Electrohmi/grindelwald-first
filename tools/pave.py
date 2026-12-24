@@ -15,4 +15,8 @@ v=np.append(np.array(V),False)[i].reshape(2401,1601)
 # seen on the ground (2022): the cart track is gravel down to the forest and tarmac from there to Bort
 W=json.load(open(OUT+'/world.json'))['routes']['cart'];x,z=np.array(W['x']),np.array(W['z']);X,Z=np.meshgrid(-2000+np.arange(1601)*2.5,-3000+np.arange(2401)*2.5)
 d,j=cKDTree(np.c_[x,z]).query(np.c_[X.ravel(),Z.ravel()],distance_upper_bound=7);k=np.isfinite(d).reshape(v.shape);j=j.reshape(v.shape);v[k]=j[k]>=618
-Image.fromarray((v*255).astype(np.uint8)).convert('RGB').save(OUT+'/pave.png',optimize=True)
+# green: distance to the middle of the main street (16 steps a metre), so that the shader can draw one unbroken carriageway
+sys.path.insert(0,__file__.rsplit('/',1)[0]);from mainstreet import line
+L=line(OUT);S=np.concatenate([a+(b-a)*np.arange(0,1,.2/np.hypot(*(b-a)))[:,None] for a,b in zip(L,L[1:])])
+g=(cKDTree(S).query(np.c_[X.ravel(),Z.ravel()])[0].clip(0,15.9)*16).reshape(v.shape).round().astype(np.uint8);v|=g<16*7
+v=(v*255).astype(np.uint8);Image.fromarray(np.dstack([v,g,v])).save(OUT+'/pave.png',optimize=True)

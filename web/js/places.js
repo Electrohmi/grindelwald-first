@@ -11,8 +11,8 @@ export class Lakes{
   constructor(R,scene,Q,terrain,sky){Object.assign(this,{R,scene,terrain,sky,k:Q.dpr>1.8?.75:.5});
     this.u={uZen:sky.u.uZen,uHor:sky.u.uHor};
     const mat=m=>new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{...U,...this.u,...m},
-      vertexShader:'varying vec3 vW;varying vec4 vR;uniform mat4 uTM;void main(){vW=position;vR=uTM*vec4(position,1.);gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}',
-      fragmentShader:FOGF+`varying vec4 vR;uniform sampler2D tRef,uLakeN;uniform vec3 uZen,uHor;uniform float uMir;
+      vertexShader:'varying vec3 vW;varying vec4 vR,vS;uniform mat4 uTM;void main(){vW=position;vR=uTM*vec4(position,1.);vS=uTM*vec4(mix(position,vec3(cameraPosition.x,position.y,cameraPosition.z),.03),1.);gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}',
+      fragmentShader:FOGF+`varying vec4 vR,vS;uniform sampler2D tRef,uLakeN;uniform vec3 uZen,uHor;uniform float uMir;
       void main(){vec2 p=vW.xz;vec3 V=cameraPosition-vW;float D=length(V);V/=D;
        // nearly still: a breath of wind roughens the water in drifting patches, elsewhere it is a mirror
        float cat=smoothstep(.46,.66,texture2D(uNoise,p/190.+uTime*vec2(.0012,.0007)).r),am=mix(.010,.045,cat);
@@ -20,7 +20,7 @@ export class Lakes{
        vec2 n=((a-.5)*.6*smoothstep(60.,8.,D)+(b-.5)*.9*smoothstep(260.,40.,D)+(c-.5))*am;vec3 N=normalize(vec3(n.x,1.,n.y));
        float cs=max(dot(N,V),0.),F=.022+.978*pow(1.-cs,4.2);vec3 r=reflect(-V,N);r.y=abs(r.y);
        vec3 sk=mix(uHor,uZen,pow(1.-exp(-r.y*4.2),.85));
-       if(uMir>.5){vec2 q=vR.xy/vR.w+vec2(dot(n,normalize(vec2(V.z,-V.x))),dot(n,normalize(V.xz))*1.8)*.9;sk=texture2D(tRef,clamp(q,.002,.998)).rgb;}
+       if(uMir>.5){vec2 q0=vR.xy/vR.w,q=q0+normalize(vS.xy/vS.w-q0+1e-7)*3./vec2(textureSize(tRef,0))+vec2(dot(n,normalize(vec2(V.z,-V.x))),dot(n,normalize(V.xz))*1.8)*.9;sk=texture2D(tRef,clamp(q,.002,.998)).rgb;}
        else sk=mix(sk,uFogA*.62,smoothstep(.30,.02,r.y)*.6);
        float sd=max(0.,-(texture2D(uLakeN,(p-vec2(-2900.625,-3350.625))/1001.25).a*255.-128.)/4.);float dp=.10+.02*sd+.0035*sd*sd+4.*smoothstep(8.,31.,sd);
        vec2 ts=terrainShade(vW);vec3 deep=mix(vec3(.060,.105,.070),vec3(.012,.060,.082),smoothstep(.2,2.4,dp))*(.35+.75*ts.r);

@@ -46,7 +46,7 @@ def hpng(H,off,sc,name):
 meta=hpng(bed,2190,120,'lake')
 # the photo shows deep blue water: under it goes the brown gravel of the bank, darker with depth
 w=np.asarray(Image.fromarray(np.clip(128+sd*8,0,255).astype('u1')).resize((2050,2050),Image.BICUBIC)).astype(float)[1:2049,1:2049]; w=(w-128)/8; k=np.clip((1.5-w)/3,0,1)[...,None]; r=np.random.default_rng(1); n=nd.gaussian_filter(r.random((2048,2048)),2); n=(n-n.mean())/n.std()
-bedc=np.array([104,96,78])*(1+.10*n[...,None])*np.clip(1+w/60,.45,1)[...,None]; im=Image.fromarray(np.clip(P*(1-k)+bedc*k,0,255).astype('u1')).resize((1024,1024),Image.LANCZOS); im.save(OUT+'/c_lake.webp',quality=82)
+bedc=np.array([104,96,78])*(1+.10*n[...,None])*np.clip(1+w/60,.45,1)[...,None]; im=Image.fromarray(np.clip(P*(1-k)+bedc*k,0,255).astype('u1')); im.save(OUT+'/c_lake.webp',quality=76,method=6); im=im.resize((1024,1024),Image.LANCZOS)
 polys=[]
 for lv,m in lakes:
     f=np.where(m,-1.,1.); q=max(measure.find_contours(nd.gaussian_filter(nd.distance_transform_edt(~m)*S,1),4.),key=len)[::2]; polys.append({'y':lv,'p':[[round(X0+b*S,1),round(Z0+a*S,1)] for a,b in q]})

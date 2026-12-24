@@ -106,14 +106,14 @@ export class Grass{
       const rt=new THREE.WebGLRenderTarget(BW,Math.ceil(n/BW),{count:3,type:THREE.HalfFloatType,minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter,depthBuffer:false,generateMipmaps:false});
       u.uB0={value:rt.textures[0]};u.uB1={value:rt.textures[1]};u.uB2={value:rt.textures[2]};
       const bg=new THREE.BufferGeometry(),pts=new THREE.BufferAttribute(live.array,4).setUsage(THREE.DynamicDrawUsage);bg.setAttribute('aG',pts);bg.setAttribute('position',new THREE.BufferAttribute(new Float32Array(n*3),3));
-      const bm=new THREE.ShaderMaterial({glslVersion:THREE.GLSL3,depthTest:false,depthWrite:false,blending:THREE.NoBlending,uniforms:{...u,uB0:{value:null},uB1:{value:null},uB2:{value:null},uH:{value:rt.height},uCoreH:U.uCoreH,uMidH:U.uMidH,uCoreC:U.uCoreC,uMidC:U.uMidC,uMask:U.uMask,uNoise:U.uNoise,uShade:U.uShade,uSun:U.uSun,uTime:U.uTime},
-       vertexShader:`in vec4 aG;uniform vec2 uC;uniform vec4 uBand,uThin;uniform float uS,uHH,uTime,uH,uRoad,uUp;uniform vec3 uSun;uniform sampler2D uNoise;flat out vec4 o0,o1,o2;`+GH+GC+TSH+MEADOW+`
+      const bm=new THREE.ShaderMaterial({glslVersion:THREE.GLSL3,depthTest:false,depthWrite:false,blending:THREE.NoBlending,uniforms:{...u,uB0:{value:null},uB1:{value:null},uB2:{value:null},uH:{value:rt.height},uCoreH:U.uCoreH,uMidH:U.uMidH,uLakeH:U.uLakeH,uLakeC:U.uLakeC,uLakeN:U.uLakeN,uCoreC:U.uCoreC,uMidC:U.uMidC,uMask:U.uMask,uNoise:U.uNoise,uShade:U.uShade,uSun:U.uSun,uTime:U.uTime},
+       vertexShader:`in vec4 aG;uniform vec2 uC;uniform vec4 uBand,uThin;uniform float uS,uHH,uTime,uH,uRoad,uUp;uniform vec3 uSun;uniform sampler2D uNoise,uLakeC,uLakeN;flat out vec4 o0,o1,o2;`+GH+GC+TSH+MEADOW+`
        void main(){o0=o1=o2=vec4(0.);gl_PointSize=1.;gl_Position=vec4((vec2(gl_VertexID%${BW},gl_VertexID/${BW})+.5)/vec2(${BW}.,uH)*2.-1.,0.,1.);
         vec2 p=(fract(aG.xy-uC/uS)-.5)*uS+uC;float D=distance(p,uC);
         // each tussock changes over at its own distance. Its height depends on the place alone: it fades in and out (b) by the width and contrast of its blades, so nothing grows as you ride up
         float j=aG.w,wa=(uBand.y-uBand.x)*.6,wb=(uBand.w-uBand.z)*.6,b=smoothstep(0.,wa+.001,D-uBand.x-j*wa*.66+(uBand.y>0.?0.:9.))*(1.-smoothstep(0.,wb,D-uBand.z-j*wb*.66));
         float T=clamp(uThin.x/max(D,.1),uThin.y,1.)*uThin.z,live=clamp((T*1.12-aG.z)/(.12*T),0.,1.);b*=live*uUp;
-        if(b>.01&&coreK(p)>=1.){vec4 mk=maskAt(p);float rd=mk.r*15.94;vec3 c=coreCol(p,3.);float gr=smoothstep(-.004,.022,c.g-max(c.r*.96,c.b*1.12));vec4 ns=texture(uNoise,p/23.);
+        bool lk=lakeK(p)>=1.&&coreK(p)<=0.;if(b>.01&&(lk||coreK(p)>=1.)){vec4 mk=lk?vec4(1.,texture2D(uLakeN,(p-vec2(-2901.25,-3351.25))/1002.5).b,0.,1.):maskAt(p);float rd=mk.r*15.94;vec3 c=lk?textureLod(uLakeC,(p-vec2(-2900.,-3350.))/1000.,3.).rgb:coreCol(p,3.);if(lk&&texture2D(uLakeN,(p-vec2(-2901.25,-3351.25))/1002.5).a<.511)rd=0.;float gr=smoothstep(-.004,.022,c.g-max(c.r*.96,c.b*1.12));vec4 ns=texture(uNoise,p/23.);
          float k=step(aG.w*.7+.02,gr*(.82+.6*ns.b))*mix(1.,.62,smoothstep(.35,.75,mk.b))*smoothstep(2.0,2.7,rd+aG.w*.7)*smoothstep(1.4,2.2,mk.g*15.94+aG.w);
          if(uRoad>0.)k*=smoothstep(uRoad,uRoad*.55,rd+ns.a*2.)*(.35+.65*smoothstep(.36,.56,ns.r*.5+texture(uNoise,p/7.).g*.5)); // rank grass nobody mows, in drifts along the lane
          if(k>.02){float h=hAt(p);vec4 z=zones(p,h);float s=uHH*(.62+.55*aG.w*aG.w+.55*ns.r)*k*mix(.62,1.,smoothstep(2.4,4.2,rd))*(uRoad>0.?1.:z.x),w=gust(p);

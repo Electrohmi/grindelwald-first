@@ -50,3 +50,8 @@
 - `tests/houses.cjs`: 파묻힌 집, 뜬 벽, 길을 막는 벽과 처마 검사. 언덕 쪽 처마가 땅 높이에 가까운 건물 34채는 허용(두 코스에서 모두 66 m 이상 떨어져 있고 측량값 그대로)
 - 공기와 구름: 먼 산의 푸른 안개는 `haze()`(300 m 안쪽은 거의 영향 없음) (`world.js`). 먼 바위의 눈은 경사와 고도, 북쪽 비탈 여부로 정함
 - 가문비나무: `tools/bough.py TEXTURE_DIR web/data/t_fir.webp`로 스캔한 잔가지를 큰 가지 그림으로 합치고, `tools/tree.py web/models/tree.json`이 세 가지 모양(각각 가까운 것, 중간 거리)을 만듦. gltfpack은 쓰지 않음. 먼 나무 그림 8장은 시작할 때 `Trees.impostor()`가 찍음
+
+## 걸어서 가는 곳
+- 바흐알프 호수: `tools/lake.py RAW web/data`가 swissALTI3D 2.5 m 격자와 항공사진으로 `lake.png`, `lakem.png`, `c_lake.webp`, `lake.json`을 만듦(수면 2,266.1 m와 2,258.4 m는 측량값, 물속 깊이는 추정). 물은 `places.js`의 `Lakes`가 거울 카메라로 산과 하늘을 비추고, 호수 가까이에 있을 때만 그림
+- 피르스트 뷰 전망대(First View, 2023년 개장): 위치와 기둥 크기는 항공사진에서 재고, 세로 살 난간·콘크리트 계단·톱니 모양 발판 7장은 [융프라우철도의 공개 사진](https://www.jungfrau.ch/en-gb/corporate/news/grindelwald-first-first-view-vantage-platform-now-open/)을 보고 만듦(사진은 저장소에 없음). 발판 한 단의 높이 17 cm 등 세부 치수는 추정
+- 검사: `node tests/places.cjs`

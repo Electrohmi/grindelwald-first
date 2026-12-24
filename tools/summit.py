@@ -295,21 +295,7 @@ for b in B:
                 for i in range(n_):
                     a=w.u0+(i+.5)*L/n_;y=gg+1.15+lv*2.75
                     if w.full(a-.5,a+.5,y,y+1.05) and w.ground(a)<y-.4 and not inside(b,w.at(a,0,.5)): w.win(a-.5,a+.5,y,y+1.05,1,0,.08,WHITE if sm else FRAME)
-# ---------- 4. First View: the small round lookout above the cliff
-fx,fz=27.9,-1860.9;fy=2185.35-O[1];n_=20
-ring=[(fx+2.1*math.cos(a),fz+2.1*math.sin(a)) for a in np.linspace(0,2*math.pi,n_+1)]
-poly_top(CONC,ring[:-1],fy,0,CONC,fy-3.6)
-for i,(a,b) in enumerate(zip(ring,ring[1:])):
-    m_=((i+.5)/n_)*360
-    if 150<m_<215 or m_<35 or m_>335: continue
-    p,q=W_(*a,fy),W_(*b,fy);blk(WHITE,(p+q)/2+Y*.55,q-p,np.linalg.norm(q-p)+.02,1.1,.08)
-va=np.array([-.985,0,.17]);vb=np.array([.17,0,.985]);v0=W_(fx,fz,fy);blk(STEEL,v0+va*4.0-Y*.09,va,4.6,.16,1.7)
-for s in(-1,1): beam(STEEL,v0+va*1.7+vb*s*.7-Y*.22,v0+va*6.2+vb*s*.7-Y*.22,.14,.22)
-def bars(a,b,h=1.05):
-    L=np.linalg.norm(b-a);u=(b-a)/L;blk(STEEL,(a+b)/2+Y*h,u,L,.05,.06)
-    for i in range(int(L/.13)+1): blk(STEEL,a+u*min(L,i*.13)+Y*h/2,u,.016 if i%10 else .05,h,.016 if i%10 else .05)
-for s in(-1,1): bars(v0+va*2.0+vb*s*.82,v0+va*6.25+vb*s*.82)
-bars(v0+va*6.25-vb*.82,v0+va*6.25+vb*.82)
+# ---------- 4. flag on the terrace (the First View platform is built in web/js/places.js)
 def swiss(x,z,y,h,ang):
     q=W_(x,z,y);blk(WHITE,q+Y*h/2,[1,0,0],.08,h,.08);u=np.array([math.cos(ang),0,math.sin(ang)]);n=np.cross(u,Y);S_=1.5;k=10
     f=lambda a,b,d=0:q+Y*(h-.1-S_+b*S_)+u*(.06+a*S_)+n*(.10*math.sin(a*6.5)*a**.5+d)
@@ -319,13 +305,13 @@ def swiss(x,z,y,h,ang):
             a,b=i/k,(i+1)/k;lo_,hi_=(.4,.6) if (a<.3999 or b>.6001) else (.2,.8)
             if a<.1999 or b>.8001: continue
             face(WHITE,[f(a,lo_,d),f(b,lo_,d),f(b,hi_,d),f(a,hi_,d)])
-swiss(fx+1.4,fz+1.9,fy-.5,7.5,2.2);swiss(74.6,-1739.6,F,7.,2.2)
+swiss(74.6,-1739.6,F,7.,2.2)
 # ---------- out
 objs=[]
 for n,(m,v,f_,uv) in C.items():
     me=bpy.data.meshes.new(n);me.from_pydata(v,[],f_);l=me.uv_layers.new(name='UV');l.data.foreach_set('uv',np.array(uv,'f').ravel());objs.append(obj(me,m,n))
 root=group('summit',objs+EXTRA)
-print('fronts',rep);print('ground at plaza',gnd(88,-1830)+O[1],'first view',fy+O[1])
+print('fronts',rep);print('ground at plaza',gnd(88,-1830)+O[1])
 export(OUT,export_image_format='JPEG',export_jpeg_quality=85,export_vertex_color='NONE')
 if len(sys.argv)>3:
     for i,(cx,cy,cz,lx,ly,lz) in enumerate([(66,2181,-1700,70,2170,-1752),(28,2176,-1722,62,2170,-1752),(135,2182,-1835,85,2169,-1808),(118,2186,-1880,80,2168,-1820)]):

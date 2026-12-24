@@ -6,7 +6,7 @@ export const U={ // uniforms shared by every material
   uSun:{value:new V3(0,1,0)},uSunCol:{value:new THREE.Color(1,1,1)},uFogA:{value:new THREE.Color()},uFogB:{value:new THREE.Color()},
   uHaze:{value:1},uTime:{value:0},uShade:{value:null},uNoise:{value:null},uWind:{value:1},
   uCoreH:{value:null},uMidH:{value:null},uCoreN:{value:null},uMidN:{value:null},uMask:{value:null},uCoreC:{value:null},uMidC:{value:null},
-  uTreeR:{value:70},uTreeK:{value:1},uShR:{value:90},uPave:{value:null},uEye:{value:new V3()},uLN:{value:30},uPx:{value:.001}};
+  uTreeR:{value:70},uTreeK:{value:1},uShR:{value:90},uPave:{value:null},uLakeH:{value:null},uLakeC:{value:null},uLakeN:{value:null},uEye:{value:new V3()},uLN:{value:30},uPx:{value:.001}};
 // bright, colourful picture: soft highlight roll-off that keeps hue, open shadows, livelier greens and blues
 THREE.ShaderChunk.tonemapping_pars_fragment=THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }',`vec3 CustomToneMapping(vec3 c){c*=toneMappingExposure;c=max(c,vec3(0.));
   float p=max(c.r,max(c.g,c.b));const float s=.70;if(p>s){float q=s+(1.-s)*(1.-exp(-(p-s)/(1.-s)*.62));vec3 n=c*q/p;float w=1.-1./(1.+.22*(p-q));c=mix(n,vec3(q),w);}
@@ -43,11 +43,16 @@ function normals(H,g){const {w,h,s}=g,o=new Uint8Array(w*h*2);
   const t=new THREE.DataTexture(o,w,h,THREE.RGFormat);t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.unpackAlignment=1;t.anisotropy=4;t.needsUpdate=true;return t}
 const bil=(H,g,x,z)=>{let u=(x-g.x)/g.s,v=(z-g.z)/g.s;u=Math.min(g.w-1.001,Math.max(0,u));v=Math.min(g.h-1.001,Math.max(0,v));
   const i=u|0,j=v|0,a=u-i,b=v-j,k=j*g.w+i;return(H[k]*(1-a)+H[k+1]*a)*(1-b)+(H[k+g.w]*(1-a)+H[k+g.w+1]*a)*b};
+// the square round the Bachalpsee, west of the core: same 2.5 m grid, laid into the coarse terrain
+const LAKE={x:-2900,z:-3350,s:2.5,w:401,h:401},lakeK=(x,z)=>Math.max(0,Math.min(1,Math.min(x+2900,-1900-x,z+3350,-2350-z)/40));
+const wide=(x,z)=>{const k=lakeK(x,z),m=k<1?bil(W.mid,MID,x,z):0;return k>0?m*(1-k)+bil(W.lakeH,LAKE,x,z)*k:m};
+/** metres to the nearest lake shore, negative on the water; 32 away from the lakes */
+export const shore=(x,z)=>lakeK(x,z)>0?bil(W.shore,LAKE,x,z):32;
 export function height(x,z){
-  const e=Math.min(x+2000,2000-x,z+3000,3000-z);if(e<=0)return bil(W.mid,MID,x,z);
-  const c=bil(W.core,CORE,x,z);if(e>=60)return c;const k=e/60;return c*k+bil(W.mid,MID,x,z)*(1-k)}
+  const e=Math.min(x+2000,2000-x,z+3000,3000-z);if(e<=0)return wide(x,z);
+  const c=bil(W.core,CORE,x,z);if(e>=60)return c;const k=e/60;return c*k+wide(x,z)*(1-k)}
 /** the ground exactly as it is drawn near the viewer: two flat triangles per 2.5 m square */
-export function ground(x,z){if(Math.min(x+2000,2000-x,z+3000,3000-z)<60)return height(x,z);const u=(x+2000)/2.5,v=(z+3000)/2.5,i=u|0,j=v|0,a=u-i,b=v-j,H=W.core,k=j*CORE.w+i,p=H[k],q=H[k+1],r=H[k+CORE.w],s=H[k+CORE.w+1];
+export function ground(x,z){let G=CORE,H=W.core;if(Math.min(x+2000,2000-x,z+3000,3000-z)<60){if(x>-2000||lakeK(x,z)<1)return height(x,z);G=LAKE;H=W.lakeH}const u=(x-G.x)/2.5,v=(z-G.z)/2.5,i=u|0,j=v|0,a=u-i,b=v-j,k=j*G.w+i,p=H[k],q=H[k+1],r=H[k+G.w],s=H[k+G.w+1];
   return(i+j)&1?(a+b<1?p+(q-p)*a+(r-p)*b:s+(r-s)*(1-a)+(q-s)*(1-b)):(b>a?p+(r-p)*b+(s-r)*a:p+(q-p)*a+(s-q)*b)}
 /** is the road here paved (surveyed surface) */
 export function paved(x,z){const i=Math.round((x+2000)/2.5),j=Math.round((z+3000)/2.5);return i>=0&&j>=0&&i<=1600&&j<=2400&&W.pave[j*1601+i]>127}
@@ -70,10 +75,11 @@ async function photoArray(R,urls,size,cb){ // orthophoto tiles -> one texture ar
   return a}
 
 export async function load(R,Q,prog){
-  const[J,cl,gt,ho]=await Promise.all(['world','cliff','gait','houses'].map(async n=>{const r=await fetch(`data/${n}.json`);if(!r.ok)throw new Error(n);return r.json()}));Object.assign(W,J);W.cliff=cl;W.gait=gt;W.houses=ho;{const s=W.built=new Set();for(const h of ho){let a=1e9,b=-1e9,c=1e9,d=-1e9;for(let i=0;i<h.v.length;i+=3){a=Math.min(a,h.v[i]);b=Math.max(b,h.v[i]);c=Math.min(c,h.v[i+1]);d=Math.max(d,h.v[i+1])}for(let x=Math.floor((h.o[0]+a/100-.8)/2);x<=(h.o[0]+b/100+.8)/2;x++)for(let z=Math.floor((h.o[1]+c/100-.8)/2);z<=(h.o[1]+d/100+.8)/2;z++)s.add(x+','+z)}}let got=0;const cb=n=>prog((got+=n)/19.2e6);
+  const[J,cl,gt,ho,la]=await Promise.all(['world','cliff','gait','houses','lake'].map(async n=>{const r=await fetch(`data/${n}.json`);if(!r.ok)throw new Error(n);return r.json()}));Object.assign(W,J);W.cliff=cl;W.gait=gt;W.houses=ho;W.lake=la;{const s=W.built=new Set();for(const h of ho){let a=1e9,b=-1e9,c=1e9,d=-1e9;for(let i=0;i<h.v.length;i+=3){a=Math.min(a,h.v[i]);b=Math.max(b,h.v[i]);c=Math.min(c,h.v[i+1]);d=Math.max(d,h.v[i+1])}for(let x=Math.floor((h.o[0]+a/100-.8)/2);x<=(h.o[0]+b/100+.8)/2;x++)for(let z=Math.floor((h.o[1]+c/100-.8)/2);z<=(h.o[1]+d/100+.8)/2;z++)s.add(x+','+z)}}let got=0;const cb=n=>prog((got+=n)/19.6e6);
   const dim=Q.photo,cu=[],mu=[];for(let j=0;j<6;j++)for(let i=0;i<4;i++)cu.push(`data/c${i}_${j}.webp`);for(let j=0;j<2;j++)for(let i=0;i<2;i++)mu.push(`data/m${i}_${j}.webp`);
-  const [core,mid,far,,mask,pave,trees,cc,mc]=await Promise.all([heights('core',J.core,cb),heights('mid',J.mid,cb),heights('far',J.far,cb),heights('ring',{off:0,sc:8},cb).then(h=>{W.ring=h}),png('data/mask.png',cb),png('data/pave.png',cb),png('data/trees.png',cb),
-    photoArray(R,cu,dim,cb),photoArray(R,mu,Q.photoM,cb)]);
+  const [core,mid,far,,mask,pave,trees,cc,mc,lh,lm,lc]=await Promise.all([heights('core',J.core,cb),heights('mid',J.mid,cb),heights('far',J.far,cb),heights('ring',{off:0,sc:8},cb).then(h=>{W.ring=h}),png('data/mask.png',cb),png('data/pave.png',cb),png('data/trees.png',cb),
+    photoArray(R,cu,dim,cb),photoArray(R,mu,Q.photoM,cb),heights('lake',la.h,cb),png('data/lakem.png',cb),fetch('data/c_lake.webp').then(r=>{if(!r.ok)throw new Error('c_lake');return r.blob()}).then(b=>{cb(b.size);return createImageBitmap(b,{premultiplyAlpha:'none'})})]);
+  lakes(lh,lm,lc);
   for(const[i,j,h]of cl.post)core[j*CORE.w+i]=h; // the rock face mesh stands in front of these
   W.core=core;W.mid=mid;W.far=far;W.treesPng=trees;
   const m=new Uint8Array(mask.w*mask.h*4);for(let i=0,n=mask.w*mask.h;i<n;i++){m[i*4]=mask.d[i*3];m[i*4+1]=mask.d[i*3+1];m[i*4+2]=mask.d[i*3+2];m[i*4+3]=255}W.mask=m;
@@ -92,15 +98,21 @@ export async function load(R,Q,prog){
   for(let y=0;y<n;y++)for(let x=0;x<n;x++)for(let c=0;c<4;c++){let s=0,a=.5;for(let o=0;o<4;o++){const k=8<<o,u=x/n*k,v=y/n*k,i=u|0,j=v|0,f=u-i,g=v-j,F=f*f*(3-2*f),G=g*g*(3-2*g),q=(i,j)=>oct[o][((j%k)*k+i%k)*4+c];
     s+=a*((q(i,j)*(1-F)+q(i+1,j)*F)*(1-G)+(q(i,j+1)*(1-F)+q(i+1,j+1)*F)*G);a*=.5}nd[(y*n+x)*4+c]=s/.9375*255}
   const nt=new THREE.DataTexture(nd,n,n);nt.wrapS=nt.wrapT=THREE.RepeatWrapping;nt.magFilter=THREE.LinearFilter;nt.minFilter=THREE.LinearMipmapLinearFilter;nt.generateMipmaps=true;nt.needsUpdate=true;U.uNoise.value=nt}
+function lakes(H,m,im){W.lakeH=H;const n=401*401,S=W.shore=new Float32Array(n),N=normals(H,LAKE),o=new Uint8Array(n*4),d=N.image.data;
+  for(let i=0;i<n;i++){S[i]=(m.d[i*3+1]-128)/4;o[i*4]=d[i*2];o[i*4+1]=d[i*2+1];o[i*4+2]=S[i]<.6?255:m.d[i*3];o[i*4+3]=m.d[i*3+1]} // slope, distance to the trail, distance to the shore
+  const t=new THREE.DataTexture(o,401,401);t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=4;t.needsUpdate=true;U.uLakeN.value=t;U.uLakeH.value=ftex(H,401,401);
+  const c=new THREE.Texture(im);c.flipY=false;c.colorSpace=THREE.SRGBColorSpace;c.anisotropy=8;c.minFilter=THREE.LinearMipmapLinearFilter;c.needsUpdate=true;U.uLakeC.value=c;
+  const v=W.photoL=Object.assign(document.createElement('canvas'),{width:512,height:512}),g=v.getContext('2d');g.drawImage(im,0,0,512,512);g.fillStyle='#1d4a5c';for(const l of W.lake.lakes){g.beginPath();l.p.forEach(([x,z],i)=>g[i?'lineTo':'moveTo']((x+2900)*.512,(z+3350)*.512));g.fill()}}
 export function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 
 // ---- shared GLSL
 export const GH=`
-uniform highp sampler2D uCoreH,uMidH;
+float lakeK(vec2 p){vec2 e=vec2(500.)-abs(p-vec2(-2400.,-2850.));return clamp(min(e.x,e.y)/40.,0.,1.);}
+uniform highp sampler2D uCoreH,uMidH,uLakeH;
 float bl(highp sampler2D t,vec2 u,vec2 n){u=clamp(u,vec2(0.),n-1.001);ivec2 i=ivec2(u);vec2 f=u-vec2(i);if(f.x+f.y<.0005)return texelFetch(t,i,0).r; // most terrain points sit exactly on a survey point
  return mix(mix(texelFetch(t,i,0).r,texelFetch(t,i+ivec2(1,0),0).r,f.x),mix(texelFetch(t,i+ivec2(0,1),0).r,texelFetch(t,i+ivec2(1,1),0).r,f.x),f.y);}
 float coreK(vec2 p){vec2 e=vec2(2000.,3000.)-abs(p);return clamp(min(e.x,e.y)/60.,0.,1.);}
-float hAt(vec2 p){float k=coreK(p);float h=0.;if(k<1.)h=bl(uMidH,(p-vec2(-11000.,-5980.))/10.,vec2(2049.));if(k>0.)h=mix(h,bl(uCoreH,(p+vec2(2000.,3000.))/2.5,vec2(1601.,2401.)),k);return h;}`;
+float hAt(vec2 p){float k=coreK(p);float h=0.;if(k<1.)h=bl(uMidH,(p-vec2(-11000.,-5980.))/10.,vec2(2049.));if(k<1.){float l=lakeK(p);if(l>0.)h=mix(h,bl(uLakeH,(p-vec2(-2900.,-3350.))/2.5,vec2(401.)),l);}if(k>0.)h=mix(h,bl(uCoreH,(p+vec2(2000.,3000.))/2.5,vec2(1601.,2401.)),k);return h;}`;
 export const GC=`
 uniform mediump sampler2DArray uCoreC,uMidC;uniform sampler2D uMask;
 vec3 coreCol(vec2 p,float lod){vec2 u=clamp((p+vec2(2000.,3000.))/1000.,vec2(0.),vec2(3.9999,5.9999)),i=floor(u);return textureLod(uCoreC,vec3(u-i,i.y*4.+i.x),lod).rgb;}
@@ -168,7 +180,7 @@ export class Terrain{
       vb:`vec2 q=aNode.xy+position.xz*aNode.z;{float h0=hAt(q),d=distance(vec3(q.x,h0,q.y),cameraPosition),r=uR[int(aNode.w+.5)];float m=smoothstep(r*.72,r*.97,d);
         vec2 f=fract(position.xz*16.)*2./32.;if(m*(f.x+f.y)>0.){q-=f*aNode.z*m;h0=hAt(q);}transformed=vec3(q.x,h0,q.y);}`,
       fp:GH.split('uniform')[0]+`float grit(vec2 c){c=mod(c,4096.);vec3 q=fract(vec3(c.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
-uniform mediump sampler2DArray uCoreC,uMidC;uniform sampler2D uMask,uPave,uCoreN,uMidN,tGravel,tGrass,tRock;
+uniform mediump sampler2DArray uCoreC,uMidC;uniform sampler2D uMask,uPave,uCoreN,uMidN,uLakeC,uLakeN,tGravel,tGrass,tRock;
        ${SLATE}
        ${MEADOW}
        vec3 nW;float gK=0.;
@@ -180,10 +192,13 @@ uniform mediump sampler2DArray uCoreC,uMidC;uniform sampler2D uMask,uPave,uCoreN
        vec3 col=textureGrad(uMidC,vec3(mu-mi,mi.y*2.+mi.x),dFdx(p)/10240.,dFdy(p)/10240.).rgb;
        nW=unpackN(texture2D(uMidN,(p-vec2(-11005.,-5985.))/20490.).rg);
        vec4 mk=vec4(1.,1.,0.,1.);
+       float lk=ck<1.?lakeK(p):0.;if(lk>0.){vec2 lu=(p-vec2(-2900.,-3350.))/1000.,lx=dFdx(p)/1000.,ly=dFdy(p)/1000.;vec3 c1=textureGrad(uLakeC,lu,lx,ly).rgb;float nr=smoothstep(90.,8.,D);if(nr>0.)c1=mix(c1,textureLod(uLakeC,lu,2.6).rgb,nr*.8);
+         vec4 ln=texture2D(uLakeN,(p-vec2(-2901.25,-3351.25))/1002.5);col=mix(col,c1,lk);nW=normalize(mix(nW,unpackN(ln.rg),lk));mk.g=mix(1.,ln.b,lk);}
        if(ck>0.){vec2 cu=clamp((p+vec2(2000.,3000.))/1000.,vec2(0.),vec2(3.9999,5.9999)),ci=floor(cu);float L=ci.y*4.+ci.x;
          vec2 gx=dFdx(p)/1000.,gy=dFdy(p)/1000.;vec3 c1=textureGrad(uCoreC,vec3(cu-ci,L),gx,gy).rgb;
          float nr=smoothstep(90.,8.,D);if(nr>0.)c1=mix(c1,textureLod(uCoreC,vec3(cu-ci,L),2.6).rgb,nr*.8);
          col=mix(col,c1,ck);vec2 u=(p+vec2(2000.,3000.)+1.25)/vec2(4002.5,6002.5);nW=normalize(mix(nW,unpackN(texture2D(uCoreN,u).rg),ck));mk=mix(mk,texture2D(uMask,u),ck);}
+       ck=max(ck,lk); // from here on: ground surveyed in detail
        float lum=dot(col,vec3(.3,.59,.11));col=mix(vec3(lum),col,1.08);
        float green=smoothstep(-.004,.03,col.g-max(col.r*.96,col.b*1.12));
        float steep=smoothstep(.80,.62,nW.y),rk=max(steep,1.-green)*smoothstep(.0,.06,lum);

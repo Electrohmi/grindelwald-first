@@ -66,7 +66,7 @@ input[type=range]{width:100%;height:28px;accent-color:var(--y);margin:0}select{m
 #fade{position:fixed;inset:0;background:#0c1519;opacity:0;pointer-events:none;transition:opacity .26s;z-index:6}#fade.on{opacity:1}
 
 @media(max-width:720px){#hud header{top:calc(var(--t) + 58px)}#hud header .ch{width:36px;height:36px}#hud h2{font-size:21px}#rt{font-size:13px}#hud nav{left:var(--l);justify-content:flex-end}#hud nav .tx{margin-right:auto}#dash{top:calc(var(--t) + 106px);font-size:14px}.sp b{font-size:42px}.pb{width:116px}#mb{width:108px;height:108px;top:calc(var(--t) + 108px)}
-#list{grid-template-columns:repeat(2,1fr);gap:10px}#list button{padding:11px;aspect-ratio:7/6}#list button:first-child{aspect-ratio:7/3}#list b{font-size:16px}#list span{font-size:12.5px}.card{padding:18px;border-radius:22px}}
+}@media(max-width:560px){#list{grid-template-columns:repeat(2,1fr);gap:10px}#list button{padding:11px;aspect-ratio:7/6}#list button:first-child{aspect-ratio:7/3}#list b{font-size:16px}#list span{font-size:12.5px}.card{padding:18px;border-radius:22px}}
 @media(max-width:720px) and (orientation:portrait){#toast{top:calc(var(--t) + 236px)}}
 @media(max-width:480px){#hud nav{gap:6px}#hud nav .tx,#hud nav #au{padding:0 12px 0 10px}#ctl{flex-direction:column;align-items:center}}
 @media(max-width:350px){#bj svg{display:none}}
@@ -113,3 +113,9 @@ kbd{font:600 12px/1 inherit;font-family:inherit;color:#fff;background:rgba(12,18
 .hd{gap:10px}.hd h2{margin-right:auto}.hd #mair{width:auto;display:flex;align-items:center;gap:7px;padding:0 16px 0 12px;white-space:nowrap}
 @media(max-width:480px){.pin em{padding:8px 11px 9px}.pin b{font-size:15px}.pin span{font-size:12px}#air h1{font-size:28px}#air #go{left:var(--l)}}
 @media(max-height:460px){#air h1{font-size:26px}#acts button{flex-basis:178px;padding:10px}#acts b{font-size:15.5px}#acts span{font-size:12px}.pin em{padding:7px 11px 8px}.pin b{font-size:15px}.pin span{font-size:12px}}
+#list button:first-child img{object-position:50% 44%}#list [data-m=para] img{object-position:50% 0}#list span,#list b{max-width:100%}#list span{white-space:nowrap;letter-spacing:-.025em}#mair u{text-decoration:none}
+/* the title row of a sheet stays in sight while the rest scrolls, and all of the menu fits a nearly square screen (an open foldable) */
+.card{--in:22px;overscroll-behavior:contain}.card>.hd{position:sticky;top:calc(-1*var(--in));z-index:2;margin:calc(-1*var(--in)) calc(-1*var(--in)) 0;padding:18px var(--in) 14px;background:var(--p)}
+@media(max-width:560px){.card{--in:18px}.hd #mair{padding:0 13px 0 10px;font-size:15px}.hd h2{font-size:22px;white-space:nowrap}#mair u{display:none}#list span{font-size:12px;white-space:normal;word-break:keep-all}}
+@media(min-width:561px) and (max-height:900px){#list{gap:10px}#list button{aspect-ratio:auto;height:clamp(92px,16.1dvh,150px);padding:11px 13px}#list button:first-child{aspect-ratio:auto;height:clamp(104px,19dvh,176px)}#list b{font-size:16.5px}#list span{font-size:12.5px}#menu small{font-size:11.5px;line-height:1.4}}
+@media(max-width:350px){#mair span{display:none}.hd #mair{padding:0 12px}#list span,#list b{letter-spacing:-.05em}}

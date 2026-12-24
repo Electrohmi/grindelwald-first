@@ -60,7 +60,7 @@ class Road{constructor(n){const r=W.routes[n];this.r=r;this.n=n;this.T=new Track
 const SHORT={ko:'클리프 워크 숏패스',en:'First Cliff Walk',from:'식당 테라스',to:'전망대',hint:'테라스 난간이 열린 곳으로 나가면 바로 전망 데크예요'};
 // places reached on foot, besides the cliff walk itself
 const SPOT={short:SHORT,view:{ko:'피르스트 뷰 전망대',en:'First View',from:'계단',to:'전망대',hint:'계단을 올라 둥근 기둥을 따라 돌면 아이거와 베터호른이 차례로 보여요'},
-  lake:{ko:'바흐알프 호수',en:'Bachalpsee',from:'피르스트 쪽 산책로',to:'호수 위 굽잇길',hint:'길을 벗어나 풀밭과 물가 어디든 걸어 다닐 수 있어요. 벤치 옆에서는 앉기를 눌러 보세요'}};
+  lake:{ko:'바흐알프 호수',en:'Bachalpsee',from:'산책로',to:'호수 위 굽잇길',hint:'길을 벗어나 풀밭과 물가 어디든 걸어 다닐 수 있어요. 벤치 옆에서는 앉기를 눌러 보세요'}};
 const info=k=>SPOT[k]||ACT[k],act=()=>info(cur()),cur=()=>st.spot||st.mode,LIST=ORDER.flatMap(k=>k==='walk'?[k,...Object.keys(SPOT)]:[k]);let lakes;const spots={};
 function start(mode){air?.hide();const spot=SPOT[mode]?mode:null,short=spot==='short';if(spot)mode='walk';pause(false);Object.assign(st,{mode,short,spot,s:0,v:0,d:0,psi:0,steer:0,t:0,done:false,paused:false,yaw:0,pitch:0,ph:0,warp:1,lean:0,sw:0,swv:0,off:0,max:0,free:0,vx:0,vz:0,along:0,hit:0,sit:null,to:null,look:null,cut:false,snap:true,hy:null,ps:null,far:0,edge:0,gaze:null,halt:false});kb.clear();for(const k in key)key[k]=0;
   document.body.dataset.mode=mode;$('#menu').hidden=true;card(0);$('#hud').hidden=false;const a=act();$('#ttl').innerHTML=a.en.replace(/^(First)( .+)$/,'<em>$1</em>$2');$('#rt').textContent=`${a.ko} · ${a.from} → ${a.to}`;toast(a.hint);

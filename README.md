@@ -9,7 +9,7 @@
 - `tools/fetch_dem.py`, `fetch_vec.py`, `fetch_img.py`: swisstopo 원본 내려받기 (먼 산 Mapzen 타일과 Poly Haven 질감은 별도)
 - `tools/houses.py RAW OUT`: swissBUILDINGS3D 3.0의 실제 벽·지붕 폴리곤을 `houses.json`으로 변환 (창문·발코니·장작은 벽 면에 맞춰 생성). `build.py`보다 먼저, 매번 새로 실행
 - `tools/build.py RAW OUT cover|world|all|heights`: 지형, 도로, 나무, 노선을 `web/data`로 변환 (`cover` 먼저)
-- `tools/vehicles.py`, `cable.py`, `human.py`, `tree.py` (공용 `bl.py`): Blender 5.3으로 카트·트로티바이크·곤돌라·철탑·역·플라이어·사람·가문비나무를 만들어 GLB로 내보내기. `gltfpack -kn -km` (나무·곤돌라·철탑·역은 `-kv -noq` 추가)로 압축해 `web/models`에 둠
+- `tools/vehicles.py`, `cable.py`, `human.py` (공용 `bl.py`): Blender 5.3으로 카트·트로티바이크·곤돌라·철탑·역·플라이어·사람을 만들어 GLB로 내보내기. `gltfpack -kn -km` (곤돌라·철탑·역은 `-kv -noq` 추가)로 압축해 `web/models`에 둠
 - `tools/cliff.py`: 클리프 워크 노선과 암벽을 swissTLM3D 선형과 0.5 m 표면 모델에서 생성 (`data/cliff.json`). `tools/gait.py`: CMU 모션 캡처(07_01, 35_22)를 걷기·달리기 데이터로 변환 (`data/gait.json`)
 - `tools/summit.py`: 피르스트 정상 건물 (`models/summit.json`). 지붕과 벽은 swissBUILDINGS3D 3.0 실측 폴리곤, 테라스와 파라솔 위치는 10 cm 항공사진, 외장은 사진 참고. 곤돌라 역 외장은 추정. 원자료 `RAW/summit.pkl`, `RAW/dtm05/`(swissALTI3D 0.5 m)
 - `tools/pack.py`: GLB를 JSON으로 감싸기 (공개 링크 방문자는 `.glb`를 받지 못함)
@@ -49,3 +49,4 @@
 - 카트·트로티바이크 길에는 통나무 울타리가 없음. 카트 급커브의 주황색 안전망, 보르트 아래 초지의 가는 말뚝과 전기선만 있음(위치는 추정)
 - `tests/houses.cjs`: 파묻힌 집, 뜬 벽, 길을 막는 벽과 처마 검사. 언덕 쪽 처마가 땅 높이에 가까운 건물 34채는 허용(두 코스에서 모두 66 m 이상 떨어져 있고 측량값 그대로)
 - 공기와 구름: 먼 산의 푸른 안개는 `haze()`(300 m 안쪽은 거의 영향 없음) (`world.js`). 먼 바위의 눈은 경사와 고도, 북쪽 비탈 여부로 정함
+- 가문비나무: `tools/bough.py TEXTURE_DIR web/data/t_fir.webp`로 스캔한 잔가지를 큰 가지 그림으로 합치고, `tools/tree.py web/models/tree.json`이 세 가지 모양(각각 가까운 것, 중간 거리)을 만듦. gltfpack은 쓰지 않음. 먼 나무 그림 8장은 시작할 때 `Trees.impostor()`가 찍음

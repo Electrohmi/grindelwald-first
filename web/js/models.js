@@ -3,8 +3,9 @@ import * as THREE from 'three';
 import {GLTFLoader} from '../lib/loaders/GLTFLoader.js';
 import {V3,env} from './world.js';
 export const MODELS={};const shiny=[];
-const FILES=['hiker','cart','bike','cabin','pylon','station','flyer','glider','tree','summit','glide_station'];
+const FILES=['hiker','cart','bike','cabin','pylon','station','flyer','glider','summit','glide_station'];
 export async function loadModels(prog){const L=new GLTFLoader().register(p=>{p.textureLoader=new THREE.TextureLoader(p.options.manager);return{name:'plain-images'}}); // no fetch of blob: addresses
+  const trees=fetch('models/tree.json').then(r=>{if(!r.ok)throw new Error('tree');return r.json()}).then(j=>{for(const k in j)MODELS['tree_'+k]=spruce(j[k])});
   await Promise.all(FILES.map(async f=>{const r=await fetch(`models/${f}.json`);if(!r.ok)throw new Error(f);const t=atob((await r.json()).glb),u=new Uint8Array(t.length);for(let i=0;i<t.length;i++)u[i]=t.charCodeAt(i);const b=u.buffer;prog&&prog({bytes:b.byteLength});const g=await L.parseAsync(b,'');const seen=new Map();
     g.scene.traverse(o=>{if(!o.isMesh)return;o.castShadow=o.receiveShadow=true;if(!seen.has(o.material))seen.set(o.material,dress(o.material));o.material=seen.get(o.material);if(o.material.transparent)o.castShadow=false});g.scene.updateMatrixWorld(true);MODELS[f]=g.scene}))}
 function dress(m){if(m.name==='seat')m.color.set(0xcdb981); // the carts at First have cream seats
@@ -14,6 +15,10 @@ function dress(m){if(m.name==='seat')m.color.set(0xcdb981); // the carts at Firs
 let pm,old;export function reflect(R,sky){pm??=new THREE.PMREMGenerator(R);const s=new THREE.Scene(),t=R.toneMapping;R.toneMapping=THREE.NoToneMapping;const m=new THREE.Mesh(sky.mesh.geometry,sky.mesh.material);m.frustumCulled=false;s.add(m);const g=new THREE.Mesh(new THREE.CircleGeometry(600,24).rotateX(-Math.PI/2).translate(0,-30,0),new THREE.MeshBasicMaterial({color:0x46553a}));s.add(g);
   const rt=pm.fromScene(s,0,.5,2000);R.toneMapping=t;for(const x of shiny)x.envMap=rt.texture;old?.dispose();old=rt}
 /** [geometry,material] pairs of a named node with transforms baked in, ready for instancing */
+/** compact vertex list written by tools/tree.py: position 3x16, normal 3x8, uv 2x16, shade 8 */
+function spruce(d){const raw=q=>{const t=atob(q),u=new Uint8Array(t.length);for(let i=0;i<t.length;i++)u[i]=t.charCodeAt(i);return u.buffer},b=raw(d.v),n=d.n,P=new Uint16Array(b,0,n*3),N=new Int8Array(b,n*6,n*3),B=new DataView(b),p=new Float32Array(n*3),q=new Float32Array(n*3),u=new Float32Array(n*2),c=new Float32Array(n*3);
+  for(let i=0;i<n*3;i++){p[i]=P[i]/65535*d.e+d.lo[i%3];q[i]=N[i]/127;c[i]=B.getUint8(n*13+(i/3|0))/255*1.1}for(let i=0;i<n*2;i++)u[i]=B.getUint16(n*9+i*2,true)/65535;
+  const g=new THREE.BufferGeometry();for(const[k,a,s]of[['position',p,3],['normal',q,3],['uv',u,2],['color',c,3]])g.setAttribute(k,new THREE.BufferAttribute(a,s));g.setIndex(new THREE.BufferAttribute(new Uint16Array(raw(d.i)),1));return g}
 export function parts(file,name){const o=MODELS[file].getObjectByName(name),out=[],inv=new THREE.Matrix4().copy(o.matrixWorld).invert();o.traverse(m=>{if(m.isMesh){const g=m.geometry.clone();g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv,m.matrixWorld));out.push([g,m.material])}});return out}
 const node=(r,n)=>{const o=r.getObjectByName(n);if(!o)throw new Error('missing '+n);return o};
 class Machine{constructor(f){this.root=new THREE.Group();this.body=new THREE.Group();this.root.add(this.body);this.m=MODELS[f];this.body.add(this.m)}

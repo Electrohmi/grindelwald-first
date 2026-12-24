@@ -7,7 +7,8 @@
 `main`에 푸시하면 `.github/workflows/pages.yml`이 `web/`를 GitHub Pages로 배포합니다. 저장소 Settings → Pages → Source를 **GitHub Actions**로 한 번 지정해야 합니다.
 
 - `tools/fetch_dem.py`, `fetch_vec.py`, `fetch_img.py`: swisstopo 원본 내려받기 (먼 산 Mapzen 타일과 Poly Haven 질감은 별도)
-- `tools/build.py RAW OUT cover|world|all`: 지형, 도로, 나무, 건물, 노선을 `web/data`로 변환 (`cover` 먼저)
+- `tools/houses.py RAW OUT`: swissBUILDINGS3D 3.0의 실제 벽·지붕 폴리곤을 `houses.json`으로 변환 (창문·발코니·장작은 벽 면에 맞춰 생성). `build.py`보다 먼저, 매번 새로 실행
+- `tools/build.py RAW OUT cover|world|all|heights`: 지형, 도로, 나무, 노선을 `web/data`로 변환 (`cover` 먼저)
 - `tools/vehicles.py`, `cable.py`, `human.py`, `tree.py` (공용 `bl.py`): Blender 5.3으로 카트·트로티바이크·곤돌라·철탑·역·플라이어·사람·가문비나무를 만들어 GLB로 내보내기. `gltfpack -kn -km` (나무·곤돌라·철탑·역은 `-kv -noq` 추가)로 압축해 `web/models`에 둠
 - `tools/cliff.py`: 클리프 워크 노선과 암벽을 swissTLM3D 선형과 0.5 m 표면 모델에서 생성 (`data/cliff.json`). `tools/gait.py`: CMU 모션 캡처(07_01, 35_22)를 걷기·달리기 데이터로 변환 (`data/gait.json`)
 - `tools/summit.py`: 피르스트 정상 건물 (`models/summit.json`). 지붕과 벽은 swissBUILDINGS3D 3.0 실측 폴리곤, 테라스와 파라솔 위치는 10 cm 항공사진, 외장은 사진 참고. 곤돌라 역 외장은 추정. 원자료 `RAW/summit.pkl`, `RAW/dtm05/`(swissALTI3D 0.5 m)
@@ -15,11 +16,11 @@
 - `tests/fit.cjs fence|road|rider|steer`: 울타리·나뭇가지 간격, 손발 접촉, 조종 자동 검사. `close.cjs`: 근접 촬영
 - `tests/shot.cjs` 장면 촬영, `play.cjs <활동> [perf]` 전 구간 자동 주행과 100 m별 부하, `cost.cjs` 항목별 부하, `ui.cjs` 조작 테스트, `play.cjs <활동> pilot` 자동 주행 옵션, `pop.cjs <활동> <거리>` 나무 튐 검사
 
-출처: © swisstopo (swissALTI3D, swissSURFACE3D, SWISSIMAGE, swissTLM3D, VECTOR25), Mapzen Terrain Tiles / EU-DEM, Poly Haven (질감, fir_tree_01 가지, CC0), MakeHuman/MPFB (사람과 옷, CC0), CMU Graphics Lab Motion Capture Database
+출처: © swisstopo (swissALTI3D, swissSURFACE3D, SWISSIMAGE, swissTLM3D, swissBUILDINGS3D 3.0, VECTOR25), Mapzen Terrain Tiles / EU-DEM, Poly Haven (질감, fir_tree_01 가지, CC0), MakeHuman/MPFB (사람과 옷, CC0), CMU Graphics Lab Motion Capture Database
 - 조작: 왼쪽 아래 영역(`#pad`)에서 처음 닿은 곳이 중립인 플로팅 스틱(`key.ax`, `key.ay`; 탈것은 불감대와 완만한 곡선), 오른쪽 동작 버튼. `ui.cjs out.jpg 3`이 스틱·지도 검사. `data/th_*.webp`는 여정 메뉴용 게임 화면
 
 ## 도로 포장과 글라이더 역
-- `tools/pave.py`: swissTLM3D `belagsart`(100 포장, 200 비포장)로 `data/pave.png` 생성. 트로티바이크 구간은 전부 포장, 카트 길은 1.2~1.75 km만 포장. 아스팔트 알갱이는 해시라 반복 타일이 없음
+- `tools/pave.py`: swissTLM3D `belagsart`(100 포장, 200 비포장)로 `data/pave.png` 생성. 트로티바이크 구간은 전부 포장, 카트 길은 1.24 km부터 보르트까지 포장(실제 주행 영상 기준). 아스팔트 알갱이는 해시라 반복 타일이 없음
 - `mask` 알파는 길 중심선에서의 부호 있는 거리(`world.js`): 부호 없는 거리는 2.5 m 격자에서 얼룩이 됨
 - `tools/glider_station.py`: 슈렉펠트 글라이더 역(`models/glide_station.json`)과 피르스트 쪽 기둥. 평면은 10 cm 항공사진, 외형은 사진 참고. 케이블 옆 뒤쪽 승강장 모양과 피르스트 쪽 기둥 세부는 추정
 - 절벽은 `SLATE` 셰이더와 `cliff.js`의 판 모양 변위, 기본 태양은 9월 11일 12시 30분
@@ -41,3 +42,8 @@
 - 배낭끈(`straps`)은 재킷 표면에 얹고 재킷과 같은 뼈 가중치를 써서 몸과 함께 휨. 배낭 등판은 재킷 모양에 맞춘 패드로 빈틈을 채움
 - 일시정지 중에도 화면을 밀어 둘러보고 확대할 수 있음. 검사: `node tests/pause.cjs`
 - 되감기(`rewind.js`): 카트와 트로티바이크에서 버튼이나 Z 키를 누르는 동안 지나온 길을 거꾸로 감음. 주행을 초당 30번 기록(`Tape`)하고, 누르는 동안만 화면에 비디오테이프 효과(`Vhs`)를 입힘. 주행 시간은 되돌리지 않음. 검사: `node tests/rewind.cjs bike|cart`
+
+## 코스 주변 건물과 울타리
+- 건물은 측량된 높이와 위치 그대로 배치. 코스는 `build.py`의 `clear()`가 벽에서 3.1 m 떨어지게 옮기고, 그래도 닿는 집만 최대 1.6 m 뒤로 물림. `routes[n].lim`은 벽까지 남은 거리이고 `fences()`의 `edge`가 충돌 한계로 사용
+- 카트·트로티바이크 길에는 통나무 울타리가 없음. 카트 급커브의 주황색 안전망, 보르트 아래 초지의 가는 말뚝과 전기선만 있음(위치는 추정)
+- `tests/houses.cjs`: 파묻힌 집, 뜬 벽, 길을 막는 벽과 처마 검사. 언덕 쪽 처마가 땅 높이에 가까운 건물 34채는 허용(두 코스에서 모두 66 m 이상 떨어져 있고 측량값 그대로)

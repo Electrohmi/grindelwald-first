@@ -29,11 +29,11 @@ async function png(url,onBytes){
       o[c+x]=v+e}}
   return{w,h,d:o}}
 async function heights(name,m,cb){
-  const {w,h,d}=await png('data/'+name+'.png',cb),H=new Float32Array(w*h),row=new Int32Array(w);
-  for(let y=0,i=0;y<h;y++){let left=0;for(let x=0;x<w;x++,i++){let z=d[i*3]<<8|d[i*3+1],e;
+  const {w,h,d}=await png('data/'+name+'.png',cb),H=new Float32Array(w*h),row=new Int32Array(w),M=m.sc>99?0xffffff:0xffff;
+  for(let y=0,i=0;y<h;y++){let left=0;for(let x=0;x<w;x++,i++){let z=d[i*3+2]<<16|d[i*3]<<8|d[i*3+1],e;
       if(!i)e=z;else e=z&1?-((z+1)>>1):z>>1;
       // e = second difference; du = du(row above)+e ; u = u(left)+du
-      row[x]+=e;left+=row[x];H[i]=(left&0xffff)/m.sc+m.off}}
+      row[x]+=e;left+=row[x];H[i]=(left&M)/m.sc+m.off}}
   return H}
 const ftex=(H,w,h)=>{const t=new THREE.DataTexture(H,w,h,THREE.RedFormat,THREE.FloatType);t.needsUpdate=true;return t};
 function normals(H,g){const {w,h,s}=g,o=new Uint8Array(w*h*2);
@@ -51,6 +51,8 @@ export function ground(x,z){if(Math.min(x+2000,2000-x,z+3000,3000-z)<60)return h
   return(i+j)&1?(a+b<1?p+(q-p)*a+(r-p)*b:s+(r-s)*(1-a)+(q-s)*(1-b)):(b>a?p+(r-p)*b+(s-r)*a:p+(q-p)*a+(s-q)*b)}
 /** is the road here paved (surveyed surface) */
 export function paved(x,z){const i=Math.round((x+2000)/2.5),j=Math.round((z+3000)/2.5);return i>=0&&j>=0&&i<=1600&&j<=2400&&W.pave[j*1601+i]>127}
+/** is a house standing here (its outline, generously) */
+export const built=(x,z)=>W.built.has(Math.floor(x/2)+','+Math.floor(z/2));
 export function roadDist(x,z){const i=Math.round((x+2000)/2.5),j=Math.round((z+3000)/2.5);return i<0||j<0||i>1600||j>2400?99:W.mask[(j*1601+i)*4]/16}
 
 export async function loadImage(u){const r=await fetch(u);if(!r.ok)throw new Error(u);const b=await r.blob();const im=await createImageBitmap(b,{premultiplyAlpha:'none',imageOrientation:'flipY'});im.bytes=b.size;return im}
@@ -68,7 +70,7 @@ async function photoArray(R,urls,size,cb){ // orthophoto tiles -> one texture ar
   return a}
 
 export async function load(R,Q,prog){
-  const[J,cl,gt]=await Promise.all(['world','cliff','gait'].map(async n=>{const r=await fetch(`data/${n}.json`);if(!r.ok)throw new Error(n);return r.json()}));Object.assign(W,J);W.cliff=cl;W.gait=gt;let got=0;const cb=n=>prog((got+=n)/18.2e6);
+  const[J,cl,gt,ho]=await Promise.all(['world','cliff','gait','houses'].map(async n=>{const r=await fetch(`data/${n}.json`);if(!r.ok)throw new Error(n);return r.json()}));Object.assign(W,J);W.cliff=cl;W.gait=gt;W.houses=ho;{const s=W.built=new Set();for(const h of ho){let a=1e9,b=-1e9,c=1e9,d=-1e9;for(let i=0;i<h.v.length;i+=3){a=Math.min(a,h.v[i]);b=Math.max(b,h.v[i]);c=Math.min(c,h.v[i+1]);d=Math.max(d,h.v[i+1])}for(let x=Math.floor((h.o[0]+a/100-.8)/2);x<=(h.o[0]+b/100+.8)/2;x++)for(let z=Math.floor((h.o[1]+c/100-.8)/2);z<=(h.o[1]+d/100+.8)/2;z++)s.add(x+','+z)}}let got=0;const cb=n=>prog((got+=n)/19.2e6);
   const dim=Q.photo,cu=[],mu=[];for(let j=0;j<6;j++)for(let i=0;i<4;i++)cu.push(`data/c${i}_${j}.webp`);for(let j=0;j<2;j++)for(let i=0;i<2;i++)mu.push(`data/m${i}_${j}.webp`);
   const [core,mid,far,,mask,pave,trees,cc,mc]=await Promise.all([heights('core',J.core,cb),heights('mid',J.mid,cb),heights('far',J.far,cb),heights('ring',{off:0,sc:8},cb).then(h=>{W.ring=h}),png('data/mask.png',cb),png('data/pave.png',cb),png('data/trees.png',cb),
     photoArray(R,cu,dim,cb),photoArray(R,mu,Q.photoM,cb)]);
@@ -77,7 +79,7 @@ export async function load(R,Q,prog){
   const m=new Uint8Array(mask.w*mask.h*4);for(let i=0,n=mask.w*mask.h;i<n;i++){m[i*4]=mask.d[i*3];m[i*4+1]=mask.d[i*3+1];m[i*4+2]=mask.d[i*3+2];m[i*4+3]=255}W.mask=m;
   {const w=W.world?.routes?.walk??W.routes?.walk;if(!w)console.error('walk route missing');else for(let q=-9;q<11;q++){const p=q<0?[w.x[0]+(w.x[0]-w.x[1])*-q,w.z[0]+(w.z[0]-w.z[1])*-q]:[w.x[q],w.z[q]];const ci=Math.round((p[0]+2000)/2.5),cj=Math.round((p.at(-1)+3000)/2.5);for(let j=cj-3;j<=cj+3;j++)for(let i=ci-3;i<=ci+3;i++){const k=(j*1601+i)*4;m[k]=Math.min(m[k],16*(.6+Math.hypot(i*2.5-2000-p[0],j*2.5-3000-p.at(-1))))}}} // no grass on the footpath to the cliff
   // gravel lane round the First Glider's lower station, traced on the 10 cm aerial photo (the road data leave it out)
-  {const L=[[855,-1625],[866,-1616],[873,-1610],[880,-1604.5],[889,-1602.5],[895,-1606],[895.5,-1612],[902,-1618.5],[912,-1622.5]],put=(ax,az,bx,bz,w)=>{const dx=bx-ax,dz=bz-az,l=dx*dx+dz*dz;for(let j=Math.floor((Math.min(az,bz)+2988)/2.5);j<=(Math.max(az,bz)+3012)/2.5;j++)for(let i=Math.floor((Math.min(ax,bx)+1988)/2.5);i<=(Math.max(ax,bx)+2012)/2.5;i++){const x=i*2.5-2000-ax,z=j*2.5-3000-az,t=Math.min(1,Math.max(0,(x*dx+z*dz)/l)),d=Math.max(0,Math.hypot(x-dx*t,z-dz*t)-w),k=(j*1601+i)*4;if(d<3)W.lane.push(j*1601+i);m[k+1]=Math.min(m[k+1],16*d)}};W.lane=[];for(let q=0;q+1<L.length;q++)put(...L[q],...L[q+1],.6);put(890.5,-1616,897,-1612.5,1.6)}
+  {const L=[[855,-1625],[866,-1616],[873,-1610],[880,-1604.5],[889,-1602.5],[895,-1606],[895.5,-1612],[902,-1618.5],[912,-1622.5]],put=(ax,az,bx,bz,w)=>{const dx=bx-ax,dz=bz-az,l=dx*dx+dz*dz;for(let j=Math.floor((Math.min(az,bz)+2988)/2.5);j<=(Math.max(az,bz)+3012)/2.5;j++)for(let i=Math.floor((Math.min(ax,bx)+1988)/2.5);i<=(Math.max(ax,bx)+2012)/2.5;i++){const x=i*2.5-2000-ax,z=j*2.5-3000-az,t=Math.min(1,Math.max(0,(x*dx+z*dz)/l)),d=Math.max(0,Math.hypot(x-dx*t,z-dz*t)-w),k=(j*1601+i)*4;if(d<3)W.lane.push(j*1601+i);m[k+1]=Math.min(m[k+1],16*d)}};W.lane=[];for(let q=0;q+1<L.length;q++)put(...L[q],...L[q+1],.6);put(890.5,-1616,897,-1612.5,1.6);const C=J.routes.cart;for(let q=0;q<17;q++)put(C.x[q],C.z[q],C.x[q+1],C.z[q+1],5.2-q*.16)} // and the yard where the carts are handed out
   // alpha = signed offset from the road's centre line: unlike the plain distance it is linear across the road, so wheel tracks stay clean lines between the 2.5 m texels
   {const best=new Float32Array(mask.w*mask.h).fill(8),w=mask.w;for(const n of['cart','bike']){const P=J.routes[n];for(let q=0;q+1<P.x.length;q++){const ax=P.x[q],az=P.z[q],dx=P.x[q+1]-ax,dz=P.z[q+1]-az,L=Math.hypot(dx,dz);if(!L)continue;
     const i0=Math.ceil((Math.min(ax,ax+dx)+1992)/2.5),i1=Math.floor((Math.max(ax,ax+dx)+2008)/2.5),j0=Math.ceil((Math.min(az,az+dz)+2992)/2.5),j1=Math.floor((Math.max(az,az+dz)+3008)/2.5);
@@ -202,7 +204,8 @@ uniform mediump sampler2DArray uCoreC,uMidC;uniform sampler2D uMask,uPave,uCoreN
        float track=smoothstep(.60,.10,abs(ax-.80)),mid=smoothstep(.52,.12,ax),sand=n4.g;
        vec3 rc=mix(mix(vec3(.215,.210,.200),vec3(.262,.260,.254),n1.g),vec3(.262,.246,.214),sand*.55)*(.42+.66*gl)*mix(.92,1.10,track)*mix(1.,.86,mid)*(.95+.10*n2.g);
        float tuft=max(smoothstep(.56,.70,n2.r*.45+n3.b*.55)*smoothstep(1.3,2.3,ax),mid*.28);
-       rc=mix(rc,vec3(.095,.120,.030)*(.4+.8*gl),clamp(tuft,0.,1.)*.75);
+       rc=mix(rc,vec3(.095,.120,.030)*(.4+.8*gl),clamp(tuft,0.,1.)*.75*mix(.45,1.,step(vW.y,1590.)));
+       rc=mix(rc,vec3(.385,.375,.355)*(.30+.80*gv2.b*2.),(1.-pv)*smoothstep(1.25,1.65,ax)*smoothstep(2.9,2.2,ax)*smoothstep(.30,.55,n3.r)*.75); // loose pale stones thrown to the edge of the cart track
        col=mix(col,vec3(.16,.14,.078)*(.4+.7*gl),verge*.5*ck*step(D,900.)*(1.-pv));
        // worn mountain asphalt: pale fine grain, darker patches, cracks, a crumbling edge with the grass right up to it
        float aw=0.;if(pv>.01&&verge+oth>.004){float cr=(texture2D(uNoise,p/4.1).b-.5)*.16+(texture2D(uNoise,rt*p/.9).g-.5)*.10,dE=max(ax,rd-.4)+cr,aa=max(.03,fwidth(ax)*.8);
@@ -216,6 +219,7 @@ uniform mediump sampler2DArray uCoreC,uMidC;uniform sampler2D uMask,uPave,uCoreN
          col=mix(col,vec3(.17,.155,.10)*(.4+.7*gl),pv*ck*(1.-smoothstep(1.95,2.45,dE))*.55);rc=mix(rc,ac*gn,step(.001,pv));}
        col=mix(col,rc,mix(max(road,oth*.8),aw,pv)*ck);
        nW.xz=mix(nW.xz,nW.xz*.8+(gv.rg-.5)*1.7*smoothstep(80.,5.,D)*(1.-.75*pv),max(road,oth)*ck);
+       {float bk=smoothstep(.955,.87,nW.y)*smoothstep(2.6,3.4,rd)*smoothstep(8.,5.,rd)*smoothstep(.50,.60,n3.b*.55+n2.b*.45)*ck;col=mix(col,mix(vec3(.255,.185,.115),vec3(.34,.29,.22),n2.g)*(.5+.9*texture2D(tRock,p/2.3).b),bk*.85);} // the cut bank above the road: bare earth
        {float pd=length(p-vec2(89.,-1838.)),pl=dot(col,vec3(.3,.59,.11));col*=mix(1.,.36,smoothstep(.14,.32,pl)*smoothstep(26.,17.,pd));} // grey asphalt plaza, over-exposed on the photo
        {vec2 cq=p-vec2(41.,-1886.);float cd=dot(cq,cq);if(cd<14400.){float sl=dot(col,vec3(.3,.59,.11));vec4 sn=texture2D(uNoise,p/31.);col=mix(col,vec3(.115,.150,.030)*(.8+.4*sn.r),smoothstep(.105,.05,sl)*smoothstep(14400.,8100.,cd));} /* the photo was taken with the cliff's own shadow on the meadow */
        if(cd<19600.){float cr=smoothstep(.70,.50,nW.y)*smoothstep(19600.,14400.,cd);if(cr>0.){vec2 rn;vec3 sl=slate(vW,p.x*.5+p.y*.9,texture2D(uNoise,vec2(p.x+p.y,vW.y*1.6)/61.),texture2D(uNoise,vec2(p.x-p.y,vW.y*1.3)/14.),texture2D(tRock,vec2(p.x+p.y,vW.y)/3.1).b,rn);col=mix(col,sl,cr);}}}

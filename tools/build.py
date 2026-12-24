@@ -52,20 +52,63 @@ def path(pts):
         assert t in dist,(s,t)
         r=[t]
         while r[-1]!=s:r.append(prev[r[-1]])
-        out+=[geo[k] for k in r[::-1]][1 if out else 0:]
-    return np.array(out)
+        out+=r[::-1][1 if out else 0:]
+    i=1 # a way point on a side street makes the route run in and back out again: cut such dead ends off
+    while i<len(out)-1:
+        if out[i-1]==out[i+1]: del out[i:i+2];i=max(1,i-1)
+        else: i+=1
+    return np.array([geo[k] for k in out])
 def resample(P,step):
     s=np.r_[0,np.cumsum(np.hypot(*np.diff(P,axis=0).T))];n=max(2,int(round(s[-1]/step)));t=np.linspace(0,s[-1],n+1)
     return np.c_[np.interp(t,s,P[:,0]),np.interp(t,s,P[:,1])]
 def smooth(P,sig):
     e=P[[0,-1]].copy();n=int(sig*4);A=np.r_[2*P[0]-P[n:0:-1],P,2*P[-1]-P[-2:-n-2:-1]]
     Q=nd.gaussian_filter1d(A,sig,axis=0)[n:-n];Q[0],Q[-1]=e;return Q
+# house walls as surveyed (houses.py): the course keeps clear of them
+from scipy.spatial import cKDTree
+WL=[q for h in json.load(open(RAW+"/walls.json")) for q in h["w"]]
+wp=[];wz=[]
+for a,b,c,d,z0,z1 in WL:
+    n=max(2,int(math.hypot(a-c,b-d)/.4)+1);t=np.linspace(0,1,n)[:,None];wp.append(np.array([a+CX,CN-b])+(np.array([c-a,b-d]))*t);wz+=[(z0,z1)]*n
+wp=np.concatenate(wp);wz=np.array(wz);wt=cKDTree(wp)
+def clear(P,need): # only walls that stand between the road and head height count
+    Q=P.copy();ok=(wz[:,1]>h_at(wp[:,0],wp[:,1])+.5)&(wz[:,0]<h_at(wp[:,0],wp[:,1])+2.5);wt=cKDTree(wp[ok]);wp_=wp[ok]
+    for it in range(40): # sideways only, and midway between two walls where the lane is too narrow
+        T_=np.gradient(Q,axis=0);T_/=np.hypot(*T_.T)[:,None];nn=np.c_[T_[:,1],-T_[:,0]];e=np.zeros(len(Q))
+        for q,js in enumerate(wt.query_ball_point(Q,need+1)):
+            if not js: continue
+            v=wp_[js]-Q[q];a=v@T_[q];c=(v@nn[q])[abs(a)<1.6]
+            for sd in(1,-1):
+                m=c[c*sd>0]
+                if len(m) and abs(m).min()<need: e[q]-=sd*(need-abs(m).min())
+        if abs(e).max()<.05: break
+        Q=Q+nn*(nd.gaussian_filter1d(e,3.)*.8)[:,None]
+    d=wt.query(Q)[0];print("  moved off walls: max",np.hypot(*(Q-P).T).max().round(2),"m, closest wall now",d.min().round(2));return Q
 h1=lambda p:round(float(h_at([p[0]],[p[1]])[0]),1)
 routes={}
 for name,pts,hw in[("cart",[(2647890,1167612),(2646975,1166395)],2.0),("bike",[(2646975,1166300),(2647283,1166000),(2647217,1165600),(2647630,1165300),(2647780,1165130),(2647160,1164630),(2646200,1163905)],2.0)]:
     P=resample(smooth(resample(path(pts),1.),4),2.);P=resample(P,2.)
+    if name!="walk": P=resample(clear(P,3.1),2.)
     y=smooth(np.c_[h_at(P[:,0],P[:,1])]*1.0,9)[:,0]
-    routes[name]=dict(P=P,y=y,hw=hw)
+    lim=[] # room to either side where a wall stands closer than the verge: [index, +1/-1, metres]
+    T_=np.gradient(P,axis=0);T_/=np.hypot(*T_.T)[:,None];near_=wt.query_ball_point(P,6.5)
+    for i,js in enumerate(near_):
+        for sd in(1,-1):
+            m=[abs(c) for j in js for v in[wp[j]-P[i]] for c in[v@np.array([T_[i,1],-T_[i,0]])] if c*sd>0 and abs(v@T_[i])<1.6 and wz[j,1]>y[i]+.4 and wz[j,0]<y[i]+2.3]
+            if m and min(m)<4.6: lim.append([i,sd,round(min(m),2)])
+    routes[name]=dict(P=P,y=y,hw=hw,lim=lim)
+    # a corner that still reaches into the lane: that house steps back by the few decimetres that are missing
+    HS=globals().get("HS") or [json.load(open(RAW+"/walls.json")),json.load(open(OUT+"/houses.json"))]
+    tr=cKDTree(P)
+    for hw_,hh in zip(*HS):
+        q=np.array([[a+(c-a)*t,b+(d-b)*t] for a,b,c,d,z0,z1 in hw_["w"] for t in np.linspace(0,1,max(2,int(math.hypot(a-c,b-d)/.4))) if z0<hh["o"][2]+4 and z1>hh["o"][2]+1.2])
+        if not len(q) or abs(q[0,0]+CX-P[:,0]).min()>40: continue
+        q=np.c_[q[:,0]+CX,CN-q[:,1]]
+        v_=np.array(hh["v"]).reshape(-1,3)/100+hh["o"];e_=np.concatenate([np.linspace(v_[hh["r"][i+a]],v_[hh["r"][i+(a+1)%3]],12) for i in range(0,len(hh["r"]),3) for a in range(3)]);e_[:,0]+=CX;e_[:,1]=CN-e_[:,1]
+        i_=tr.query(e_[:,:2])[1];e_=e_[(e_[:,2]>y[i_]+.3)&(e_[:,2]<y[i_]+2.5)] # eaves low enough to hit a rider
+        q=np.concatenate([q,e_[:,:2]]);d_,i_=tr.query(q);w_=d_.argmin()
+        if d_[w_]<2.75:
+            u=(q[w_]-P[i_[w_]])/d_[w_]*min(1.6,2.75-d_[w_]);hh["o"]=[round(hh["o"][0]+u[0],2),round(hh["o"][1]-u[1],2),hh["o"][2]];print("  house",hw_["id"][-6:],"at",i_[w_]*2,"m steps back",np.hypot(*u).round(2))
     g=np.diff(y)/2; print(name,len(P)*2,"m",y[0],y[-1],"grade",g.min(),g.max(),"uphill m",(g>0.01).sum()*2)
 # cliff walk: real TLM alignment (summit loop -> cliff side -> viewing platform)
 CW=[(66,-1803),(57,-1812),(56.5,-1826),(48,-1842),(38,-1851),(34.5,-1857),(43,-1865.5),(42,-1874),(35,-1873),(27,-1866),(25,-1857),(28,-1840),(32,-1831),(36,-1822),(37.5,-1808),(37.5,-1797),(31,-1789),(30.5,-1781.5),(41,-1769),(46,-1761),(46,-1752),(42.5,-1743),(41,-1733),(38,-1722),(34,-1706)]
@@ -80,18 +123,23 @@ def dist_field(lines,sc=2):
     im=Image.new("L",(1601*sc,2401*sc),255);d=ImageDraw.Draw(im)
     for l in lines:d.line([((x-2645000)/2.5*sc+sc/2,(1169000-y)/2.5*sc+sc/2) for x,y in l],fill=0)
     return (nd.distance_transform_edt(np.array(im)>0)*2.5/sc)[sc//2::sc,sc//2::sc][:2401,:1601]
-from scipy.spatial import cKDTree
 EE,NN=np.meshgrid(cE,cN);best=np.full(core.shape,99.)
 for r in routes.values():
     fine=resample(r["P"],.25);yy=np.interp(np.linspace(0,1,len(fine)),np.linspace(0,1,len(r["y"])),r["y"])
     m=np.zeros(core.shape,bool);m[np.clip(((1169000-fine[:,1])/2.5).round().astype(int),0,2400),np.clip(((fine[:,0]-2645000)/2.5).round().astype(int),0,1600)]=1
     m=nd.binary_dilation(m,iterations=8);d,i=cKDTree(fine).query(np.c_[EE[m],NN[m]])
-    b=best[m];best[m]=np.minimum(b,d);w=np.clip((9-d)/(9-(r["hw"]+2.6)),0,1);w=w*w*(3-2*w)
+    b=best[m];best[m]=np.minimum(b,d);w=np.clip((9.5-d)/(9.5-(r["hw"]+3.1)),0,1);w=w*w*(3-2*w)
     core[m]=core[m]*(1-w)+(yy[i]-.02)*w
 other=[[p[:2] for p in l] for v in roads.values() if v["p"]["objektart"] in(8,9,10,11,12,15) for l in v["g"]["coordinates"]]
 cab=json.load(open(RAW+"/cables.json"))
 paths=[[p[:2] for p in l] for v in roads.values() if v["p"]["objektart"]==16 for l in v["g"]["coordinates"] if not(l[0][0]>2647000 and l[0][0]<2647090 and 1167725<l[0][1]<1167899)]
 do=dist_field(other);dp=dist_field(paths)
+hs=json.load(open(RAW+"/walls.json"))
+def off_houses(E,N): # keep trees out of every surveyed roof
+    im=Image.new("L",(12000,16000));d=ImageDraw.Draw(im)
+    for h in hs:
+        for i in range(0,len(h["r"]),3): d.polygon([((x+CX-2644000)*2,(z+3000)*2) for x,z in h["r"][i:i+3]],fill=1)
+    m=nd.binary_dilation(np.array(im)>0,iterations=3);return ~m[((1169000-N)*2).clip(0,15999).astype(int),((E-2644000)*2).clip(0,11999).astype(int)]
 if STAGE=="cover":
     # ---------- buildings
     B0=mosaic("dsm",2644,1161,2650,1169,.5);print("dsm nan",np.isnan(B0).mean())
@@ -148,17 +196,35 @@ if STAGE=="cover":
     np.save(RAW+"/cov.npy",cov);json.dump(blds,open(RAW+"/blds.json","w"))
     sys.exit()
 cov=np.load(RAW+"/cov.npy");blds=json.load(open(RAW+"/blds.json"))
+def tpng(E,N,h):
+    n=len(E);w=1024;H_=math.ceil(n/w);a=np.zeros((H_*3,w,3),np.uint8)
+    for i,cc in enumerate([(E-2644000)*10,(1169000-N)*8,h*100]):
+        u=np.zeros(H_*w,np.uint32);u[:n]=np.round(cc).astype(np.uint32);u=u.reshape(H_,w);a[i*H_:(i+1)*H_,:,0]=u>>8;a[i*H_:(i+1)*H_,:,1]=u&255
+    Image.fromarray(a).save(f"{OUT}/trees.png",optimize=True)
+if os.path.exists(RAW+"/trees0.png"): # trees as found by the "cover" stage
+    a=np.asarray(Image.open(RAW+"/trees0.png")).astype(int);H_=a.shape[0]//3;u=(a[...,0]<<8|a[...,1]).reshape(3,-1);u=u[:,u[2]>0];E,N,h=2644000+u[0]/10,1169000-u[1]/8,u[2]/100
+    k=off_houses(E,N)
+    for ro in routes.values(): k&=cKDTree(ro["P"]).query(np.c_[E,N])[0]>ro["hw"]+1.9
+    print("trees",len(E),"->",k.sum());tpng(E[k],N[k],h[k])
+for hh in HS[1]: # the finished ground can lie lower than the survey (road banks): walls reach down to it
+    v=np.array(hh["v"]).reshape(-1,3);w=np.unique(hh["w"]);X=(v[w,0]/100+hh["o"][0]+2000)/2.5;Z=(v[w,1]/100+hh["o"][1]+3000)/2.5
+    if not len(w) or X.min()<1 or Z.min()<1 or X.max()>1599 or Z.max()>2399: continue
+    g=nd.map_coordinates(core,[Z,X],order=1).min();lo=v[w,2].min();dn=lo/100+hh["o"][2]-g+.3
+    if dn>.25: f=w[v[w,2]<lo+10];v[f,2]-=int(dn*100);hh["v"]=v.ravel().tolist();print("  walls let down",round(dn,2),"m at",hh["o"])
+json.dump(HS[1],open(OUT+"/houses.json","w"),separators=(",",":"))
 mask=np.dstack([np.clip(best*16,0,255),np.clip(np.minimum(do,dp+1.6)*16,0,255),cov*255]).astype(np.uint8)
 Image.fromarray(mask).save(f"{OUT}/mask.png",optimize=True)
 if STAGE=="mask":sys.exit()
 # ---------- heights to PNG: 2-D delta, zigzag, split bytes
-def hpng(H,off,sc,name):
-    u=np.round((H-off)*sc).astype(np.int64);d=u.copy();d[:,1:]-=u[:,:-1];e=d.copy();e[1:]-=d[:-1]
-    z=np.where(e>=0,2*e,-2*e-1)&0xffff;z[0,0]=u[0,0]
-    e2=e.copy();assert (np.abs(e2.ravel()[1:])<32767).all()
-    a=np.zeros(H.shape+(3,),np.uint8);a[...,0]=z>>8;a[...,1]=z&255;Image.fromarray(a).save(f"{OUT}/{name}.png",optimize=True)
+def hpng(H,off,sc,name,fine=None): # fine: cells that need all the precision (24 bit); the rest is rounded to 1/16 of it
+    u=np.round((H-off)*sc).astype(np.int64)
+    if fine is not None: u=np.where(fine,u,(u+8)//16*16)
+    d=u.copy();d[:,1:]-=u[:,:-1];e=d.copy();e[1:]-=d[:-1]
+    z=np.where(e>=0,2*e,-2*e-1)&(0xffff if fine is None else 0xffffff);z[0,0]=u[0,0]
+    e2=e.copy();assert (np.abs(e2.ravel()[1:])<(32767 if fine is None else 2**22)).all()
+    a=np.zeros(H.shape+(3,),np.uint8);a[...,0]=z>>8&255;a[...,1]=z&255;a[...,2]=z>>16;Image.fromarray(a).save(f"{OUT}/{name}.png",optimize=True)
     return dict(w=H.shape[1],h=H.shape[0],off=off,sc=sc)
-meta=dict(core=hpng(core,800,20,"core"),mid=hpng(mid,400,8,"mid"))
+meta=dict(core=hpng(core,800,320,"core",best<11),mid=hpng(mid,400,8,"mid"))
 # ---------- far ring (Mapzen terrarium), 400 m grid
 z10=np.zeros((8*256,8*256))
 for x in range(531,539):
@@ -171,9 +237,9 @@ print("far px",px.min(),px.max(),py.min(),py.max())
 meta["far"]=hpng(nd.map_coordinates(nd.uniform_filter(z10,3),[py,px],order=1,mode="nearest"),0,8,"far")
 # ---------- lines
 R2=lambda a,n=2:[round(float(v),n) for v in a]
-meta["routes"]={k:dict(x=R2(r["P"][:,0]-CX),z=R2(CN-r["P"][:,1]),y=R2(r["y"]),hw=r["hw"]) for k,r in {**routes,"walk":walk}.items()}
+meta["routes"]={k:dict(x=R2(r["P"][:,0]-CX),z=R2(CN-r["P"][:,1]),y=R2(r["y"],3),hw=r["hw"],lim=r.get("lim",[])) for k,r in {**routes,"walk":walk}.items()}
+if os.path.exists(OUT+"/world.json"): meta["routes"]["walk"]=json.load(open(OUT+"/world.json"))["routes"]["walk"] # the walk as refined by cliff.py
 meta["cables"]={v["p"]["name"]:[R2(W(p),1)+[h1(p)] for l in v["g"]["coordinates"] for p in l] for v in cab.values() if v["p"]["name"]}
-meta["buildings"]=blds
 near1=[[R2(W(p),1)+[h1(p)] for p in l] for l in paths if min(math.dist(p,(2647030,1167760)) for p in l)<90]
 json.dump(near1,open(RAW+"/firstpaths.json","w"))
 json.dump(meta,open(f"{OUT}/world.json","w"),separators=(",",":"))

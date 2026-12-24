@@ -68,8 +68,8 @@ _h=np.clip((cs-(sC-26))/8,0,1)[:,None];_f=np.clip((9-np.hypot(X-27,Z+1860.5))/2,
 H=nd.median_filter(H,(3,3))
 # --- entrance: a level path bed with soft shoulders cut into the real slope, and an outer rim that meets the coarse terrain exactly
 from PIL import Image as I_
-J0=json.load(open(OUT+'/world.json'))['core'];_d=np.asarray(I_.open(OUT+'/core.png').convert('RGB')).astype(np.int64);_z=_d[...,0]<<8|_d[...,1]
-_e=np.where(_z&1,-((_z+1)>>1),_z>>1);_e[0,0]=_z[0,0];CO=((np.cumsum(np.cumsum(_e,0),1)&0xffff)/J0['sc']+J0['off']).astype(float) # coarse terrain as the game decodes it
+J0=json.load(open(OUT+'/world.json'))['core'];_d=np.asarray(I_.open(OUT+'/core.png').convert('RGB')).astype(np.int64);_z=_d[...,2]<<16|_d[...,0]<<8|_d[...,1]
+_e=np.where(_z&1,-((_z+1)>>1),_z>>1);_e[0,0]=_z[0,0];CO=((np.cumsum(np.cumsum(_e,0),1)&0xffffff)/J0['sc']+J0['off']).astype(float) # coarse terrain as the game decodes it
 coarse=lambda x,z:nd.map_coordinates(CO,[(np.asarray(z,float)+3000)/2.5,(np.asarray(x,float)+2000)/2.5],order=1)
 for i in range(NC):
     k=np.clip((sD+7-cs[i])/6,0,1)

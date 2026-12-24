@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import {mergeGeometries} from '../lib/utils/BufferGeometryUtils.js';
 import {parts} from './models.js';
-import {U,W,V3,height,roadDist,mulberry,env,lam,GH,GC,blit,TSH} from './world.js';
+import {U,W,V3,height,roadDist,built,mulberry,env,lam,GH,GC,blit,TSH} from './world.js';
 export function merge(gs){let n=0,m=0;for(const g of gs){n+=g.attributes.position.count;m+=g.index?g.index.count:g.attributes.position.count}
   const o=new THREE.BufferGeometry(),ix=new(n>65535?Uint32Array:Uint16Array)(m),names=Object.keys(gs[0].attributes);let v=0,k=0;
   for(const a of names){const s=gs[0].attributes[a].itemSize,arr=new Float32Array(n*s);let q=0;for(const g of gs){arr.set(g.attributes[a].array,q);q+=g.attributes[a].array.length}o.setAttribute(a,new THREE.BufferAttribute(arr,s))}
@@ -145,7 +145,7 @@ export function rocks(scene,T,N){const r=mulberry(21),kinds=[0,1,2,3,4].map(k=>s
     vec3 a=texture2D(tRock,vW.zy/1.3).rgb*w.x+texture2D(tRock,vW.xz/1.3).rgb*w.y+texture2D(tRock,vW.xy/1.3).rgb*w.z,b=texture2D(tRock,vW.zy/.37).rgb*w.x+texture2D(tRock,vW.xz/.37).rgb*w.y+texture2D(tRock,vW.xy/.37).rgb*w.z;vec4 n=texture2D(uNoise,vW.xz/1.3+vW.y*.3),n2=texture2D(uNoise,(vW.xz+vW.y)/.41);
     vec3 c=mix(vec3(.205,.200,.190),vec3(.355,.345,.320),n.r)*(.30+.85*a.b+.55*b.b);c=mix(c,vec3(.33,.27,.10),smoothstep(.62,.74,n2.g)*smoothstep(.1,.8,vN2.y)*.45);c=mix(c,vec3(.10,.125,.035),smoothstep(.52,.70,n.g)*smoothstep(.35,.9,vN2.y)*.75);diffuseColor.rgb=c*mix(.38,1.,vA);}`});
   const L=[[],[],[],[],[]],M=new THREE.Matrix4(),q=new THREE.Quaternion(),q2=new THREE.Quaternion(),tl=new V3(),up=new V3(0,1,0),e=new THREE.Euler();
-  for(const n of['cart','bike']){const R=W.routes[n];for(let i=0;i<R.x.length;i++)for(let t=0;t<(n==='cart'?1.6:.8);t++){if(r()>.55)continue;const a=r()*6.283,d=3.6+r()*r()*46,x=R.x[i]+Math.cos(a)*d,z=R.z[i]+Math.sin(a)*d,s=.14+Math.pow(r(),5)*1.5;if(roadDist(x,z)<2.7+s)continue;L[r()*5|0].push([x,z,s])}}
+  for(const n of['cart','bike']){const R=W.routes[n];for(let i=0;i<R.x.length;i++)for(let t=0;t<(n==='cart'?1.6:.8);t++){if(r()>.55)continue;const a=r()*6.283,d=3.6+r()*r()*46,x=R.x[i]+Math.cos(a)*d,z=R.z[i]+Math.sin(a)*d,s=.14+Math.pow(r(),5)*1.5;if(roadDist(x,z)<2.7+s||built(x,z))continue;L[r()*5|0].push([x,z,s])}}
   L.forEach((a,k)=>{const by=new Map();for(const t of a){const c=Math.floor(t[0]/300)+','+Math.floor(t[1]/300);by.has(c)?by.get(c).push(t):by.set(c,[t])}
     for(const c of by.values()){const im=new THREE.InstancedMesh(kinds[k],m,c.length);c.forEach(([x,z,s],i)=>{const h=height(x,z),d=Math.max(.6,s);tl.set((height(x-d,z)-height(x+d,z))/(2*d),1.25,(height(x,z-d)-height(x,z+d))/(2*d)).normalize();M.compose(new V3(x,h+.04*s,z),q2.setFromUnitVectors(up,tl).multiply(q.setFromEuler(e.set(r()*.25,r()*6.3,r()*.25))),new V3(s*(.9+r()*.5),s*(.8+r()*.3),s));im.setMatrixAt(i,M)});im.castShadow=im.receiveShadow=true;im.computeBoundingSphere();im.userData.range=260;scene.add(im);cull.push(im)}})}
 export const cull=[]; // small props switched off beyond their range

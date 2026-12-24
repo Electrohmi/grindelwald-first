@@ -6,7 +6,7 @@ export const U={ // uniforms shared by every material
   uSun:{value:new V3(0,1,0)},uSunCol:{value:new THREE.Color(1,1,1)},uFogA:{value:new THREE.Color()},uFogB:{value:new THREE.Color()},
   uHaze:{value:1},uTime:{value:0},uShade:{value:null},uNoise:{value:null},uWind:{value:1},
   uCoreH:{value:null},uMidH:{value:null},uCoreN:{value:null},uMidN:{value:null},uMask:{value:null},uCoreC:{value:null},uMidC:{value:null},
-  uTreeR:{value:70},uTreeK:{value:1},uShR:{value:90},uPave:{value:null},uLakeH:{value:null},uNearH:{value:null},uNearN:{value:null},uNearC:{value:null},uLakeN:{value:null},uEye:{value:new V3()},uLN:{value:30},uPx:{value:.001}};
+  uTreeR:{value:70},uTreeK:{value:1},uShR:{value:90},uPave:{value:null},uLakeH:{value:null},uNearH:{value:null},uNearN:{value:null},uNearC:{value:null},uWideC:{value:null},uLakeN:{value:null},uEye:{value:new V3()},uLN:{value:30},uPx:{value:.001}};
 // bright, colourful picture: soft highlight roll-off that keeps hue, open shadows, livelier greens and blues
 THREE.ShaderChunk.tonemapping_pars_fragment=THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }',`vec3 CustomToneMapping(vec3 c){c*=toneMappingExposure;c=max(c,vec3(0.));
   float p=max(c.r,max(c.g,c.b));const float s=.70;if(p>s){float q=s+(1.-s)*(1.-exp(-(p-s)/(1.-s)*.62));vec3 n=c*q/p;float w=1.-1./(1.+.22*(p-q));c=mix(n,vec3(q),w);}
@@ -73,6 +73,7 @@ async function photoArray(R,urls,size,cb){ // orthophoto tiles -> one texture ar
   await Promise.all(urls.map(async(u,i)=>{const r=await fetch(u);if(!r.ok)throw new Error(u);const b=await r.blob();cb&&cb(b.size);
     const im=await createImageBitmap(b,{resizeWidth:size,resizeHeight:size,resizeQuality:'high'});
     if(urls.length===4){const c=W.photoM??=Object.assign(document.createElement('canvas'),{width:1024,height:1024});c.getContext('2d').drawImage(im,i%2*512,(i>>1)*512,512,512)}
+    if(urls.length===9){const c=W.photoW??=Object.assign(document.createElement('canvas'),{width:1536,height:1536});c.getContext('2d').drawImage(im,i%3*512,(i/3|0)*512,512,512)}
     if(urls.length===6){if(i===5)(W.photoL=Object.assign(document.createElement('canvas'),{width:1024,height:1024})).getContext('2d').drawImage(im,0,0,1024,1024);else{const c=W.photoN??=Object.assign(document.createElement('canvas'),{width:1536,height:1024});c.getContext('2d').drawImage(im,i%3*512,(i/3|0)*512,512,512)}}
     if(urls.length===24){const c=W.photo??=Object.assign(document.createElement('canvas'),{width:1536,height:2304});c.getContext('2d').drawImage(im,i%4*384,(i>>2)*384,384,384)} // the maps show the same aerial photo
     const t=new THREE.Texture(im);t.flipY=false;t.colorSpace=THREE.SRGBColorSpace;t.generateMipmaps=false;t.minFilter=THREE.LinearFilter;t.needsUpdate=true;
@@ -80,10 +81,10 @@ async function photoArray(R,urls,size,cb){ // orthophoto tiles -> one texture ar
   return a}
 
 export async function load(R,Q,prog){
-  const[J,cl,gt,ho,la]=await Promise.all(['world','cliff','gait','houses','lake'].map(async n=>{const r=await fetch(`data/${n}.json`);if(!r.ok)throw new Error(n);return r.json()}));Object.assign(W,J);W.cliff=cl;W.gait=gt;W.houses=ho;W.lake=la;{const s=W.built=new Set();for(const h of ho){let a=1e9,b=-1e9,c=1e9,d=-1e9;for(let i=0;i<h.v.length;i+=3){a=Math.min(a,h.v[i]);b=Math.max(b,h.v[i]);c=Math.min(c,h.v[i+1]);d=Math.max(d,h.v[i+1])}for(let x=Math.floor((h.o[0]+a/100-.8)/2);x<=(h.o[0]+b/100+.8)/2;x++)for(let z=Math.floor((h.o[1]+c/100-.8)/2);z<=(h.o[1]+d/100+.8)/2;z++)s.add(x+','+z)}}let got=0;const cb=n=>prog((got+=n)/25e6);
+  const[J,cl,gt,ho,la]=await Promise.all(['world','cliff','gait','houses','lake'].map(async n=>{const r=await fetch(`data/${n}.json`);if(!r.ok)throw new Error(n);return r.json()}));Object.assign(W,J);W.cliff=cl;W.gait=gt;W.houses=ho;W.lake=la;{const s=W.built=new Set();for(const h of ho){let a=1e9,b=-1e9,c=1e9,d=-1e9;for(let i=0;i<h.v.length;i+=3){a=Math.min(a,h.v[i]);b=Math.max(b,h.v[i]);c=Math.min(c,h.v[i+1]);d=Math.max(d,h.v[i+1])}for(let x=Math.floor((h.o[0]+a/100-.8)/2);x<=(h.o[0]+b/100+.8)/2;x++)for(let z=Math.floor((h.o[1]+c/100-.8)/2);z<=(h.o[1]+d/100+.8)/2;z++)s.add(x+','+z)}}let got=0;const cb=n=>prog((got+=n)/32.1e6);
   const dim=Q.photo,cu=[],mu=[];for(let j=0;j<6;j++)for(let i=0;i<4;i++)cu.push(`data/c${i}_${j}.webp`);for(let j=0;j<2;j++)for(let i=0;i<2;i++)mu.push(`data/m${i}_${j}.webp`);
-  const [core,mid,far,,mask,pave,trees,cc,mc,lh,lm,nc,near]=await Promise.all([heights('core',J.core,cb),heights('mid',J.mid,cb),heights('far',J.far,cb),heights('ring',{off:0,sc:8},cb).then(h=>{W.ring=h}),png('data/mask.png',cb),png('data/pave.png',cb),png('data/trees.png',cb),
-    photoArray(R,cu,dim,cb),photoArray(R,mu,Q.photoM,cb),heights('lake',la.h,cb),png('data/lakem.png',cb),photoArray(R,['n0','n1','n2','n3','n4','c_lake'].map(n=>`data/${n}.webp`),Q.photoN,cb),heights('near',{off:1000,sc:20},cb)]);
+  const [core,mid,far,,mask,pave,trees,cc,mc,lh,lm,nc,near,wc]=await Promise.all([heights('core',J.core,cb),heights('mid',J.mid,cb),heights('far',J.far,cb),heights('ring',{off:0,sc:8},cb).then(h=>{W.ring=h}),png('data/mask.png',cb),png('data/pave.png',cb),png('data/trees.png',cb),
+    photoArray(R,cu,dim,cb),photoArray(R,mu,Q.photoM,cb),heights('lake',la.h,cb),png('data/lakem.png',cb),photoArray(R,['n0','n1','n2','n3','n4','c_lake'].map(n=>`data/${n}.webp`),Q.photoN,cb),heights('near',{off:1000,sc:20},cb),photoArray(R,Array.from({length:9},(_,i)=>`data/w${i}.webp`),Q.photoW,cb)]);U.uWideC.value=wc;
   W.near=near;U.uNearH.value=ftex(near,1921,1281);U.uNearN.value=normals(near,NEAR);U.uNearC.value=nc;lakes(lh,lm);
   for(const[i,j,h]of cl.post)core[j*CORE.w+i]=h; // the rock face mesh stands in front of these
   W.core=core;W.mid=mid;W.far=far;W.treesPng=trees;
@@ -187,27 +188,29 @@ export class Terrain{
       vb:`vec2 q=aNode.xy+position.xz*aNode.z;{float h0=hAt(q),d=distance(vec3(q.x,h0,q.y),cameraPosition),r=uR[int(aNode.w+.5)];float m=smoothstep(r*.72,r*.97,d);
         vec2 f=fract(position.xz*16.)*2./32.;if(m*(f.x+f.y)>0.){q-=f*aNode.z*m;h0=hAt(q);}transformed=vec3(q.x,h0,q.y);}`,
       fp:GH.split('uniform')[0]+`float grit(vec2 c){c=mod(c,4096.);vec3 q=fract(vec3(c.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
-uniform mediump sampler2DArray uCoreC,uMidC,uNearC;uniform sampler2D uMask,uPave,uCoreN,uMidN,uNearN,uLakeN,tGravel,tGrass,tRock;
+uniform mediump sampler2DArray uCoreC,uMidC,uNearC,uWideC;uniform sampler2D uMask,uPave,uCoreN,uMidN,uNearN,uLakeN,tGravel,tGrass,tRock;
        ${SLATE}
        ${MEADOW}
        vec3 nW;float gK=0.,mc=1.;
        // the photo with its small patterns brought out: a slope seen from below shows few of them otherwise
-       vec3 crisp(vec3 u,vec2 x,vec2 y,float k){vec3 a=textureGrad(uNearC,u,x*.7,y*.7).rgb;if(k<=0.)return a;vec3 b=textureLod(uNearC,u,.25*log2(max(dot(x,x)*dot(y,y),1e-24))+log2(float(textureSize(uNearC,0).x))+3.).rgb;float l=dot(a,vec3(.3,.59,.11)),m=dot(b,vec3(.3,.59,.11));mc=clamp(1.+k*(l-m)/(m+.02),.45,1.9);return a*mc;}
+       vec3 crisp(mediump sampler2DArray t,vec3 u,vec2 x,vec2 y,float k){vec3 a=textureGrad(t,u,x*.7,y*.7).rgb;if(k<=0.)return a;vec3 b=textureLod(t,u,.25*log2(max(dot(x,x)*dot(y,y),1e-24))+log2(float(textureSize(t,0).x))+3.).rgb;float l=dot(a,vec3(.3,.59,.11)),m=dot(b,vec3(.3,.59,.11));mc=clamp(1.+k*(l-m)/(m+.02),.45,1.9);return a*mc;}
        // same texture, but every few metres it is taken from another place, so no tile is ever seen twice in a row
        vec3 vary(sampler2D t,vec2 u,float k){float q=k*9.,i=floor(q),f=smoothstep(.35,.65,q-i);vec2 a=fract(sin(vec2(3.1,7.7)*i)*431.7),b=fract(sin(vec2(3.1,7.7)*(i+1.))*431.7),x=dFdx(u),y=dFdy(u);return f<=0.?textureGrad(t,u+a,x,y).rgb:f>=1.?textureGrad(t,u+b,x,y).rgb:mix(textureGrad(t,u+a,x,y).rgb,textureGrad(t,u+b,x,y).rgb,f);}
        vec3 unpackN(vec2 n){n=(n*255.-128.)/127.;return vec3(n.x,sqrt(max(.02,1.-dot(n,n))),n.y);}`,
       fc:`{vec2 p=vW.xz;float D=distance(vW,cameraPosition);vec2 e=vec2(2000.,3000.)-abs(p);float ck=clamp(min(e.x,e.y)/60.,0.,1.);
        vec2 px=dFdx(p),py=dFdy(p);float lk=ck<1.?lakeK(p):0.,nk=ck<1.&&lk<1.?nearK(p):0.;vec3 col=vec3(0.);nW=vec3(0.,1.,0.);
        if(max(ck,max(lk,nk))<1.){vec2 mu=clamp((p-vec2(-11000.,-5980.))/10240.,vec2(0.),vec2(1.9999)),mi=floor(mu);
-       col=textureGrad(uMidC,vec3(mu-mi,mi.y*2.+mi.x),px/10240.,py/10240.).rgb;
+       vec2 we=vec2(6144.)-abs(p-vec2(1044.,1544.));float wk=clamp(min(we.x,we.y)/500.,0.,1.);
+       if(wk<1.)col=textureGrad(uMidC,vec3(mu-mi,mi.y*2.+mi.x),px/10240.,py/10240.).rgb;
+       if(wk>0.){vec2 wu=clamp((p-vec2(-5100.,-4600.))/4096.,vec2(0.),vec2(2.9999)),wi=floor(wu);col=mix(col,crisp(uWideC,vec3(wu-wi,wi.y*3.+wi.x),px/4096.,py/4096.,1.),wk);}
        nW=unpackN(textureGrad(uMidN,(p-vec2(-11005.,-5985.))/20490.,px/20490.,py/20490.).rg);}
        vec4 mk=vec4(1.,1.,0.,1.);
        if(nk>0.){vec2 nu=clamp((p-vec2(-5100.,-4450.))/1600.,vec2(0.),vec2(2.9999,1.9999)),ni=floor(nu);
-         col=mix(col,crisp(vec3(nu-ni,min(ni.y*3.+ni.x,4.)),px/1600.,py/1600.,1.3),nk);nW=normalize(mix(nW,unpackN(textureGrad(uNearN,(p-vec2(-5101.25,-4451.25))/vec2(4802.5,3202.5),px/vec2(4802.5,3202.5),py/vec2(4802.5,3202.5)).rg),nk));}
-       if(lk>0.){vec2 lu=(p-vec2(-2900.,-3350.))/1000.,lx=px/1000.,ly=py/1000.;vec3 c1=crisp(vec3(lu,5.),lx,ly,1.3*smoothstep(60.,200.,D));float nr=smoothstep(90.,8.,D);if(nr>0.)c1=mix(c1,textureLod(uNearC,vec3(lu,5.),2.6).rgb,nr*.8);
+         col=mix(col,crisp(uNearC,vec3(nu-ni,min(ni.y*3.+ni.x,4.)),px/1600.,py/1600.,1.3),nk);nW=normalize(mix(nW,unpackN(textureGrad(uNearN,(p-vec2(-5101.25,-4451.25))/vec2(4802.5,3202.5),px/vec2(4802.5,3202.5),py/vec2(4802.5,3202.5)).rg),nk));}
+       if(lk>0.){vec2 lu=(p-vec2(-2900.,-3350.))/1000.,lx=px/1000.,ly=py/1000.;vec3 c1=crisp(uNearC,vec3(lu,5.),lx,ly,1.3*smoothstep(60.,200.,D));float nr=smoothstep(90.,8.,D);if(nr>0.)c1=mix(c1,textureLod(uNearC,vec3(lu,5.),2.6).rgb,nr*.8);
          vec4 ln=textureGrad(uLakeN,(p-vec2(-2900.625,-3350.625))/1001.25,px/1001.25,py/1001.25);col=mix(col,c1,lk);nW=normalize(mix(nW,unpackN(ln.rg),lk));mk.g=mix(1.,ln.b,lk);}
        if(ck>0.){vec2 cu=clamp((p+vec2(2000.,3000.))/1000.,vec2(0.),vec2(3.9999,5.9999)),ci=floor(cu);float L=ci.y*4.+ci.x;
-         vec2 gx=px/1000.,gy=py/1000.;vec3 c1=textureGrad(uCoreC,vec3(cu-ci,L),gx,gy).rgb;
+         vec2 gx=px/1000.,gy=py/1000.;vec3 c1=crisp(uCoreC,vec3(cu-ci,L),gx,gy,smoothstep(90.,300.,D));
          float nr=smoothstep(90.,8.,D);if(nr>0.)c1=mix(c1,textureLod(uCoreC,vec3(cu-ci,L),2.6).rgb,nr*.8);
          col=mix(col,c1,ck);vec2 u=(p+vec2(2000.,3000.)+1.25)/vec2(4002.5,6002.5);nW=normalize(mix(nW,unpackN(texture2D(uCoreN,u).rg),ck));mk=mix(mk,texture2D(uMask,u),ck);}
        ck=max(ck,max(lk,nk)); // from here on: ground surveyed in detail

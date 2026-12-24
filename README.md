@@ -62,3 +62,4 @@
 - 검사: `node tests/places.cjs`
 - 호수를 둘러싼 산: `tools/near.py RAW web/data`가 swissALTI3D 2 m와 SWISSIMAGE를 내려받아 4.8 × 3.2 km를 `near.png`(2.5 m 높이)와 `n0`~`n4.webp`(0.8 m 사진)로 만듦. 사진 속 그늘은 밝혀서 게임의 그림자와 겹치지 않게 함. 지형 셰이더의 `crisp()`가 사진의 잔무늬를 살림
 - 지도로 이동: 지도(`main.js`의 `bigMap()`)를 누르면 `pick()`이 갈 곳을 정함. 호수에서는 누른 자리(물이면 가장 가까운 물가), 그 밖에서는 가장 가까운 코스 위의 지점. 중간부터 시작한 주행은 최고 기록에 남지 않음. 검사: `node tests/travel.cjs`
+- 모든 코스에서 보이는 산: `tools/wide.py RAW web/data`가 슈바르츠호른부터 아이거, 베터호른까지 12.3 × 12.3 km를 `w0`~`w8.webp`(2 m 사진)로 만듦. 그 바깥은 `m*.webp`(5 m). 해발 1,750 m 위의 그늘만 밝힘(숲은 어두운 그대로)

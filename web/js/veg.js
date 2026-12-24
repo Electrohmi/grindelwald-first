@@ -48,7 +48,7 @@ export class Trees{
     U.uTreeR.value=Q.treeR;this.impostor(R,scene);this.last=new V3(1e9,0,0)}
   impostor(R,scene){// pictures for the distance: eight, so that a wood is not three trees over and over. kind, turned by
     const CELL=[[0,0],[0,1.1],[0,2.3],[1,.4],[1,1.9],[2,0],[3,.7],[3,2.6]],AT=[[0,3],[3,2],[5,1],[6,2]],NC=CELL.length;
-    const w=128*(this.Q.photo>512?2:1),rt=new THREE.WebGLRenderTarget(w*NC,w*2,{generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter,samples:4});rt.texture.anisotropy=4;
+    const w=128*(this.Q.photo>768?2:1),rt=new THREE.WebGLRenderTarget(w*NC,w*2,{generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter,samples:4});rt.texture.anisotropy=4;
     const s=new THREE.Scene(),cam=new THREE.OrthographicCamera(-.36,.36,1.02,-.02,-2,2);
     CELL.forEach(([kd,yaw],i)=>{const[g,t,m]=this.kinds[kd];for(const[gg,mm]of[[g,new THREE.MeshBasicMaterial({map:m.map,alphaTest:.25,vertexColors:true,side:2})],[t,new THREE.MeshBasicMaterial({color:0x3a3026})]]){const q=new THREE.Mesh(gg,mm);q.position.set(i*10,0,0);q.rotation.y=yaw;s.add(q)}});
     const oc=R.getClearColor(new THREE.Color()),oa=R.getClearAlpha(),tm=R.toneMapping;R.toneMapping=THREE.NoToneMapping;R.setClearColor(0x1c2a10,0);R.setRenderTarget(rt);R.clear();rt.scissorTest=true;const ac=R.autoClear;R.autoClear=false;

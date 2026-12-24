@@ -16,9 +16,9 @@ const $=s=>document.querySelector(s),P=new URLSearchParams(location.search);
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('gf.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('gf.'+k,JSON.stringify(v))}catch{}}};
 // ---- quality: chosen from the device, changeable in settings
 const touch=matchMedia('(pointer:coarse)').matches,small=Math.min(screen.width,screen.height)<600;
-const PRE={low:{photo:512,photoM:1024,photoN:1536,ridge:[1300,7000,14500],nearLod:20,lod:150,sky:2048,grass:.55,nearTrees:160,treeR:42,branches:80,shadow:1024,dpr:1.25,treeK:.6,grassShadow:false,msaa:true},
-  mid:{photo:512,photoM:2048,photoN:2048,ridge:[1600,8500,17000],nearLod:26,lod:200,sky:3072,grass:.75,nearTrees:320,treeR:58,branches:110,shadow:1536,dpr:1.6,treeK:.8,grassShadow:true,msaa:true},
-  high:{photo:1024,photoM:2048,photoN:2048,ridge:[3200,11000,22000],nearLod:34,lod:260,sky:4096,grass:1,nearTrees:560,treeR:80,branches:150,shadow:2048,dpr:2,treeK:1,grassShadow:true,msaa:true}};
+const PRE={low:{photo:768,photoM:1024,photoN:1536,photoW:1024,ridge:[1300,7000,14500],nearLod:20,lod:150,sky:2048,grass:.55,nearTrees:160,treeR:42,branches:80,shadow:1024,dpr:1.25,treeK:.6,grassShadow:false,msaa:true},
+  mid:{photo:768,photoM:2048,photoN:2048,photoW:1536,ridge:[1600,8500,17000],nearLod:26,lod:200,sky:3072,grass:.75,nearTrees:320,treeR:58,branches:110,shadow:1536,dpr:1.6,treeK:.8,grassShadow:true,msaa:true},
+  high:{photo:1024,photoM:2048,photoN:2048,photoW:2048,ridge:[3200,11000,22000],nearLod:34,lod:260,sky:4096,grass:1,nearTrees:560,treeR:80,branches:150,shadow:2048,dpr:2,treeK:1,grassShadow:true,msaa:true}};
 let qName=P.get('q')||store.get('q','auto');if(!PRE[qName])qName='auto';const Q={...PRE[qName==='auto'?(small?'low':touch?'mid':'high'):qName]};if(P.has('dpr'))Q.dpr=+P.get('dpr');if(P.has('sky'))Q.sky=+P.get('sky');
 
 const canvas=$('#c');let R;
@@ -217,7 +217,7 @@ function camera(dt){const m=st.mode;let dist,hgt,ah,ty=1.1,first=st.view===1,wid
 // ---- sun shadow follows the player, snapped to texels
 let shR=60;function shadowRange(){shR=st.mode==='gondola'||st.mode==='flyer'||st.mode==='glider'?90:62;U.uShR.value=Math.min(shR*1.62,U.uTreeR.value*1.3);const c=sky.sun.shadow.camera;c.left=c.bottom=-shR;c.right=c.top=shR;c.near=1;c.far=700;c.updateProjectionMatrix()}
 function placeSun(){const s=U.uSun.value,L=sky.sun;const c=tmp.copy(cam.position).addScaledVector(fwd,shR*.62);c.y=st.mode==='gondola'||st.mode==='flyer'||st.mode==='glider'?Math.min(c.y,height(c.x,c.z)+20):pos.y;const u=tmp2.set(0,1,0).cross(s).normalize(),v=look.copy(s).cross(u),t=2*shR/Q.shadow;const a=Math.round(c.dot(u)/t)*t,b=Math.round(c.dot(v)/t)*t,d=c.dot(s);c.set(0,0,0).addScaledVector(u,a).addScaledVector(v,b).addScaledVector(s,d);L.target.position.copy(c);L.position.copy(c).addScaledVector(s,350);L.target.updateMatrixWorld()}
-function setHour(h,now){hour=h;store.set('hour2',h);sky.set(h);bakeShade(R,Q.photo>512?2048:1024);envT=now?1:40;if(now){sky.step(true);reflect(R,sky)}const e=Math.round(Math.asin(U.uSun.value.y)*57.3);$('#hv').textContent=`${Math.floor(h)}시 ${String(Math.round(h%1*60)).padStart(2,'0')}분`;$('#hr').value=h}
+function setHour(h,now){hour=h;store.set('hour2',h);sky.set(h);bakeShade(R,Q.photo>768?2048:1024);envT=now?1:40;if(now){sky.step(true);reflect(R,sky)}const e=Math.round(Math.asin(U.uSun.value.y)*57.3);$('#hv').textContent=`${Math.floor(h)}시 ${String(Math.round(h%1*60)).padStart(2,'0')}분`;$('#hr').value=h}
 
 // ---- HUD
 const mapC=$('#map'),mx=mapC.getContext('2d');let mapP=null;
@@ -230,7 +230,7 @@ let hudT=0;function hud(dt){hudT-=dt;if(hudT>0)return;hudT=.09;sitBtn();const L=
   mx.setTransform(1,0,0,1,c,c);arrow(mx,w*.085);
   const n=Math.PI+st.head;mx.setTransform(1,0,0,1,c+Math.sin(n)*(c-24),c-Math.cos(n)*(c-24));mx.fillStyle='rgba(16,22,26,.72)';mx.beginPath();mx.arc(0,0,19,0,7);mx.fill();mx.fillStyle='#fff';mx.font='700 24px "IBM Plex Sans KR",sans-serif';mx.textAlign='center';mx.textBaseline='middle';mx.fillText('N',0,1.5);
   if(!stick.on){const x=Math.max(-1,Math.min(1,key.r-key.l-(key.l||key.r?0:st.apw||0))),y=st.mode==='walk'?(key.back?1:key.run?-1:key.go?-.6:0):0;stick.show(x,y)}}
-function drawPhoto(c){if(W.photoM)c.drawImage(W.photoM,-11000,-5980,20480,20480);if(W.photoN)c.drawImage(W.photoN,-5100,-4450,4800,3200);if(W.photo)c.drawImage(W.photo,-2000,-3000,4000,6000);if(W.photoL)c.drawImage(W.photoL,-2900,-3350,1000,1000);c.fillStyle='rgba(18,48,40,.28)';c.fillRect(-11000,-5980,20480,20480)}
+function drawPhoto(c){if(W.photoM)c.drawImage(W.photoM,-11000,-5980,20480,20480);if(W.photoW)c.drawImage(W.photoW,-5100,-4600,12288,12288);if(W.photoN)c.drawImage(W.photoN,-5100,-4450,4800,3200);if(W.photo)c.drawImage(W.photo,-2000,-3000,4000,6000);if(W.photoL)c.drawImage(W.photoL,-2900,-3350,1000,1000);c.fillStyle='rgba(18,48,40,.28)';c.fillRect(-11000,-5980,20480,20480)}
 function path(c,p,col,w){c.strokeStyle=col;c.lineWidth=w;c.beginPath();p.forEach((q,i)=>i?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1]));c.stroke()}
 function arrow(c,r){c.fillStyle='#fff';c.strokeStyle='rgba(10,20,24,.8)';c.lineWidth=r*.22;c.lineJoin='round';c.beginPath();c.moveTo(0,-r);c.lineTo(r*.74,r*.8);c.lineTo(0,r*.42);c.lineTo(-r*.74,r*.8);c.closePath();c.stroke();c.fill()}
 /** the whole mountain, north up, with every ride and where you are now. Drag and pinch it, tap a place and go there */

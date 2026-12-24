@@ -128,7 +128,7 @@ const FOGV=`varying vec3 vW;`;
 export const FOGF=`varying vec3 vW;uniform vec3 uSun,uFogA,uFogB,uSunCol;uniform float uHaze,uTime,uShR;uniform sampler2D uShade,uNoise;
 float shFade(){return 1.-smoothstep(uShR*.74,uShR,distance(vW,cameraPosition));}
 vec3 haze(vec3 c,vec3 w){vec3 d=w-cameraPosition;float L=length(d);d/=max(L,.01);float s=pow(max(dot(d,uSun),0.),6.);
- float hy=exp(-max(.5*(w.y+cameraPosition.y)-900.,0.)/2600.);vec3 t=exp(-L*uHaze*hy*vec3(.0135,.0215,.034)*1e-3);
+ float hy=exp(-max(.5*(w.y+cameraPosition.y)-900.,0.)/1700.),q=L*L/(L+900.);vec3 t=exp(-q*uHaze*hy*vec3(.058,.078,.104)*1e-3);
  return c*t+mix(uFogA,uFogB,s*.75)*(1.-t);}
 vec2 terrainShade(vec3 w){vec2 u=(w.xz-vec2(-11005.,-5985.))/20490.;vec2 s=texture2D(uShade,u).rg;vec2 e=min(u,1.-u);if(min(e.x,e.y)<0.)s=vec2(1.);
  float c=texture2D(uNoise,(w.xz+w.y*uSun.xz/max(uSun.y,.2)+uTime*vec2(5.,2.))/5200.).r;s.r*=1.-.55*smoothstep(.56,.70,c);vec2 q=w.xz-vec2(41.,-1870.);s.g*=1.+3.8*smoothstep(26000.,8000.,dot(q,q))*(1.-s.r);return s;}`;
@@ -205,7 +205,11 @@ uniform mediump sampler2DArray uCoreC,uMidC;uniform sampler2D uMask,uPave,uCoreN
          float l=1.+rk*((a.b-.5)*1.1+(b.b-.5)*1.3*mfar+(c.b-.5)*1.5*mn);col*=max(l,.25);
          nW.xz+=rk*((a.rg-.5)*.55+(b.rg-.5)*.6*mfar+(c.rg-.5)*.7*mn);}
        {float au=green*smoothstep(1780.,2150.,vW.y+(n1.r-.5)*260.)*(.25+.6*smoothstep(.40,.62,n4.b*.6+n1.g*.4));float cl=dot(col,vec3(.3,.59,.11));col=mix(col,cl*vec3(1.38,1.0,.40),au*.50)*mix(1.,.72,smoothstep(1850.,2150.,vW.y)*smoothstep(3300.,2600.,vW.y));} // September: the high pastures have turned golden
-       {float ro=(1.-green)*smoothstep(150.,900.,D);gK=ro;float y=dot(col,vec3(.3,.59,.11)),sn=ro*smoothstep(.20,.42,y)*smoothstep(1700.,2500.,vW.y);col=mix(col,vec3(y)*vec3(1.03,1.,.95),ro*.75);col*=mix(1.,clamp(.72+y*3.4,.80,1.9),ro*.85);col=mix(col,vec3(.90,.92,.95)*(.72+.5*y),sn*.85);} // far rock: grey stone, dark gullies, white snow
+       {float ro=(1.-green)*smoothstep(150.,900.,D);gK=ro;float y=dot(col,vec3(.3,.59,.11));
+        vec2 fl=normalize(nW.xz+1e-4);float ac=dot(p,vec2(-fl.y,fl.x));vec4 s1=texture2D(uNoise,p/410.),s2=texture2D(uNoise,p/118.),s3=texture2D(tRock,p/61.);
+        float led=texture2D(uNoise,vec2(ac/900.,(vW.y+dot(p,vec2(.10,.17)))/210.)).g,hi=smoothstep(2150.,3350.,vW.y+(s1.r-.5)*700.+dot(nW.xz,vec2(0.,1.))*-260.); // higher and on the shaded side it lies thicker
+        float lie=nW.y*1.25+(s2.g-.5)*.75+(led-.5)*1.05+(s3.b-.5)*.55*smoothstep(12000.,3000.,D)+(y-.16)*1.9,sn=ro*max(smoothstep(.20,.42,y)*smoothstep(1700.,2500.,vW.y)*.85,smoothstep(.06,.24,lie-1.42+hi*.86)*smoothstep(.02,.22,hi));
+        col=mix(col,vec3(y)*vec3(1.03,1.,.95),ro*.75);col*=mix(1.,clamp(.72+y*3.4,.80,1.9),ro*.85);col=mix(col,vec3(.90,.92,.95)*(.74+.40*y),sn*.92);gK=max(gK*(1.-sn*.6),0.);} // far rock: grey stone, dark gullies, white snow
        // roads, paths and the summit: only inside the surveyed core, so the mountains around skip all of it
        if(ck>0.){
        float rd=mk.r*15.94,od=mk.g*15.94;float ax=abs(mk.a*255.-128.)/15.8;float wob=(n2.r+texture2D(uNoise,mat2(.829,.559,-.559,.829)*p/17.3).r-1.)*.8+(texture2D(uNoise,p/2.9).g-.5)*.35;
@@ -285,6 +289,31 @@ export function bakeShade(R,size){
 export function sunDir(hour,day=254){const r=Math.PI/180,lat=46.65*r,dec=23.44*r*Math.sin(2*Math.PI*(284+day)/365),B=2*Math.PI*(day-81)/364,eot=9.87*Math.sin(2*B)-7.53*Math.cos(B)-1.5*Math.sin(B);
   const st=hour-2+8.04/15+eot/60,ha=(st-12)*15*r,sy=Math.sin(lat)*Math.sin(dec)+Math.cos(lat)*Math.cos(dec)*Math.cos(ha),e=-Math.cos(dec)*Math.sin(ha),n=Math.cos(lat)*Math.sin(dec)-Math.sin(lat)*Math.cos(dec)*Math.cos(ha);
   return new V3(e,sy,-n).normalize()}
+/** Banks of cloud hanging in the valley below the Eiger and the Wetterhorn. Four are ray-marched once into a sheet when the light changes; each bank is then one quad that thins out where it meets the slope. */
+const BANKS=[[-4700,5150,1960,3600,520,0],[-2300,4700,1900,3300,480,1],[-300,4250,1850,2700,400,2],[-7000,5500,2030,3400,500,3],[2500,2500,1930,2000,330,1],[-3500,4200,1800,2400,300,2]];
+export class Banks{
+  constructor(R,size=768){this.R=R;this.rt=new THREE.WebGLRenderTarget(size,size,{depthBuffer:false,generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter,type:THREE.HalfFloatType});this.size=size;this.row=4;
+    this.m=new THREE.ShaderMaterial({uniforms:{uSun:U.uSun},vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:`varying vec2 u;uniform vec3 uSun;
+     float hs(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+     float ns(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(hs(i),hs(i+vec3(1,0,0)),f.x),mix(hs(i+vec3(0,1,0)),hs(i+vec3(1,1,0)),f.x),f.y),mix(mix(hs(i+vec3(0,0,1)),hs(i+vec3(1,0,1)),f.x),mix(hs(i+vec3(0,1,1)),hs(i+vec3(1,1,1)),f.x),f.y),f.z);}
+     // x -2.5..2.5 along the bank, y 0..1 up, z -.6...6 through it
+     float den(vec3 p,float k){float w=1.-pow(abs(p.x)/2.45,3.),top=.30+.55*ns(vec3(p.x*1.15+k*9.,k,2.))*w+.22*(ns(vec3(p.x*3.1+k*5.,p.z*2.,k))-.4),d=min(top-p.y,(p.y-.05)*2.2)-abs(p.z)*.42;
+       d+=(ns(p*vec3(2.6,3.4,2.6)+k*13.)-.5)*.34+(ns(p*7.3+k*3.)-.5)*.20+(ns(p*17.)-.5)*.10+(ns(p*39.)-.5)*.05+.05;d-=(1.-w)*.26;return clamp(d*6.5,0.,1.)*smoothstep(0.,.10,w)*smoothstep(0.,.08,p.y)*smoothstep(1.,.88,p.y);}
+     void main(){float r=floor(u.y*4.),v=fract(u.y*4.);vec3 L=normalize(vec3(-uSun.x,uSun.y,-uSun.z));float T=1.,c=0.;const float N=44.;float dt=1.3/N;
+       for(float i=0.;i<N;i++){vec3 p=vec3((u.x-.5)*5.,v,-.65+dt*(i+hs(vec3(u*911.,1.))));float q=den(p,r);if(q<.01)continue;float l=0.;for(float j=1.;j<6.;j++)l+=den(p+L*j*j*.016,r)*j;float k=exp(-q*dt*17.);c+=T*(1.-k)*(.78*exp(-l*.30)+.22*exp(-l*.07));T*=k;if(T<.02)break;}
+       gl_FragColor=vec4(c/max(1.-T,.01),1.-T,0.,1.);}`});
+    const g=new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(1,1,1,1));g.instanceCount=BANKS.length;g.setAttribute('aB',new THREE.InstancedBufferAttribute(new Float32Array(BANKS.flatMap(b=>[b[0],b[2],b[1],b[5]])),4));g.setAttribute('aS',new THREE.InstancedBufferAttribute(new Float32Array(BANKS.flatMap(b=>[b[3],b[4]])),2));
+    this.mesh=new THREE.Mesh(g,new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,uniforms:{tB:{value:this.rt.texture},uAmb:{value:new THREE.Color()},uLit:{value:new THREE.Color()},uOn:{value:1},...Object.fromEntries(['uSun','uSunCol','uFogA','uFogB','uHaze','uTime','uShR','uShade','uNoise','uMidH','uCoreH'].map(k=>[k,U[k]]))},
+      vertexShader:`attribute vec4 aB;attribute vec2 aS;varying vec3 vW;varying vec2 vU;varying float vF;uniform float uTime;
+       void main(){vec3 c=aB.xyz;c.x+=sin(uTime*.0021+aB.w*2.+c.x)*420.;vec3 to=cameraPosition-c;to.y=0.;float L=length(to);to/=max(L,1.);vec3 sd=vec3(to.z,0.,-to.x);vW=c+sd*position.x*aS.x+vec3(0.,position.y*aS.y,0.);vU=vec2(uv.x,(uv.y+aB.w)*.25);vF=smoothstep(900.,2000.,L);gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}`,
+      fragmentShader:FOGF.replace('uniform sampler2D uShade,uNoise;','uniform sampler2D uShade,uNoise,tB;uniform vec3 uAmb,uLit;uniform float uOn;varying vec2 vU;varying float vF;')+GH+`
+       void main(){vec2 t=texture2D(tB,vU).rg;float a=t.g*vF*uOn*smoothstep(-20.,150.,vW.y-hAt(vW.xz));if(a<.004)discard;vec3 c=uLit*t.r+uAmb*(.62+.38*fract(vU.y*4.));gl_FragColor=vec4(haze(c,vW),a);
+       #include <tonemapping_fragment>
+       #include <colorspace_fragment>
+       }`}));this.mesh.frustumCulled=false;this.mesh.renderOrder=12}
+  set(sky){this.row=0;const u=this.mesh.material.uniforms;u.uLit.value.copy(U.uSunCol.value).multiplyScalar(1.18);u.uAmb.value.copy(sky.hemi.color).lerp(new THREE.Color(.55,.60,.68),.5).multiplyScalar(.62)}
+  /** one bank per frame */
+  step(all){while(this.row<4){const h=this.size/4,rt=this.rt;rt.scissorTest=true;rt.scissor.set(0,this.row*h,this.size,h);rt.texture.generateMipmaps=this.row===3;blit(this.R,this.m,rt);if(++this.row===4)rt.scissorTest=false;if(!all)return}}}
 export class Sky{
   constructor(R,Q){this.R=R;this.w=Q.sky;const mk=()=>new THREE.WebGLRenderTarget(this.w,this.w/4,{type:THREE.HalfFloatType,depthBuffer:false,wrapS:THREE.RepeatWrapping});this.a=mk();this.b=mk();this.tiles=null;
     this.u={uSun:{value:new V3()},uSunCol:{value:new THREE.Color()},uZen:{value:new THREE.Color()},uHor:{value:new THREE.Color()},uGlow:{value:new THREE.Color()},uNoise:U.uNoise};

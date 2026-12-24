@@ -116,7 +116,8 @@ export class Grass{
          if(k>.02){float h=hAt(p);vec4 z=zones(p,h);float s=uHH*(.62+.55*aG.w*aG.w+.55*ns.r)*k*mix(.62,1.,smoothstep(2.4,4.2,rd))*(uRoad>0.?1.:z.x),w=gust(p);
           vec3 g=meadow(c,p,h,z,ns,aG.w);
           float y=h-.03+.12*step(dot(p-vec2(36.,-1904.),p-vec2(36.,-1904.)),420.)+.26*step(dot(p-vec2(52.,-1735.),p-vec2(52.,-1735.)),1000.)-1000.;
-          o0=vec4(floor(y),fract(y),hAt(p+vec2(1.,0.))-h,hAt(p+vec2(0.,1.))-h);o1=vec4(g,s);o2=vec4(w,b,terrainShade(vec3(p.x,h,p.y)));if(z.w<fract(aG.w*37.7)&&uBand.y<-1.)o1.a=0.;}}}`.replaceAll('texture2D(','texture('),
+          o0=vec4(floor(y),fract(y),hAt(p+vec2(1.,0.))-h,hAt(p+vec2(0.,1.))-h);o1=vec4(g,s);if(uBand.x>=8.&&uBand.w>60.){vec3 n=normalize(vec3(-o0.z,1.,-o0.w));b*=1.-smoothstep(.42,.70,dot(n,normalize(cameraPosition-vec3(p.x,h,p.y))));} // seen from above, the clump pictures would lie on the slope like scales
+          o2=vec4(w,b,terrainShade(vec3(p.x,h,p.y)));if(z.w<fract(aG.w*37.7)&&uBand.y<-1.)o1.a=0.;}}}`.replaceAll('texture2D(','texture('),
        fragmentShader:'precision highp float;flat in vec4 o0,o1,o2;layout(location=0) out vec4 a;layout(location=1) out vec4 b;layout(location=2) out vec4 c;void main(){a=o0;b=o1;c=o2;}'});
       const bake=new THREE.Scene(),bp=new THREE.Points(bg,bm);bp.frustumCulled=false;bake.add(bp);
       const card=key==='card',flower=key==='flower';if(card)u.tCard={value:T.turf};

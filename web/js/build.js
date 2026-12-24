@@ -16,13 +16,13 @@ export class Track{constructor(p){this.p=p;this.s=[0];for(let i=1;i<p.length;i++
   dir(s,o=new V3(),e=1){const a=this.at(s-e),b=this.at(s+e,o);return b.sub(a).normalize()}}
 
 export const paint=o=>std({vertexColors:true,roughness:.7,...o},{key:'paint'});
-export const LANE=2.7;
+export const LANE=2.7,PLAT=1062.2; // height of the platform in the valley station
 export function cableway(scene){
   const N=['Firstbahn Grindelwald-Bort','Firstbahn Bort-Grindel','Firstbahn Grindel-First'],A=W.cables[N[0]].slice().reverse(),B=W.cables[N[1]].slice().reverse(),D=W.cables[N[2]].slice().reverse();
   const nodes=[...A.map((p,i)=>({p,st:i===0?'Grindelwald':i===A.length-1?'Bort':0})),...B.slice(1).map((p,i,a)=>({p,st:i===a.length-1?'Schreckfeld':0})),...D.slice(1).map((p,i,a)=>({p,st:i===a.length-1?'First':0}))];
   // drop near-duplicate pylons, then raise tops until the rope clears ground and trees
   const n=nodes.filter((q,i)=>q.st||!nodes.some((o,j)=>(o.st&&Math.hypot(o.p[0]-q.p[0],o.p[1]-q.p[1])<34)||(j<i&&!o.st&&Math.hypot(o.p[0]-q.p[0],o.p[1]-q.p[1])<16)));
-  for(const q of n){q.g=height(q.p[0],q.p[1]);q.y=q.g+(q.st?5.4:13)}
+  for(const q of n){q.g=q.st==='Grindelwald'?PLAT-1.05:height(q.p[0],q.p[1]);q.y=q.g+(q.st?5.4:13)}
   const sag=l=>l*l*.00016;for(let it=0;it<30;it++)for(let i=0;i<n.length-1;i++){const a=n[i],b=n[i+1],l=Math.hypot(a.p[0]-b.p[0],a.p[1]-b.p[1]);let need=0;for(let k=1;k<20;k++){const t=k/20,x=a.p[0]+(b.p[0]-a.p[0])*t,z=a.p[1]+(b.p[1]-a.p[1])*t,y=a.y+(b.y-a.y)*t-4*sag(l)*t*(1-t),lim=Math.min(t*l,(1-t)*l)<30&&(a.st||b.st)?5:9.5;need=Math.max(need,height(x,z)+lim-y)}if(need>0){if(!a.st)a.y+=need*.6;if(!b.st)b.y+=need*.6}}
   const pts=[];n.forEach((a,i)=>{const b=n[i+1];if(!b){pts.push(v3(a.p[0],a.y,a.p[1]));return}const l=Math.hypot(a.p[0]-b.p[0],a.p[1]-b.p[1]),m=Math.max(2,Math.round(l/8));for(let k=0;k<m;k++){const t=k/m;pts.push(v3(a.p[0]+(b.p[0]-a.p[0])*t,a.y+(b.y-a.y)*t-4*sag(l)*t*(1-t),a.p[1]+(b.p[1]-a.p[1])*t))}});
   const line=new Track(pts),side=(s,k)=>{const p=line.at(s),d=line.dir(s,new V3(),6);return p.add(v3(-d.z,0,d.x).normalize().multiplyScalar(k*LANE))};
@@ -34,12 +34,12 @@ export function cableway(scene){
   n.forEach((q,i)=>{const x=q.p[0],z=q.p[1],pr=n[Math.max(0,i-1)].p,nx=n[Math.min(n.length-1,i+1)].p,yaw=Math.atan2(nx[0]-pr[0],nx[1]-pr[1]);const T=new THREE.Matrix4().makeRotationY(yaw).setPosition(x,0,z);
     // arclength of node
     let best=1e9;for(let s=sAcc;s<line.len+1;s+=2){const p=line.at(s),d=Math.hypot(p.x-x,p.z-z);if(d<best){best=d;sAcc=s}else if(d>best+40)break}q.s=sAcc;
-    if(q.st){stations.push({name:q.st,x,z,y:q.g,s:sAcc,yaw,r:26});return}
+    if(q.st){stations.push({name:q.st,x,z,y:q.g,s:sAcc,yaw,r:q.st==='Grindelwald'?0:26});return}
     pyl.push({T:new THREE.Matrix4().makeRotationY(yaw).setPosition(x,q.y,z),h:q.y-.9-q.g,x,z,g:q.g,yaw})});
   const I=(list,pairs,cb,far)=>{for(const[g,m]of pairs){const o=new THREE.InstancedMesh(g,m,list.length);list.forEach((p,i)=>o.setMatrixAt(i,cb(p)));o.castShadow=o.receiveShadow=true;o.computeBoundingSphere();if(far&&m.name!=='galv'&&m.name!=='concrete'){o.userData.range=far;cull.push(o)}scene.add(o)}};
   for(let i=0;i<pyl.length;i+=6){const L=pyl.slice(i,i+6);I(L,parts('pylon','head'),p=>p.T,650);for(const[n,h0,f]of[['shaft12',12,p=>p.h<15.5],['shaft20',20,p=>p.h>=15.5]]){const S=L.filter(f);if(S.length)I(S,parts('pylon',n),p=>new THREE.Matrix4().makeRotationY(p.yaw).scale(v3(1,p.h/h0,1)).setPosition(p.x,p.g,p.z))}}
   // stations: timber hall on a concrete base that follows the slope
-  const plain=stations.filter(s=>s.name!=='First'); // First has its own surveyed buildings
+  const plain=stations.filter(s=>s.name!=='First'&&s.name!=='Grindelwald'); // these two have their own surveyed buildings
   I(plain,parts('station','station'),s=>new THREE.Matrix4().makeRotationY(s.yaw).setPosition(s.x,s.y,s.z));
   for(const s of plain){const T=new THREE.Matrix4().makeRotationY(s.yaw).setPosition(s.x,s.y,s.z),L=26,w=13;const low=Math.min(...[-1,1].flatMap(a=>[-1,1].map(b=>{const p=v3(a*w/2,0,b*L/2).applyMatrix4(T);return height(p.x,p.z)})))-s.y;
     const m=new THREE.Mesh(merge([box(w+.2,1.6-low,L+.2,0,.62-(1.6-low)/2,0,0x99978f)].map(v=>v.applyMatrix4(T))),paint());m.castShadow=m.receiveShadow=true;scene.add(m);
@@ -89,14 +89,14 @@ export function fences(scene){const M4=new THREE.Matrix4(),add=(g,mat,range)=>{c
   const c=document.createElement('canvas');c.width=c.height=64;{const q=c.getContext('2d');q.strokeStyle='#ff6a1c';q.lineWidth=9;for(const o of[0,32,64]){q.beginPath();q.moveTo(o,0);q.lineTo(o,64);q.moveTo(0,o);q.lineTo(64,o);q.stroke()}}const nt=new THREE.CanvasTexture(c);nt.colorSpace=THREE.SRGBColorSpace;nt.wrapS=nt.wrapT=THREE.RepeatWrapping;nt.anisotropy=8;
   const net=lam({map:nt,side:2,alphaTest:.35},{key:'net'});
   for(const n of['cart','bike']){const R=W.routes[n],N=R.x.length,gd=guard[n]=new Uint8Array(N),nr=(i,s)=>{const a=Math.max(0,i-1),b=Math.min(N-1,i+1),dx=R.x[b]-R.x[a],dz=R.z[b]-R.z[a],l=Math.hypot(dx,dz)||1;return[-dz/l*s,dx/l*s]},
-      at=(i,s,o=FENCE)=>{const[a,b]=nr(i,s);return[R.x[i]+a*o,R.z[i]+b*o]},free=(i,s)=>{const[x,z]=at(i,s),k=(Math.round((z+3000)/2.5)*1601+Math.round((x+2000)/2.5))*4;return roadDist(x,z)>FENCE-.5&&W.mask[k+1]>16*2.8&&!R.lim.some(q=>q[1]===s&&Math.abs(q[0]-i)<4)},mark=(a,b,s)=>{for(let k=a-1;k<=b+1;k++)gd[k]|=s>0?2:1};
+      at=(i,s,o=FENCE+(R.ex?R.ex[i]:0))=>{const[a,b]=nr(i,s);return[R.x[i]+a*o,R.z[i]+b*o]},free=(i,s)=>{const[x,z]=at(i,s),k=(Math.round((z+3000)/2.5)*1601+Math.round((x+2000)/2.5))*4;return roadDist(x,z)>FENCE-.5&&W.mask[k+1]>16*2.8&&!R.lim.some(q=>q[1]===s&&Math.abs(q[0]-i)<4)},mark=(a,b,s)=>{for(let k=a-1;k<=b+1;k++)gd[k]|=s>0?2:1};
     if(n==='cart'){for(const s of[1,-1])mark(1,13,s)}
     if(n==='bike'){const g=[];let k=0;for(let i=620;i<N-330;k++){const len=24+(k*37%5)*9,s=k%2?1:-1,both=k%3===1;for(const S of both?[1,-1]:[s]){let p=null,pi=0;for(let q=i;q<=i+len;q+=4){if(!free(q,S)){p=null;continue}const[x,z]=at(q,S),y=height(x,z),h=.92+(q*7%5)*.03,tilt=((q*13)%7-3)*.012;g.push(bar(v3(x,y-.3,z),v3(x+tilt,y+h,z+tilt*.7),.021,q%3?0x9a8f7e:0x7a5b3e,5),bar(v3(x+tilt,y+h-.13,z+tilt*.7),v3(x+tilt,y+h-.07,z+tilt*.7),.034,0x1d1d1d,5));const t=v3(x+tilt,y+h-.1,z+tilt*.7);if(p){g.push(bar(p,t,.0055,0xe8e3c8,3));mark(pi,q,S)}p=t;pi=q}}i+=len+18+(k*53%7)*11;if(g.length>420){add(merge(g),paint(),260);g.length=0}}if(g.length)add(merge(g),paint(),260)}
     else{const kap=i=>{const a=nr(i-3,1),b=nr(i+3,1);return a[0]*b[1]-a[1]*b[0]};
       for(const s0 of[34,488,640,826]){let i=s0;for(let k=s0-26;k<=s0+26;k++)if(k>8&&Math.abs(kap(k))>Math.abs(kap(i)))i=k;const lo=s=>{const[x,z]=at(i,s,9);return height(x,z)},S=lo(1)<lo(-1)?1:-1,P=[],g=[];for(let q=i-4;q<=i+4;q++){const[x,z]=at(q,S,FENCE+.02);if(roadDist(x,z)<FENCE-.7)continue;P.push(v3(x,height(x,z),z));mark(q,q,S)}if(P.length<4)continue;
         const p=[],u=[],ix=[];let L=0;P.forEach((a,q)=>{if(q)L+=a.distanceTo(P[q-1]);p.push(a.x,a.y-.1,a.z,a.x,a.y+1.25,a.z);u.push(L*7,0,L*7,9);if(q){const b=q*2;ix.push(b-2,b,b+1,b-2,b+1,b-1);g.push(bar(P[q-1].clone().setY(P[q-1].y+1.28),a.clone().setY(a.y+1.28),.105,0xf2701d,9))}if(q%2===0||q===P.length-1)g.push(bar(a.clone().setY(a.y-.4),a.clone().setY(a.y+1.34),.035,0xb9bdbf,7))});
         const G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.Float32BufferAttribute(p,3));G.setAttribute('uv',new THREE.Float32BufferAttribute(u,2));G.setIndex(ix);G.computeVertexNormals();add(G,net,500);add(merge(g),paint(),600)}}
-    edge[n]=[1,2].map(b=>{const a=new Float32Array(N);for(let i=0;i<N;i++)a[i]=[0,1,-1,2,-2,3,-3].some(k=>gd[i+k]&b)?FENCE-.16:4.3;for(const[i,s,m]of R.lim)if((s>0?2:1)===b)for(let k=Math.max(0,i-2);k<=Math.min(N-1,i+2);k++)a[k]=Math.min(a[k],Math.max(1.1,m-.35));
+    const ex=R.ex;edge[n]=[1,2].map(b=>{const a=new Float32Array(N);for(let i=0;i<N;i++)a[i]=([0,1,-1,2,-2,3,-3].some(k=>gd[i+k]&b)?FENCE-.16:4.3)+(ex?ex[i]:0);for(const[i,s,m]of R.lim)if((s>0?2:1)===b)for(let k=Math.max(0,i-2);k<=Math.min(N-1,i+2);k++)a[k]=Math.min(a[k],Math.max(1.1,m-.35));
       for(let i=1;i<N;i++)a[i]=Math.min(a[i],a[i-1]+.10);for(let i=N-2;i>=0;i--)a[i]=Math.min(a[i],a[i+1]+.10);return a})}}
 
 /** Schreckfeld, where the carts are handed out: a row of parked carts along the bank, the folded blue parasol and the bench with helmets */

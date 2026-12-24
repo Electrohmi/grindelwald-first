@@ -38,10 +38,13 @@ def one(a):
     if top-lo<1.2: return None
     # outer walls by plane; walls between two parts of one house are dropped
     P=collections.defaultdict(list);cx,cz=F.centroid.x,F.centroid.y
+    RT=np.stack([t[:3] for t in s['R']]);e1,e2=RT[:,1]-RT[:,0],RT[:,2]-RT[:,0];dt=e1[:,0]*e2[:,1]-e1[:,1]*e2[:,0];dt[abs(dt)<1e-6]=1e9
+    def over(q): # highest roof above a point: a tower standing on a lower wing keeps its walls
+        d=q-RT[:,0,:2];u=(d[:,0]*e2[:,1]-d[:,1]*e2[:,0])/dt;v=(e1[:,0]*d[:,1]-e1[:,1]*d[:,0])/dt;k=(u>-.01)&(v>-.01)&(u+v<1.01);return (RT[k,0,2]+u[k]*e1[k,2]+v[k]*e2[k,2]).max() if k.any() else 1e9
     for t in s['W']:
         n=np.cross(t[1]-t[0],t[2]-t[0]);l=math.hypot(n[0],n[1]);A=np.linalg.norm(n)
         if A<.02 or l<.5*A: continue
-        n=n[:2]/l;c=t[:,:2].mean(0);out=lambda d:not F.contains(Point(*(c+n*d)))
+        n=n[:2]/l;c=t[:,:2].mean(0);mid=(t[:,2].min()+t[:,2].max())/2;out=lambda d:not F.contains(Point(*(c+n*d))) or over(c+n*d)<mid-.2
         a,b=out(.35),out(-.35)
         if not a and not b: continue
         if not a: n=-n;a,b=b,a

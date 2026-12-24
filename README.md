@@ -9,6 +9,8 @@
 - `tools/fetch_dem.py`, `fetch_vec.py`, `fetch_img.py`: swisstopo 원본 내려받기 (먼 산 Mapzen 타일과 Poly Haven 질감은 별도)
 - `tools/houses.py RAW OUT`: swissBUILDINGS3D 3.0의 실제 벽·지붕 폴리곤을 `houses.json`으로 변환 (창문·발코니·장작은 벽 면에 맞춰 생성). `build.py`보다 먼저, 매번 새로 실행
 - `tools/build.py RAW OUT cover|world|all|heights`: 지형, 도로, 나무, 노선을 `web/data`로 변환 (`cover` 먼저)
+- `tools/terminal.py RAW OUT.glb`: 그린델발트 계곡역. swissBUILDINGS3D의 벽·지붕에 정면(간판, 창, 꽃 상자, 계단, 매표소, 깃발)과 승강장 내부를 더해 `terminal.json`으로. 정면 그림판은 게임 화면(`tools/img/terminal_panels.jpg`)
+- 트로티바이크 코스는 Klusi 아래에서 Obere Gletscherstrasse → Dorfstrasse → 역 앞 경사로로 이어짐 (2022년 현장 기록 기준). `build.py`의 `ex`가 차도 구간의 추가 폭, `web/js/village.js`가 보도·횡단보도·노면 표시·대여점
 - `tools/vehicles.py`, `cable.py`, `human.py` (공용 `bl.py`): Blender 5.3으로 카트·트로티바이크·곤돌라·철탑·역·플라이어·사람을 만들어 GLB로 내보내기. `gltfpack -kn -km` (곤돌라·철탑·역은 `-kv -noq` 추가)로 압축해 `web/models`에 둠
 - `tools/cliff.py`: 클리프 워크 노선과 암벽을 swissTLM3D 선형과 0.5 m 표면 모델에서 생성 (`data/cliff.json`). `tools/gait.py`: CMU 모션 캡처(07_01, 35_22)를 걷기·달리기 데이터로 변환 (`data/gait.json`)
 - `tools/summit.py`: 피르스트 정상 건물 (`models/summit.json`). 지붕과 벽은 swissBUILDINGS3D 3.0 실측 폴리곤, 테라스와 파라솔 위치는 10 cm 항공사진, 외장은 사진 참고. 곤돌라 역 외장은 추정. 원자료 `RAW/summit.pkl`, `RAW/dtm05/`(swissALTI3D 0.5 m)

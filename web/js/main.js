@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {V3,U,W,load,tex,height,ground,shore,gravel,roadDist,paved,Terrain,farRing,bakeShade,Sky,sunDir} from './world.js';
 import {Trees,Grass,rocks,cullProps} from './veg.js';
 import {houses} from './houses.js';
+import {valley} from './village.js';
 import {cableway,zipline,gliderLine,fences,cartStart,signpost,Track,cabin,v3,guard,edge,FENCE} from './build.js';
 import {loadModels,reflect,Rider,Cart,Bike,Harness,Eagle,ANKLE,onBar,MODELS} from './models.js';
 import {cliffLod,cliffWalk,walkCam,terraceCam} from './cliff.js';
@@ -45,8 +46,10 @@ const pos=new V3(),fwd=new V3(0,0,1),tmp=new V3(),was=new V3(),tmp2=new V3(),cp=
 
 class Road{constructor(n){const r=W.routes[n];this.r=r;this.n=n;this.T=new Track(r.x.map((x,i)=>v3(x,r.y[i],r.z[i])));this.len=this.T.len;const N=this.r.x.length;this.k=new Float32Array(N);
     const h=i=>{i=Math.max(1,Math.min(N-2,i));return Math.atan2(r.x[i+1]-r.x[i-1],r.z[i+1]-r.z[i-1])};for(let i=0;i<N;i++){let d=h(i+2)-h(i-2);while(d>Math.PI)d-=6.28318;while(d<-Math.PI)d+=6.28318;this.k[i]=d/8}}
+  /** how much wider than the plain lane the road is here, on each side */
+  extra(s){const e=this.r.ex;return e?e[Math.max(0,Math.min(e.length-1,Math.round(s/this.len*(e.length-1))))]:0}
   curv(s){const f=Math.max(0,Math.min(this.k.length-1.01,s/this.len*(this.k.length-1))),i=f|0;return this.k[i]+(this.k[i+1]-this.k[i])*(f-i)}
-  place(s,d,o){this.T.at(s,o);this.T.dir(s,tmp2,3);const l=Math.hypot(tmp2.x,tmp2.z)||1;const nx=tmp2.z/l,nz=-tmp2.x/l;o.x+=nx*d;o.z+=nz*d;const a=Math.abs(d);if(a>2.2){const k=Math.min(1,(a-2.2)/1.2);o.y=o.y*(1-k)+height(o.x,o.z)*k}return Math.atan2(tmp2.x,tmp2.z)}}
+  place(s,d,o){this.T.at(s,o);this.T.dir(s,tmp2,3);const l=Math.hypot(tmp2.x,tmp2.z)||1;const nx=tmp2.z/l,nz=-tmp2.x/l;o.x+=nx*d;o.z+=nz*d;const a=Math.abs(d)-this.extra(s)*1.6;if(a>2.2){const k=Math.min(1,(a-2.2)/1.2);o.y=o.y*(1-k)+height(o.x,o.z)*k}return Math.atan2(tmp2.x,tmp2.z)}}
 
 const SHORT={ko:'클리프 워크 숏패스',en:'First Cliff Walk',from:'식당 테라스',to:'전망대',hint:'테라스 난간이 열린 곳으로 나가면 바로 전망 데크예요'};
 // places reached on foot, besides the cliff walk itself
@@ -94,7 +97,7 @@ function drive(dt,rd,o){const T=rd.T,man=Math.max(-1,Math.min(1,key.l-key.r+(key
   st.max=Math.max(st.max,st.v);if(!st.done)st.t+=dt;
   onRoad(rd);if(st.s>=rd.len-6||(st.s>rd.len-12&&st.v<.4))finish()}
 /** position, heading and slope that follow from where the vehicle is on the road */
-function onRoad(rd){const off=Math.abs(st.d)>2.45,h=rd.place(st.s,st.d,pos);st.head=h+st.psi;fwd.set(Math.sin(st.head),0,Math.cos(st.head));
+function onRoad(rd){const off=Math.abs(st.d)>2.45+rd.extra(st.s),h=rd.place(st.s,st.d,pos);st.head=h+st.psi;fwd.set(Math.sin(st.head),0,Math.cos(st.head));
   const e=.75,y1=rd.place(st.s+e,st.d,tmp)&&tmp.y||0;rd.place(st.s-e,st.d,look);st.grade=Math.atan2(y1-look.y,2*e);
   const rough=(off?.030:paved(pos.x,pos.z)?.0035:.007)*Math.min(1,st.v/7),q=st.s*2.3;st.bump=rough*(Math.sin(q)+.6*Math.sin(q*2.7+1)+.5*Math.sin(q*5.1))}
 /** the tape runs backwards while the button is held; the clock keeps going, so a record stays a fair one */
@@ -337,8 +340,8 @@ async function boot(){try{
   $('#load p').textContent='나무와 집을 세우는 중';await new Promise(r=>setTimeout(r,30));
   terrain=new Terrain(Q,T);const ring=farRing();mirror.push(terrain.mesh,ring,sky.mesh);scene.add(terrain.mesh,ring,sky.mesh,sky.sun,sky.sun.target,sky.hemi);
   const L=sky.sun;L.castShadow=true;L.shadow.mapSize.set(Q.shadow,Q.shadow);L.shadow.bias=-.00006;L.shadow.normalBias=.035;L.shadow.radius=1.3;shadowRange();
-  cable=cableway(scene);walkT=cliffWalk(scene,T,Q);zip=zipline(scene);glide=gliderLine(scene);houses(scene,[...cable.stations,{x:185,z:-1742,r:14},{x:915,z:-1650,r:14},{x:187.5,z:-1725.6,r:12},{x:878,z:-1612,r:14},{x:69.7,z:-1780.3,r:9},{x:114.6,z:-1789.8,r:9},{x:143,z:-1914.4,r:9},{x:-2149.4,z:-2755.1,r:8}]);{const m=MODELS.summit;m.position.set(75,2165,-1785);m.updateMatrixWorld(true);scene.add(m)}fences(scene);cartStart(scene);lakes=new Lakes(R,scene,Q,terrain,sky);spots.lake=lakeWalk();spots.view=firstView(scene);{const h=shelter(scene);buildBenches(scene);mirror.push(h)}rocks(scene,T,NAT);herd=new Cows(scene,COW,T.cow);
-  for(const k of['cart','bike']){roads[k]=new Road(k);const r=roads[k];for(let km=500;km<r.len;km+=500){r.place(km,3.1,tmp);signpost(scene,tmp.x,tmp.z,r.T.dir(km,tmp2).x?Math.atan2(-tmp2.x,-tmp2.z):0,k==='cart'?'Bort':'Grindelwald',`${k==='cart'?'Mountain Cart':'Trottibike'} · ${((r.len-km)/1000).toFixed(1)} km`,{bg:'#b3202a',ink:'#fff'})}}
+  cable=cableway(scene);walkT=cliffWalk(scene,T,Q);zip=zipline(scene);glide=gliderLine(scene);valley(scene);houses(scene,[...cable.stations,{x:-811,z:2069,r:3},{x:185,z:-1742,r:14},{x:915,z:-1650,r:14},{x:187.5,z:-1725.6,r:12},{x:878,z:-1612,r:14},{x:69.7,z:-1780.3,r:9},{x:114.6,z:-1789.8,r:9},{x:143,z:-1914.4,r:9},{x:-2149.4,z:-2755.1,r:8}]);{const m=MODELS.summit;m.position.set(75,2165,-1785);m.updateMatrixWorld(true);scene.add(m)}fences(scene);cartStart(scene);lakes=new Lakes(R,scene,Q,terrain,sky);spots.lake=lakeWalk();spots.view=firstView(scene);{const h=shelter(scene);buildBenches(scene);mirror.push(h)}rocks(scene,T,NAT);herd=new Cows(scene,COW,T.cow);
+  for(const k of['cart','bike']){roads[k]=new Road(k);const r=roads[k];for(let km=500;km<r.len;km+=500){r.place(km,3.1+r.extra(km)*2.4,tmp);signpost(scene,tmp.x,tmp.z,r.T.dir(km,tmp2).x?Math.atan2(-tmp2.x,-tmp2.z):0,k==='cart'?'Bort':'Grindelwald',`${k==='cart'?'Mountain Cart':'Trottibike'} · ${((r.len-km)/1000).toFixed(1)} km`,{bg:'#b3202a',ink:'#fff'})}}
   await new Promise(r=>setTimeout(r,10));trees=new Trees(R,scene,Q,T);grass=new Grass(scene,Q,NAT,T);
   hiker=new Rider();mirror.push(hiker.root);cart=new Cart();bike=new Bike();harness=new Harness();eagle=new Eagle();scene.add(eagle.root);myCabin=new THREE.Group();myCabin.add(cabin());scene.add(cart.root,bike.root,harness.root,myCabin);[cart,bike,harness,eagle].forEach(o=>o.root.visible=false);myCabin.visible=false;
   setHour(P.has('h')?+P.get('h'):hour,true);titleCam();ready=true;hiker.gear(false);scene.add(hiker.root);hiker.pose('stand');walkT.at(walkT.len-9,hiker.root.position);hiker.root.rotation.y=2.4;

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import {GLTFLoader} from '../lib/loaders/GLTFLoader.js';
 import {V3,env} from './world.js';
 export const MODELS={};const shiny=[];
-const FILES=['hiker','cart','bike','cabin','pylon','station','flyer','glider','summit','glide_station'];
+const FILES=['hiker','cart','bike','cabin','pylon','station','flyer','glider','summit','glide_station','terminal'];
 export async function loadModels(prog){const L=new GLTFLoader().register(p=>{p.textureLoader=new THREE.TextureLoader(p.options.manager);return{name:'plain-images'}}); // no fetch of blob: addresses
   const trees=fetch('models/tree.json').then(r=>{if(!r.ok)throw new Error('tree');return r.json()}).then(j=>{for(const k in j)MODELS['tree_'+k]=spruce(j[k])});
   await Promise.all(FILES.map(async f=>{const r=await fetch(`models/${f}.json`);if(!r.ok)throw new Error(f);const t=atob((await r.json()).glb),u=new Uint8Array(t.length);for(let i=0;i<t.length;i++)u[i]=t.charCodeAt(i);const b=u.buffer;prog&&prog({bytes:b.byteLength});const g=await L.parseAsync(b,'');const seen=new Map();

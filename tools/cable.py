@@ -3,51 +3,86 @@ import sys,os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); fr
 out,which,shot=sys.argv[1:4]; reset()
 NAVY=mat('navy',0x0e1c38,.22,.25); ALU=mat('alu',0xb9c0c4,.38,.7); GAL=mat('galv',0x8b9496,.55,.55); BK=mat('black',0x16181b,.6); FL=mat('floor',0x3a3f45,.8); BEN=mat('bench',0x59636d,.75); LIN=mat('liner',0xb6bcc0,.6); YE=mat('yellow',0xf0b41c,.5); GL=mat('glass',0x7f9fae,.06,.0,.17); RB=mat('rubber',0x1b1b1c,.9)
 F=-4.35 # floor height below the rope
+def plate(): # chequer plate, 32 cm square
+    import numpy as np,tempfile; from PIL import Image
+    n=256; y,x=np.mgrid[0:n,0:n]/n; a=np.full((n,n),.66)
+    for k in range(8):
+        for l in range(8):
+            for o in(-1,0,1):
+                for q in(-1,0,1):
+                    u,v=(x-(k+.5)/8-o)*8,(y-(l+.5)/8-q)*8; s=1 if (k+l)%2 else -1; p,w=(u+s*v)*.7071,(v-s*u)*.7071; d=(p/.50)**2+(w/.15)**2; a=np.where(d<1,.80+.16*(w/.15),np.where(d<1.5,.50,a))
+    f=os.path.join(tempfile.gettempdir(),'chequer.jpg'); Image.fromarray((np.clip(np.stack([a,a*1.005,a*1.01],-1),0,1)*255).astype('u1')).save(f,quality=90)
+    m=mat('plate',0xc4c8ca,.42,.55); t=m.node_tree; i=t.nodes.new('ShaderNodeTexImage'); i.image=bpy.data.images.load(f); t.links.new(i.outputs[0],t.nodes['Principled BSDF'].inputs['Base Color']); return m
 def cab(lo=False):
+    """as photographed in the valley station: bare aluminium, chequer plate below a dark belt, smoked glass, black corner caps, double doors with ski baskets"""
+    SIL=mat('silver',0xc3c7c9,.36,.6); PL=plate() if not lo else mat('platefar',0xa9adaf,.45,.55); BELT=mat('belt',0x53585c,.5,.4)
     NU,NV=(64,26) if not lo else (24,9); y0,y1=F-.16,F+2.06; hx,hz=.92,1.0
-    pr=[(0,.70),(.06,.80),(.16,.90),(.30,.975),(.42,1.0),(.55,.985),(.70,.93),(.84,.845),(.94,.75),(1,.60)]
+    pr=[(0,.76),(.06,.84),(.16,.91),(.30,.975),(.42,1.0),(.55,.985),(.70,.94),(.84,.87),(.94,.80),(1,.70)]
     def w(v):
         i=max(j for j in range(len(pr)-1) if pr[j][0]<=v+1e-9); t=(v-pr[i][0])/(pr[i+1][0]-pr[i][0]); t=t*t*(3-2*t)*.35+t*.65; return pr[i][1]*(1-t)+pr[i+1][1]*t
     def pt(u,v,g=1.):
-        a=u*2*math.pi+math.pi/4; se=lambda t:math.copysign(abs(t)**.40,t); k=w(v); return (hx*k*g*se(math.cos(a)),y0+(y1-y0)*v,hz*(.45*k+.55*(.90+.10*k))*g*se(math.sin(a)))
-    bm=bmesh.new(); V=[[bm.verts.new(P(*pt(u/NU,v/(NV-1)))) for v in range(NV)] for u in range(NU)]; me=bpy.data.meshes.new('s')
+        a=u*2*math.pi+math.pi/4; se=lambda t:math.copysign(abs(t)**.34,t); k=w(v); return (hx*k*g*se(math.cos(a)),y0+(y1-y0)*v,hz*(.45*k+.55*(.90+.10*k))*g*se(math.sin(a)))
+    me=bpy.data.meshes.new('s'); bm=bmesh.new(); V=[[bm.verts.new(P(*pt(u/NU,v/(NV-1)))) for v in range(NV)] for u in range(NU)]; uv=bm.loops.layers.uv.new('UV')
     for u in range(NU):
-        for v in range(NV-1): bm.faces.new([V[(u+1)%NU][v],V[u][v],V[u][v+1],V[(u+1)%NU][v+1]])
-    me.materials.append(NAVY); me.materials.append(GL); bm.faces.ensure_lookup_table()
+        for v in range(NV-1):
+            f=bm.faces.new([V[(u+1)%NU][v],V[u][v],V[u][v+1],V[(u+1)%NU][v+1]])
+            for l,(a,b) in zip(f.loops,((u+1,v),(u,v),(u,v+1),(u+1,v+1))): l[uv].uv=(a/NU*7.2/.32,b/(NV-1)*2.22/.32)
+    B0,B1,TP=.365,.425,.865
     if not lo:
-        for co,no in [((s*.66,0,0),(1,0,0)) for s in(1,-1)]+[((0,s*.74,0),(0,1,0)) for s in(1,-1)]+[((0,0,y0+(y1-y0)*t),(0,0,1)) for t in(.17,.40,.86,.87)]: bmesh.ops.bisect_plane(bm,geom=bm.verts[:]+bm.edges[:]+bm.faces[:],plane_co=co,plane_no=no)
-    # windows: door sides (left/right) reach low, end windows start above the bench backs
+        for co,no in [((s*.70,0,0),(1,0,0)) for s in(1,-1)]+[((0,s*q,0),(0,1,0)) for s in(1,-1) for q in(.66,.07)]+[((0,0,y0+(y1-y0)*t),(0,0,1)) for t in(B0,B1,TP)]: bmesh.ops.bisect_plane(bm,geom=bm.verts[:]+bm.edges[:]+bm.faces[:],plane_co=co,plane_no=no)
     for f in bm.faces:
         c=f.calc_center_median(); x,y,z=c.x,c.z,-c.y; v=(y-y0)/(y1-y0); side=abs(x)/hx>abs(z)/hz
-        if side: win=.17<v<.87 and abs(z)<.74 
-        else: win=.40<v<.86 and abs(x)<.66
-        f.material_index=1 if win else 0
-    bm.normal_update(); fr=bm.copy(); bmesh.ops.delete(fr,geom=[f for f in fr.faces if f.material_index==1],context='FACES'); bmesh.ops.delete(bm,geom=[f for f in bm.faces if f.material_index==0],context='FACES')
-    a=bpy.data.meshes.new('frame'); fr.to_mesh(a); a.materials.append(NAVY); a.materials.append(LIN); a.materials.append(BK); g=bpy.data.meshes.new('gl'); bm.to_mesh(g); g.materials.append(GL)
+        if side: win=B0<v<TP and .07<abs(z)<.66
+        else: win=B1<v<TP and abs(x)<.70
+        f.material_index=9 if win else 2 if B0<v<B1 and not side else 1 if v<B0 and(not side or .07<abs(z)<.66) else 0
+    bm.normal_update(); fr=bm.copy(); bmesh.ops.delete(fr,geom=[f for f in fr.faces if f.material_index==9],context='FACES'); bmesh.ops.delete(bm,geom=[f for f in bm.faces if f.material_index!=9],context='FACES')
+    a=bpy.data.meshes.new('frame'); fr.to_mesh(a); [a.materials.append(m) for m in((SIL,PL,BELT,LIN,LIN,LIN,BK) if not lo else (SIL,PL,BELT))]; g=bpy.data.meshes.new('gl'); bm.to_mesh(g); g.materials.append(GL)
     for p in g.polygons: p.material_index=0
     fo=obj(a,None); go=obj(g,None)
     if not lo:
-        s=fo.modifiers.new('s','SOLIDIFY'); s.thickness=.045; s.offset=-1; s.material_offset=1; s.material_offset_rim=2; fo=apply(fo)
+        s=fo.modifiers.new('s','SOLIDIFY'); s.thickness=.045; s.offset=-1; s.material_offset=3; s.material_offset_rim=6; fo=apply(fo)
     smooth(fo,50); smooth(go,80); body=[fo]
     if lo:
-        body+=[box(1.2,.05,1.3,0,F-.02,0,FL,0),box(1.4,.10,.40,0,F+.45,.62,BEN,0),box(1.4,.10,.40,0,F+.45,-.62,BEN,0),box(1.45,.02,1.5,0,F+2.045,0,NAVY,0)]
+        body+=[box(1.2,.05,1.3,0,F-.02,0,FL,0),box(1.4,.10,.40,0,F+.45,.62,BEN,0),box(1.4,.10,.40,0,F+.45,-.62,BEN,0),box(1.45,.02,1.5,0,F+2.045,0,SIL,0)]+[box(.10,.36,.34,s*.93,F+.02,z,GAL,0) for s in(1,-1) for z in(-.34,.34)]
         body+=[tube([(0,F+2.05,0),(0,F+2.45,0),(.34,F+2.75,0),(.34,F+3.55,0),(.05,F+4.05,0),(0,-.10,0)],.045,GAL,2,1),box(.22,.26,.80,0,-.05,0,BK,0),box(1.1,.07,.10,0,F+2.14,0,GAL,0)]
         return group('cabin_lo',body),group('glass_lo',[go])
+    # where the skin lies on the door side and on the ends
+    def on(s,z,v,side=True): # point on the skin at height share v
+        lo_,hi_=0.,.5
+        a0=(0 if s>0 else math.pi) if side else (math.pi/2 if s>0 else -math.pi/2); k=min(((abs((q[2] if side else q[0])-z),q) for q in(pt((a0+t*.012-math.pi/4)/(2*math.pi),v,1.004) for t in range(-62,63))),key=lambda e:e[0])[1]; return k
     # floor, ceiling, benches with rounded cushions, hand rails
-    body+=[box(1.50,.05,1.62,0,F-.025,0,FL,.02),box(1.16,.03,1.34,0,F+1.985,0,LIN,.01),box(1.24,.05,1.40,0,F+2.05,0,NAVY,.02)]
+    body+=[box(1.50,.05,1.62,0,F-.025,0,mat('floorplate',0x8d9294,.5,.5),.02),box(1.16,.03,1.34,0,F+1.985,0,LIN,.01),box(1.36,.05,1.52,0,F+2.05,0,SIL,.02)]
     for s in(1,-1):
         body+=[box(1.36,.09,.40,0,F+.44,s*.64,BEN,.035,seg=4),box(1.32,.34,.06,0,F+.68,s*.855,BEN,.028,rx=s*.10,seg=4),box(1.30,.36,.05,0,F+.20,s*.52,LIN,.01),bar((-.55,F+1.93,s*.42),(.55,F+1.93,s*.42),.012,ALU)]
         for x in(-.225,.225): body.append(box(.008,.012,.36,x,F+.488,s*.64,BK,0))
-        # sliding door: seam, gaskets, guide rail, step, handle
-        body+=[tube([tuple(pt((.125 if s>0 else .625)*0+(0 if 0 else (.875 if s>0 else .375)),.13+.78*i/12,1.004)) for i in range(13)],.007,BK,2,1),tube([(s*.66,F-.03,-.80),(s*.70,F-.03,0),(s*.66,F-.03,.80)],.014,ALU,6,2),box(.10,.025,1.05,s*.70,F-.10,0,GAL,.006),tube([(s*.80,F+1.90,-.80),(s*.845,F+1.905,0),(s*.80,F+1.90,.80)],.013,ALU,6,2)]
-        for z in(-.09,.09): body.append(tube([(s*.945,F+.95,z),(s*.965,F+1.05,z),(s*.945,F+1.15,z)],.010,ALU,5,2))
-        # ski rack on the outside
-        for z in(-.46,.46): body+=[tube([(s*.88,F+.50,z-.20),(s*1.01,F+.47,z-.20),(s*1.01,F+.47,z+.20),(s*.88,F+.50,z+.20)],.010,GAL,5,2),box(.10,.02,.42,s*.955,F+.38,z,BK,.004)]
-        body+=[text('FIRST',.17,0,F+.42,s*.984,YE,0 if s>0 else math.pi)]
+        # doors: rubber round both leaves, seam, guide rail and step
+        for z in(-.70,-.035,.035,.70): body.append(tube([on(s,z,.05+.86*i/12) for i in range(13)],.011 if abs(z)>.5 else .008,BK,2,1))
+        for v in(B0,TP): body.append(tube([on(s,z,v) for z in(-.70,-.35,0,.35,.70)],.008,BK,3,1))
+        body+=[tube([(s*.66,F-.03,-.80),(s*.70,F-.03,0),(s*.66,F-.03,.80)],.014,ALU,6,2),box(.10,.025,1.05,s*.72,F-.12,0,GAL,.006),tube([(s*.80,F+1.90,-.80),(s*.845,F+1.905,0),(s*.80,F+1.90,.80)],.016,GAL,6,2)]
+        # ski basket on each leaf: slotted galvanised trough below, two hoops above
+        for z in(-.36,.36):
+            X=s*.985; b,t=F-.10,F+.30; W2=.20
+            for zz in(-W2,W2): body+=[bar((X,b,z+zz),(X,t,z+zz),.010,GAL,1),bar((X,t,z+zz),(s*.90,t+.03,z+zz),.010,GAL,1),bar((X,b,z+zz),(s*.85,b,z+zz),.010,GAL,1)]
+            for i in range(1,6): body.append(box(.006,t-b,.026,X,(b+t)/2,z-W2+i*2*W2/6,GAL,0))
+            for y,h in((b,.05),((b+t)/2,.045),(t,.05)): body.append(box(.008,h,2*W2+.02,X,y,z,GAL,0))
+            body.append(box(.14,.012,2*W2,s*.92,b,z,GAL,.0)); q=on(s,z,.70)
+            body.append(tube([on(s,z-.17,.70),(q[0]+s*.10,q[1],z-.17),(q[0]+s*.10,q[1],z+.17),on(s,z+.17,.70)],.010,GAL,3,1,bez=False))
+        # ends: black frame round the big window, number on the glass, the ribbon on the plate
+        fr_=[on(s,-.72,B1+(TP-B1)*i/8,False) for i in range(9)]; f2=[(-x,y,z) for x,y,z in fr_]
+        body+=[tube(fr_,.012,BK,2,1),tube(f2,.012,BK,2,1),tube([fr_[0],on(s,0,B1,False),f2[0]],.012,BK,5,1),tube([fr_[-1],on(s,0,TP,False),f2[-1]],.012,BK,5,1)]
+        a=0 if s>0 else math.pi; z=lambda v:on(s,0,v,False)[2]+s*.006; y=lambda v:y0+(y1-y0)*v
+        body.append(text('133',.15,s*.18,y(.475),z(.475),mat('white',0xf2f0ea,.7),a))
+        LI,OR=mat('lime',0xc9cf2e,.6),mat('orangeband',0xe2873a,.6)
+        for m,v,h,wd,t_ in((LI,.255,.11,.44,'JUNGFRAU'),(OR,.185,.09,.38,'TOP OF EUROPE')):
+            body+=[box(wd,h,.006,-s*.12,y(v),z(v)-s*.002,m,0,rz=s*.10,rx=-s*.16),text(t_,.075 if m is LI else .042,-s*.12,y(v),z(v)+s*.010,BK,a,0)]
         for x in(-.62,.62): body.append(box(.05,.03,.62,x,F+2.085,s*.30,GAL,.006))
+    # black caps on the four corners of the belt
+    for sx in(1,-1):
+        for sz in(1,-1):
+            a=math.atan2(sz,sx); q=pt((a-math.pi/4)/(2*math.pi),.385); body.append(grid(lambda u,v,q=q,sx=sx,sz=sz:(q[0]+sx*.012+.050*math.sin(v*math.pi)*math.cos(u*6.2832),q[1]+.17*math.cos(v*math.pi),q[2]+sz*.012+.050*math.sin(v*math.pi)*math.sin(u*6.2832)),12,8,BK,cyc=True))
     for i in range(6): body.append(box(.20,.012,.02,0,F+1.99,-.20+i*.08,BK,0))
     # number, bottom bumper loop, roof cradle, J arm, damper, detachable grip with rollers
-    body+=[text('151',.085,.52,F+.27,.968,LIN,0),tube([(-.32,F-.14,-.35),(-.32,F-.34,-.30),(-.32,F-.34,.30),(-.32,F-.14,.35)],.016,GAL,6,2),tube([(.32,F-.14,-.35),(.32,F-.34,-.30),(.32,F-.34,.30),(.32,F-.14,.35)],.016,GAL,6,2),bar((-.32,F-.335,0),(.32,F-.335,0),.012,GAL)]
+    body+=[tube([(-.32,F-.14,-.35),(-.32,F-.34,-.30),(-.32,F-.34,.30),(-.32,F-.14,.35)],.016,GAL,6,2),tube([(.32,F-.14,-.35),(.32,F-.34,-.30),(.32,F-.34,.30),(.32,F-.14,.35)],.016,GAL,6,2),bar((-.32,F-.335,0),(.32,F-.335,0),.012,GAL)]
     body+=[box(1.36,.075,.11,0,F+2.13,.28,GAL,.012),box(1.36,.075,.11,0,F+2.13,-.28,GAL,.012),box(.16,.10,.72,0,F+2.17,0,GAL,.015)]
     for z in(-.05,.05): body.append(tube([(0,F+2.18,z),(0,F+2.40,z),(.10,F+2.60,z),(.33,F+2.76,z),(.40,F+2.98,z),(.40,F+3.45,z),(.34,F+3.80,z),(.14,F+4.02,z),(.06,-.16,z)],.034,GAL,8,4))
     body+=[box(.09,.05,.15,.40,F+3.15,0,GAL,.01),box(.09,.05,.15,.40,F+3.45,0,GAL,.01),bar((.02,F+2.25,.13),(.36,F+3.10,.13),.020,ALU),bar((.02,F+2.25,.13),(.20,F+2.70,.13),.030,BK)]

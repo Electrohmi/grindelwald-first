@@ -1,0 +1,10 @@
+// sun.cjs TAG W H "x,y,z>tx,ty,tz:fov" "az,el,snow" dpr   the Eiger north face before (0) and at (1) sunrise
+const {open}=require('../tests/shot.cjs');(async()=>{const[,,tag,W,H,v,l,dpr=1]=process.argv;const o=await open('q='+(process.env.Q||'mid')+'&dpr='+dpr+'&sky=4096',{width:+W,height:+H},+dpr);
+const[pq,f]=v.split(':'),[a,b]=pq.split('>').map(s=>s.split(',').map(Number)),[az,el,sn]=l.split(',').map(Number);
+for(const lit of[0,1]){await o.p.evaluate(async([a,b,f,az,el,sn,lit])=>{const w=await import('./js/world.js'),G=window.G,c=G.cam,U=G.U,S=G.sky;document.querySelector('#load').hidden=true;document.querySelector('#toast').style.display='none';if(!lit){G.start('view');G.camera(.1);G.setHour(9,true)}document.querySelector('#hud').style.display='none';G.hiker.root.visible=false;
+ c.fov=f;c.position.set(...a);c.lookAt(...b);c.updateProjectionMatrix();c.updateMatrixWorld();
+ const r=Math.PI/180,s=U.uSun.value.set(Math.sin(az*r)*Math.cos(el*r),Math.sin(el*r),-Math.cos(az*r)*Math.cos(el*r));S.u.uSun.value.copy(s);w.bakeShade(G.R,2048);
+ const L=lit?1:.0;U.uSunCol.value.setRGB(1,.36,.12);S.sun.color.setRGB(1,.30,.09);S.sun.intensity=lit?17:0;S.hemi.color.setRGB(.20,.27,.50);S.hemi.groundColor.setRGB(.08,.09,.16);S.hemi.intensity=lit?1.15:1.5;
+ const Z=S.u;Z.uZen.value.setRGB(.022,.045,.16);if(lit){Z.uHor.value.setRGB(.62,.27,.24);Z.uGlow.value.setRGB(1.2,.5,.2);Z.uSunCol.value.setRGB(1.5,.52,.24);U.uFogA.value.setRGB(.15,.13,.24);U.uFogB.value.setRGB(.9,.42,.25)}else{Z.uHor.value.setRGB(.17,.15,.27);Z.uGlow.value.setRGB(.3,.2,.3);Z.uSunCol.value.setRGB(.10,.08,.16);U.uFogA.value.setRGB(.07,.09,.19);U.uFogB.value.setRGB(.10,.09,.19)}
+ U.uSnow.value=sn;U.uHaze.value=.8;G.R.toneMappingExposure=lit?1.25:1.15;S.tiles=null;const n=S.n,t=[];for(let j=0;j<n*2;j++)for(let i=0;i<n*4;i++)t.push([i,j]);S.tiles=t;S.step(true);for(let k=0;k<40;k++)S.step(true);S.dm.uniforms.k.value=1;G.render(.0001);G.render(.0001)},[a,b,+f,az,el,sn,lit]);await o.p.screenshot({path:`${process.cwd()}/${tag}_${lit}.png`})}
+console.log([...new Set(o.log)].filter(x=>!/ReadPixels|ERR_FAILED|PIXEL/.test(x)).join('\n').slice(0,600));await o.close()})()

@@ -8,7 +8,7 @@
 <script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
 </head><body>
 <canvas id="c" aria-label="그린델발트 피르스트 3D 풍경"></canvas>
-<section id="load"><div class="in"><svg class="ch" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="5"/><path d="M13 6.5h6V13h6.5v6H19v6.5h-6V19H6.5v-6H13z"/></svg><h1>Grindelwald <em>First</em></h1><p>알프스를 내려받는 중</p><div id="bar"><i></i></div>
+<section id="load"><img src="data/eiger_0.webp" alt="" fetchpriority="high"><img class="sun" src="data/eiger_1.webp" alt="" fetchpriority="high"><div class="in"><svg class="ch" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="5"/><path d="M13 6.5h6V13h6.5v6H19v6.5h-6V19H6.5v-6H13z"/></svg><h1>Grindelwald <em>First</em></h1><p>알프스를 내려받는 중</p><div id="bar"><i></i></div>
 <div class="row"><button id="go" class="main" hidden>곤돌라 타고 올라가기</button><button id="pick" hidden>골라 타기</button></div></div></section>
 <div id="hud" hidden>
  <header><svg class="ch" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="5"/><path d="M13 6.5h6V13h6.5v6H19v6.5h-6V19H6.5v-6H13z"/></svg><h2 id="ttl"></h2><span id="rt"></span></header>
@@ -21,6 +21,7 @@
  <button id="mb" aria-label="지도 크게 보기"><canvas id="map" width="320" height="320" aria-hidden="true"></canvas></button>
  <aside id="set" hidden><div class="ln"><label for="hr">태양 시각</label><output id="hv"></output></div><input id="hr" type="range" min="6.5" max="20.5" step="0.25">
   <div class="seg"><button data-h="7.5">아침</button><button data-h="12">한낮</button><button data-h="15.5">오후</button><button data-h="19.75">노을</button></div>
+  <div class="ln">날씨</div><div class="seg" id="wx"><button data-w="clear">맑음</button><button data-w="snow">눈 내림</button><button data-w="white">맑은 설경</button></div>
   <div class="ln"><label for="vo">소리 크기</label><output id="vv"></output></div><input id="vo" type="range" min="0" max="1" step="0.05">
   <label class="ln">급커브 자동 감속<input id="as" type="checkbox" role="switch"></label>
   <label class="ln">화질<select id="qs"><option value="auto">자동</option><option value="high">높음</option><option value="mid">보통</option><option value="low">가볍게</option></select></label>

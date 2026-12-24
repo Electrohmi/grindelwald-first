@@ -4,7 +4,7 @@ export const V3=THREE.Vector3;
 export const CORE={x:-2000,z:-3000,w:1601,h:2401,s:2.5}, MID={x:-11000,z:-5980,w:2049,h:2049,s:10};
 export const U={ // uniforms shared by every material
   uSun:{value:new V3(0,1,0)},uSunCol:{value:new THREE.Color(1,1,1)},uFogA:{value:new THREE.Color()},uFogB:{value:new THREE.Color()},
-  uHaze:{value:1},uTime:{value:0},uShade:{value:null},uNoise:{value:null},uWind:{value:1},
+  uHaze:{value:1},uSnow:{value:0},uFall:{value:0},uTime:{value:0},uShade:{value:null},uNoise:{value:null},uWind:{value:1},
   uCoreH:{value:null},uMidH:{value:null},uCoreN:{value:null},uMidN:{value:null},uMask:{value:null},uCoreC:{value:null},uMidC:{value:null},
   uTreeR:{value:70},uTreeK:{value:1},uShR:{value:90},uPave:{value:null},uLakeH:{value:null},uNearH:{value:null},uNearN:{value:null},uNearC:{value:null},uWideC:{value:null},uLakeN:{value:null},uEye:{value:new V3()},uLN:{value:30},uPx:{value:.001}};
 // bright, colourful picture: soft highlight roll-off that keeps hue, open shadows, livelier greens and blues
@@ -153,7 +153,7 @@ vec3 slate(vec3 w,float a,vec4 w1,vec4 w2,float grit,out vec2 nn){float ly=w.y+d
  r=mix(r,vec3(.215,.125,.075)*(.5+t),smoothstep(.60,.78,w1.a*.5+w2.r*.2+B.x*.3)*.6);
  nn=vec2(A.z*.55*fa+B.z*.8*fb+C.z*.7*fc,(A.x-.5)*.5*fa+(B.x-.5)*.6*fb);return r*sh*(.45+1.1*grit);}`;
 const FOGV=`varying vec3 vW;`;
-export const FOGF=`varying vec3 vW;uniform vec3 uSun,uFogA,uFogB,uSunCol;uniform float uHaze,uTime,uShR;uniform sampler2D uShade,uNoise;
+export const FOGF=`varying vec3 vW;uniform vec3 uSun,uFogA,uFogB,uSunCol;uniform float uHaze,uTime,uShR,uSnow;uniform sampler2D uShade,uNoise;
 float shFade(){return 1.-smoothstep(uShR*.74,uShR,distance(vW,cameraPosition));}
 vec3 haze(vec3 c,vec3 w){vec3 d=w-cameraPosition;float L=length(d);d/=max(L,.01);float s=pow(max(dot(d,uSun),0.),6.);
  float hy=exp(-max(.5*(w.y+cameraPosition.y)-900.,0.)/1700.),q=L*L/(L+900.);vec3 t=exp(-q*uHaze*hy*vec3(.058,.078,.104)*1e-3);
@@ -165,6 +165,10 @@ const LFB=THREE.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightIn
 const LFC=LFB.replace(/directLight\.color \*= \( directLight\.visible && receiveShadow \) \? getShadow\(/,'directLight.color *= ( directLight.visible && receiveShadow ) ? shFade(').replace(/(shFade\()([^;]*)\) : 1\.0;/,'mix(1.,getShadow($2),shFade()) : 1.0;');
 if(!LFC.includes('shFade()'))console.error('shadow chunk changed');
 if(!LFB.includes('tsh.r'))console.error('light chunk changed');
+/** Snow lies on everything that faces the sky: wn is the direction of the surface. h.snow says how much of it a material holds ('0.': none, for whatever moves) */
+const LIE='smoothstep(.42,.78,wn.y+(texture2D(uNoise,vW.xz/2.7).g-.5)*.4)',SNOW=`
+if(uSnow>0.){vec3 wn=normalize(transpose(mat3(viewMatrix))*normal);float sc=clamp(COVER,0.,1.)*uSnow;if(sc>0.)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.76,.80,.86)*(.90+.16*texture2D(uNoise,vW.xz/9.).r),sc);}
+`;
 /** Wrap any built-in material with the alpine atmosphere. h: {vp,vm,vb,fp,fc,fn,uniforms} GLSL hooks */
 export function env(m,h={}){
   m.onBeforeCompile=s=>{Object.assign(s.uniforms,U,h.uniforms||{});
@@ -173,10 +177,10 @@ export function env(m,h={}){
       .replace('#include <project_vertex>','#include <project_vertex>\n'+(h.vm||'')+'\nvW=transpose(mat3(viewMatrix))*mvPosition.xyz+cameraPosition;');
     s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\n'+FOGF+(h.fp||''))
       .replace('#include <map_fragment>','#include <map_fragment>\nvec2 tsh='+(h.sh||'terrainShade(vW)')+';'+(h.fc||''))
-      .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+(h.fn||''))
+      .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+(h.fn||'')+(h.snow==='0.'?'':SNOW.replace('COVER',h.snow||LIE)))
       .replace('#include <lights_fragment_begin>',LFC).replace('#include <aomap_fragment>','#include <aomap_fragment>\n#if defined(USE_LAMBERT)||defined(LAMBERT)||defined(STANDARD)\nreflectedLight.indirectDiffuse*=tsh.g;\n#endif\n')
       .replace('#include <opaque_fragment>',(h.fe||'')+'\n#include <opaque_fragment>\ngl_FragColor.rgb=haze(gl_FragColor.rgb,vW);')};
-  m.customProgramCacheKey=()=>(h.key||'env')+m.type;return m}
+  m.customProgramCacheKey=()=>(h.key||'env')+(h.snow==='0.'?'dry':'')+m.type;return m}
 export const lam=(o,h)=>env(new THREE.MeshLambertMaterial(o),h);
 export const std=(o,h)=>env(new THREE.MeshStandardMaterial({roughness:.8,...o}),h);
 
@@ -191,7 +195,7 @@ export class Terrain{
     // range of each level: from the third on (10 m between points, the survey's own spacing) they reach much further than near the viewer, so distant ridges keep their real outline
     this.r=Array.from({length:9},(_,l)=>Q.lod*2**l);Q.ridge.forEach((v,i)=>this.r[i+2]=v);for(let l=2+Q.ridge.length;l<9;l++)this.r[l]=this.r[l-1]*2;
     const uniforms={uR:{value:this.r},uPave:U.uPave,tGravel:{value:T.gravel},tGrass:{value:T.grass},tRock:{value:T.rock}};
-    const mat=lam({},{key:'terrain',uniforms,
+    const mat=lam({},{key:'terrain',uniforms,snow:'sv*smoothstep(.40,.70,wn.y+(texture2D(uNoise,vW.xz/37.).g-.5)*.34)*mix(.50,1.,smoothstep(.012,.055,dot(diffuseColor.rgb,vec3(.3,.59,.11))))',
       vp:`attribute vec4 aNode;uniform float uR[9];`+GH,
       vb:`vec2 q=aNode.xy+position.xz*aNode.z;{float h0=hAt(q),d=distance(vec3(q.x,h0,q.y),cameraPosition),r=uR[int(aNode.w+.5)];float m=smoothstep(r*.72,r*.97,d);
         vec2 f=fract(position.xz*16.)*2./32.;if(m*(f.x+f.y)>0.){q-=f*aNode.z*m;h0=hAt(q);}transformed=vec3(q.x,h0,q.y);}`,
@@ -199,7 +203,7 @@ export class Terrain{
 uniform mediump sampler2DArray uCoreC,uMidC,uNearC,uWideC;uniform sampler2D uMask,uPave,uCoreN,uMidN,uNearN,uLakeN,tGravel,tGrass,tRock;
        ${SLATE}
        ${MEADOW}
-       vec3 nW;float gK=0.,mc=1.;
+       vec3 nW;float gK=0.,mc=1.,sv=1.;
        // the photo with its small patterns brought out: a slope seen from below shows few of them otherwise
        vec3 crisp(mediump sampler2DArray t,vec3 u,vec2 x,vec2 y,float k){vec3 a=textureGrad(t,u,x*.7,y*.7).rgb;if(k<=0.)return a;vec3 b=textureLod(t,u,.25*log2(max(dot(x,x)*dot(y,y),1e-24))+log2(float(textureSize(t,0).x))+3.).rgb;float l=dot(a,vec3(.3,.59,.11)),m=dot(b,vec3(.3,.59,.11));mc=clamp(1.+k*(l-m)/(m+.02),.45,1.9);return a*mc;}
        // same texture, but every few metres it is taken from another place, so no tile is ever seen twice in a row
@@ -276,7 +280,8 @@ uniform mediump sampler2DArray uCoreC,uMidC,uNearC,uWideC;uniform sampler2D uMas
          if(sk>0.){vec3 sc=mix(vec3(.168,.172,.176),vec3(.196,.199,.202),n1.r*.5+n2.b*.5)*(1.+.10*smoothstep(.42,.12,abs(sd-1.65)))*mix(1.,.90,pa);sc=mix(sc,ac*.62,.18);
            ac=mix(mix(ac,vec3(.40,.395,.375)*(.86+.28*n4.r),min(1.,.16/sa)),sc,st);aw=max(aw,sk);dE=mix(dE,9.,sk);}
          col=mix(col,vec3(.17,.155,.10)*(.4+.7*gl),pv*ck*(1.-smoothstep(1.95,2.45,dE))*.55);rc=mix(rc,ac*gn,step(.001,pv));}
-       col=mix(col,rc,mix(max(road,oth*.8),aw,pv)*ck);
+       col=mix(col,rc,mix(max(road,oth*.8),aw,pv)*ck);sv=1.-ck*clamp(max(max(road*(1.-pv)*(.16+.46*track),oth*.30),aw*.66)*(.55+.9*n2.g),0.,1.); // trodden and driven down, ploughed where it is paved
+
        nW.xz=mix(nW.xz,nW.xz*.8+(gv.rg-.5)*1.7*smoothstep(80.,5.,D)*(1.-.75*pv),max(road,oth)*ck);
        {float bk=smoothstep(.955,.87,nW.y)*smoothstep(2.6,3.4,rd)*smoothstep(8.,5.,rd)*smoothstep(.50,.60,n3.b*.55+n2.b*.45)*ck;col=mix(col,mix(vec3(.255,.185,.115),vec3(.34,.29,.22),n2.g)*(.5+.9*texture2D(tRock,p/2.3).b),bk*.85);} // the cut bank above the road: bare earth
        {float pd=length(p-vec2(89.,-1838.)),pl=dot(col,vec3(.3,.59,.11));col*=mix(1.,.36,smoothstep(.14,.32,pl)*smoothstep(26.,17.,pd));} // grey asphalt plaza, over-exposed on the photo
@@ -331,6 +336,7 @@ export function bakeShade(R,size){
 export function sunDir(hour,day=254){const r=Math.PI/180,lat=46.65*r,dec=23.44*r*Math.sin(2*Math.PI*(284+day)/365),B=2*Math.PI*(day-81)/364,eot=9.87*Math.sin(2*B)-7.53*Math.cos(B)-1.5*Math.sin(B);
   const st=hour-2+8.04/15+eot/60,ha=(st-12)*15*r,sy=Math.sin(lat)*Math.sin(dec)+Math.cos(lat)*Math.cos(dec)*Math.cos(ha),e=-Math.cos(dec)*Math.sin(ha),n=Math.cos(lat)*Math.sin(dec)-Math.sin(lat)*Math.cos(dec)*Math.cos(ha);
   return new V3(e,sy,-n).normalize()}
+const HAZE=1;
 export class Sky{
   constructor(R,Q){this.R=R;this.w=Q.sky;const mk=()=>new THREE.WebGLRenderTarget(this.w,this.w/4,{type:THREE.HalfFloatType,depthBuffer:false,wrapS:THREE.RepeatWrapping});this.a=mk();this.b=mk();this.tiles=null;
     this.u={uSun:{value:new V3()},uSunCol:{value:new THREE.Color()},uZen:{value:new THREE.Color()},uHor:{value:new THREE.Color()},uGlow:{value:new THREE.Color()},uNoise:U.uNoise};
@@ -348,17 +354,21 @@ export class Sky{
           float x=q*dt*.011,li=.72*exp(-l*.42)+.28*exp(-l*.10),hy=clamp((p.y-1500.)/1500.,0.,1.);vec3 L=uSunCol*li*(.80+pow(c,8.)*.9)+mix(uHor,vec3(dot(uHor,vec3(.33))),.75)*(.66+.50*hy);float k=exp(-x);C+=T*(1.-k)*L;T*=k;if(T<.02)break;}}
         float f=exp(-t0/60000.);s=mix(s,s*T+C,f*smoothstep(.02,.05,d.y));}}
       gl_FragColor=vec4(s,1.);}`});
-    this.dm=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,uniforms:{a:{value:null},b:{value:null},k:{value:1},r:{value:0}},vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.);gl_Position.z=gl_Position.w*.99999;}',
-      fragmentShader:`varying vec3 d;uniform sampler2D a,b;uniform float k,r;void main(){vec3 n=normalize(d);vec2 u=vec2(atan(n.z,n.x)/6.2831853+.5,pow(clamp((asin(clamp(n.y,-1.,1.))+.05)/1.6208,0.,1.),.66667));vec3 c=mix(textureLod(a,u,0.).rgb,textureLod(b,u,0.).rgb,k);gl_FragColor=vec4(c,1.);
+    this.dm=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,uniforms:{a:{value:null},b:{value:null},k:{value:1},r:{value:0},o:{value:0},f:{value:new THREE.Color()},uNoise:U.uNoise},vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.);gl_Position.z=gl_Position.w*.99999;}',
+      fragmentShader:`varying vec3 d;uniform sampler2D a,b,uNoise;uniform float k,r,o;uniform vec3 f;void main(){vec3 n=normalize(d);vec2 u=vec2(atan(n.z,n.x)/6.2831853+.5,pow(clamp((asin(clamp(n.y,-1.,1.))+.05)/1.6208,0.,1.),.66667));vec3 c=mix(textureLod(a,u,0.).rgb,textureLod(b,u,0.).rgb,k);if(o>0.){vec2 q=n.xz/(max(n.y,0.)+.32);float m=texture2D(uNoise,q*.33).r*.6+texture2D(uNoise,q*.9+.4).g*.4;c=mix(c,f*(1.+(m-.5)*.75*smoothstep(.02,.35,n.y)+.10*n.y),o);}gl_FragColor=vec4(c,1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
       }`});
     this.mesh=new THREE.Mesh(new THREE.SphereGeometry(1000,32,16),this.dm);this.mesh.frustumCulled=false;this.mesh.renderOrder=10;this.sun=new THREE.DirectionalLight(0xffffff,3);this.hemi=new THREE.HemisphereLight(0xffffff,0x666644,1)}
-  set(hour){const s=sunDir(hour),C=THREE.Color,h=s.y,k=Math.min(1,Math.max(0,(h-.02)/.42)),mix=(a,b)=>new C(...a).lerp(new C(...b),k);if(s.y<.05){s.y=.05;s.normalize()}
+  /** how overcast (o) and how white the ground (n): dims the sun, evens out the light and lets the far mountains sink into the falling snow */
+  grey(o,n){const B=this.base;this.over=o;if(!B)return;const L=.42+.58*B.k,C=THREE.Color,f=new C(.50,.555,.63).multiplyScalar(L);U.uSunCol.value.copy(B.sc).multiplyScalar(1-.86*o);U.uFogA.value.copy(B.fa).lerp(f,o);U.uFogB.value.copy(B.fb).lerp(f,o);U.uHaze.value=HAZE*(1+3.6*o);
+    this.sun.intensity=B.si*(1-.86*o)*(1-.10*n);this.hemi.color.copy(B.hc).lerp(new C(.80,.85,.93),o);this.hemi.groundColor.setRGB(.27+.22*n,.27+.25*n,.15+.42*n);this.hemi.intensity=B.hi*(1+.42*o)*(1-.12*n*(1-o));this.R.toneMappingExposure=B.ex*(1-.14*n*(1-o));this.dm.uniforms.o.value=o;this.dm.uniforms.f.value.copy(f)}
+  set(hour){const s=sunDir(hour,this.day),C=THREE.Color,h=s.y,k=Math.min(1,Math.max(0,(h-.02)/.42)),mix=(a,b)=>new C(...a).lerp(new C(...b),k);if(s.y<.05){s.y=.05;s.normalize()}
     U.uSun.value.copy(s);const sc=mix([1,.50,.22],[1,.94,.84]);U.uSunCol.value.copy(sc);const zen=mix([.13,.20,.42],[.032,.135,.40]),hor=mix([.80,.54,.40],[.27,.50,.82]),glow=mix([1.5,.72,.28],[1.0,.95,.86]);
     const day=new C(.33,.50,.72);U.uFogA.value.copy(hor).lerp(zen,.22).multiplyScalar(.80).lerp(day,k);U.uFogB.value.copy(glow).lerp(hor,.45).lerp(new C(.50,.62,.80),k*.75);
     this.u.uSun.value.copy(s);this.u.uSunCol.value.copy(sc).multiplyScalar(1.75);this.u.uZen.value.copy(zen);this.u.uHor.value.copy(hor);this.u.uGlow.value.copy(glow);
     this.sun.color.copy(sc);this.sun.intensity=2.6+2.3*k;this.hemi.color.copy(zen).lerp(hor,.62).lerp(new C(.62,.62,.60),.38).multiplyScalar(1.2).lerp(new C(.56,.66,.80),k*.8);this.hemi.groundColor.setRGB(.27,.27,.15);this.hemi.intensity=2.55-1.0*k;this.R.toneMappingExposure=1.62-.34*k;
+    this.base={sc:U.uSunCol.value.clone(),fa:U.uFogA.value.clone(),fb:U.uFogB.value.clone(),si:this.sun.intensity,hc:this.hemi.color.clone(),hi:this.hemi.intensity,ex:this.R.toneMappingExposure,k};this.grey(this.over||0,U.uSnow.value);
     const n=4,t=[];for(let j=0;j<n*2;j++)for(let i=0;i<n*4;i++)t.push([i,j]);this.tiles=t;this.n=n;}
   step(all){ // a few panorama tiles per frame, then cross-fade
     if(this.tiles){const W2=this.w/(this.n*4),H2=this.w/(this.n*8),rt=this.b;do{const[i,j]=this.tiles.shift();rt.scissorTest=true;rt.scissor.set(i*W2,j*H2,W2,H2);blit(this.R,this.m,rt)}while(all&&this.tiles.length);

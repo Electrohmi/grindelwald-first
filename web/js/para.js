@@ -1,11 +1,12 @@
 // Paragliding from First: a wing one really flies. Nothing holds it to a line; where it comes down is where the flight ends.
 import * as THREE from 'three';
-import {W,V3,height,ground,built,lam} from './world.js';
+import {W,V3,height,ground,built,lam,std} from './world.js';
 import {merge,cull} from './veg.js';
-import {bar,box,paint,tint,Track,v3} from './build.js';
+import {bar,box,tint,Track,v3} from './build.js';
 
 // the take-off at First and the landing at Bodmi are the flying sites mapped in OpenStreetMap, the landing moved 28 m down the same meadow, away from the barn
 export const UP=[191,-1540.4],DOWN=[-712,1690];
+const dry=o=>std({vertexColors:true,roughness:.7,...o},{key:'paint',snow:'0.'});
 const FOOT=.94,G=9.81,LIM=[-1900,1900,-2900,2850];
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),damp=(a,b,k,dt)=>a+(b-a)*(1-Math.exp(-k*dt)),wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 
@@ -34,17 +35,17 @@ const HOOK=[.215,.29,-.03]; // the karabiners, in front of the lowest ribs
 const riserTop=(s,r)=>v3(s*.275,.86,[.05,-.03,-.11][r]);
 export class Wing{
   constructor(){this.root=new THREE.Group();this.body=new THREE.Group();this.top=new THREE.Group();this.root.add(this.top,this.body);this.root.rotation.order='YXZ';this.pull=[0,0];this.ends=[new V3(),new V3()];
-    const[g,te]=canopy();this.te=te;this.sail=new THREE.Mesh(g,lam({vertexColors:true,side:THREE.DoubleSide},{key:'sail',fe:'{vec3 vd=normalize(vW-cameraPosition);outgoingLight+=diffuseColor.rgb*uSunCol*(.13+.16*max(0.,vd.y)+.25*pow(max(dot(vd,uSun),0.),3.));}'}));this.sail.castShadow=this.sail.receiveShadow=true;this.sail.frustumCulled=false;
+    const[g,te]=canopy();this.te=te;this.sail=new THREE.Mesh(g,lam({vertexColors:true,side:THREE.DoubleSide},{key:'sail',snow:'0.',fe:'{vec3 vd=normalize(vW-cameraPosition);outgoingLight+=diffuseColor.rgb*uSunCol*(.13+.16*max(0.,vd.y)+.25*pow(max(dot(vd,uSun),0.),3.));}'}));this.sail.castShadow=this.sail.receiveShadow=true;this.sail.frustumCulled=false;
     // lines: from three risers a side up to a fork, then to every fourth rib; the brake lines run from the hands to the trailing edge
     const L=[],a=new V3(),add=(p,q)=>L.push(p.x,p.y,p.z,q.x,q.y,q.z),U=[[.09,.18,.27],[.36,.45,.545],[.635,.727,.82]];
     for(const s of[1,-1])[.07,.32,.60].forEach((x,r)=>U.forEach(us=>{const T=us.map(u=>skin(s*u,x,-thick(x)*.5+.04,new V3())),m=T.reduce((o,t)=>o.add(t),new V3()).multiplyScalar(1/3),f=riserTop(s,r).lerp(m,.66);add(riserTop(s,r),f);T.forEach(t=>add(f,t))}));
     this.brakeAt=L.length/3;this.bt=[1,-1].map(s=>[.16,.32,.48,.64,.80].map(u=>({p:skin(s*u,1,.0,new V3()),k:Math.min(1,u*3.2+.12)})));for(const T of this.bt)for(let i=0;i<=T.length;i++)add(a,a);
     const lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.BufferAttribute(new Float32Array(L),3));this.lines=new THREE.LineSegments(lg,new THREE.LineBasicMaterial({color:0x2b2f33}));this.lines.frustumCulled=false;
     const R=[];for(const s of[1,-1])for(let r=0;r<3;r++){R.push(strap(v3(...HOOK).multiply(v3(s,1,1)),riserTop(s,r),.011,.0022,[0xe8b80c,0x20262b,0x20262b][r]));R.push(bar(riserTop(s,r).add(v3(0,-.01,0)),riserTop(s,r).add(v3(0,.028,0)),.008,0xb9c0c4,6))}
-    this.risers=new THREE.Mesh(merge(R),paint());this.risers.castShadow=true;this.top.add(this.sail,this.lines,this.risers);
-    const H=[],sg=seat(SIT),sd=seat(STAND);sg.morphAttributes={position:[sd.attributes.position],normal:[sd.attributes.normal]};this.shell=new THREE.Mesh(sg,paint());this.shell.castShadow=this.shell.receiveShadow=true;this.shell.frustumCulled=false;this.body.add(this.shell);for(const s of[1,-1]){H.push(strap(v3(s*.205,-.06,-.12),v3(s*HOOK[0],HOOK[1],HOOK[2]),.018,.003,0x20262b),bar(v3(s*HOOK[0],HOOK[1]-.035,HOOK[2]),v3(s*HOOK[0],HOOK[1]+.03,HOOK[2]),.011,0xc3c9cc,8))}
-    this.seat=new THREE.Mesh(merge(H.map(g=>{g=g.index?g.toNonIndexed():g;g.deleteAttribute('uv');return g})),paint());this.seat.castShadow=this.seat.receiveShadow=true;this.body.add(this.seat);
-    const K=[bar(v3(-.052,0,0),v3(.052,0,0),.013,0x111417,8),bar(v3(-.052,0,0),v3(0,.075,0),.006,0xe8b80c,6),bar(v3(.052,0,0),v3(0,.075,0),.006,0xe8b80c,6)];this.knob=[0,1].map(()=>{const m=new THREE.Mesh(merge(K),paint());m.castShadow=true;this.top.add(m);return m});this.brakes([0,0],true)}
+    this.risers=new THREE.Mesh(merge(R),dry());this.risers.castShadow=true;this.top.add(this.sail,this.lines,this.risers);
+    const H=[],sg=seat(SIT),sd=seat(STAND);sg.morphAttributes={position:[sd.attributes.position],normal:[sd.attributes.normal]};this.shell=new THREE.Mesh(sg,dry());this.shell.castShadow=this.shell.receiveShadow=true;this.shell.frustumCulled=false;this.body.add(this.shell);for(const s of[1,-1]){H.push(strap(v3(s*.205,-.06,-.12),v3(s*HOOK[0],HOOK[1],HOOK[2]),.018,.003,0x20262b),bar(v3(s*HOOK[0],HOOK[1]-.035,HOOK[2]),v3(s*HOOK[0],HOOK[1]+.03,HOOK[2]),.011,0xc3c9cc,8))}
+    this.seat=new THREE.Mesh(merge(H.map(g=>{g=g.index?g.toNonIndexed():g;g.deleteAttribute('uv');return g})),dry());this.seat.castShadow=this.seat.receiveShadow=true;this.body.add(this.seat);
+    const K=[bar(v3(-.052,0,0),v3(.052,0,0),.013,0x111417,8),bar(v3(-.052,0,0),v3(0,.075,0),.006,0xe8b80c,6),bar(v3(.052,0,0),v3(0,.075,0),.006,0xe8b80c,6)];this.knob=[0,1].map(()=>{const m=new THREE.Mesh(merge(K),dry());m.castShadow=true;this.top.add(m);return m});this.brakes([0,0],true)}
   /** where a hand holds its brake handle, in the frame of the wing: up by the riser, or drawn down beside the hip */
   hold(i,b,o){const s=i?-1:1;return o.set(s*(.285+.08*b),.80-.52*b,.30-.06*b-.10*b*b)}
   brakes(b,now){const P=this.sail.geometry.attributes.position,q=this.lines.geometry.attributes.position,d=this.pull;if(!now&&Math.abs(b[0]-d[0])+Math.abs(b[1]-d[1])<.004)return;d[0]=b[0];d[1]=b[1];
@@ -53,11 +54,11 @@ export class Wing{
 function strap(a,b,w,t,c){const d=new V3().subVectors(b,a),l=d.length(),g=new THREE.BoxGeometry(t*2,l,w*2);g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new V3(0,1,0),d.normalize())).translate((a.x+b.x)/2,(a.y+b.y)/2,(a.z+b.z)/2);return tint(g,c)}
 
 // ---- the meadows: a windsock at each, and at Bodmi the ring to aim for
-export function sites(scene){const socks=[];for(const[x,z]of[[UP[0]+13,UP[1]-6],[DOWN[0]+21,DOWN[1]-6]]){const y=height(x,z),p=new THREE.Mesh(bar(v3(0,-.4,0),v3(0,4.6,0),.032,0xd9dde0,8),paint()),g=[];for(let i=0;i<5;i++){const c=new THREE.CylinderGeometry(.27-.035*i,.27-.035*(i+1),.42,14,1,true);c.rotateX(Math.PI/2).translate(0,0,-.24-.42*i);g.push(tint(c,i%2?0xf5f4ee:0xf0600f))}
-    const s=new THREE.Mesh(merge(g),paint({side:THREE.DoubleSide}));s.position.y=4.5;p.position.set(x,y,z);p.add(s);p.castShadow=s.castShadow=true;p.geometry.computeBoundingSphere();p.userData.range=700;cull.push(p);scene.add(p);socks.push(s)}
+export function sites(scene){const socks=[];for(const[x,z]of[[UP[0]+13,UP[1]-6],[DOWN[0]+21,DOWN[1]-6]]){const y=height(x,z),p=new THREE.Mesh(bar(v3(0,-.4,0),v3(0,4.6,0),.032,0xd9dde0,8),dry()),g=[];for(let i=0;i<5;i++){const c=new THREE.CylinderGeometry(.27-.035*i,.27-.035*(i+1),.42,14,1,true);c.rotateX(Math.PI/2).translate(0,0,-.24-.42*i);g.push(tint(c,i%2?0xf5f4ee:0xf0600f))}
+    const s=new THREE.Mesh(merge(g),dry({side:THREE.DoubleSide}));s.position.y=4.5;p.position.set(x,y,z);p.add(s);p.castShadow=s.castShadow=true;p.geometry.computeBoundingSphere();p.userData.range=700;cull.push(p);scene.add(p);socks.push(s)}
   const P=[],C=[],I=[],R=[0,.7,.7,3.4,3.4,4.3,4.3,8,8,9.2],n=48;R.forEach((r,j)=>{const w=[0,0,3,3,1,1,3,3,1,1][j],c=[[.95,.12,.04],[1,1,1],0,0][w];for(let i=0;i<=n;i++){const a=i/n*6.28318,x=DOWN[0]+Math.sin(a)*r,z=DOWN[1]+Math.cos(a)*r;P.push(x,ground(x,z)+.10,z);C.push(...(c||[0,0,0]))}});
   for(const j of[0,4,8])for(let i=0;i<n;i++){const a=j*(n+1)+i,b=a+n+1;I.push(a,b,a+1,a+1,b,b+1)}
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(P),3));g.setAttribute('color',new THREE.BufferAttribute(new Float32Array(C),3));g.setIndex(I);g.computeVertexNormals();const aim=new THREE.Mesh(g,lam({vertexColors:true,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3},{key:'aim'}));aim.receiveShadow=true;aim.visible=false;scene.add(aim);
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(P),3));g.setAttribute('color',new THREE.BufferAttribute(new Float32Array(C),3));g.setIndex(I);g.computeVertexNormals();const aim=new THREE.Mesh(g,lam({vertexColors:true,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3},{key:'aim',snow:'0.'}));aim.receiveShadow=true;aim.visible=false;scene.add(aim);
   // seen from far above, a pin over the ring
   const c=document.createElement('canvas');c.width=256;c.height=128;const q=c.getContext('2d');q.fillStyle='rgba(16,22,26,.86)';q.beginPath();q.roundRect(28,6,200,74,37);q.fill();q.beginPath();q.moveTo(108,78);q.lineTo(148,78);q.lineTo(128,122);q.fill();q.fillStyle='#ffd94f';q.font='700 42px "IBM Plex Sans KR",sans-serif';q.textAlign='center';q.textBaseline='middle';q.fillText('보드미',128,45);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;
   const pin=new THREE.Sprite(new THREE.SpriteMaterial({map:t,sizeAttenuation:false,transparent:true,depthWrite:false,fog:false,toneMapped:false}));pin.center.set(.5,.04);pin.scale.set(.15,.075,1);pin.position.set(DOWN[0],height(...DOWN)+7,DOWN[1]);pin.visible=false;scene.add(pin);

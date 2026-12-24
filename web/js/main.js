@@ -12,6 +12,7 @@ import {Tape,Vhs} from './rewind.js';
 import {Lakes,lakeWalk,firstView} from './places.js';
 import {roofGrass} from './roof.js';
 import {Wing,sites,begin,fly,target,lay} from './para.js';
+import {Snowfall,SKIES} from './weather.js';
 import {shelter,buildBenches,benches,nearBench} from './hut.js';
 const tape=new Tape(),vhs=new Vhs();
 
@@ -27,7 +28,7 @@ let qName=P.get('q')||store.get('q','auto');if(!PRE[qName])qName='auto';const Q=
 const canvas=$('#c');let R;
 try{R=new THREE.WebGLRenderer({canvas,antialias:Q.msaa,powerPreference:'high-performance'})}catch(e){fail('이 브라우저에서는 3D 화면(WebGL2)을 열 수 없어요. 최신 크롬이나 사파리로 열어 주세요.');throw e}
 function fail(m){$('#load p').textContent=m;$('#bar').hidden=true;$('#go').hidden=true}
-canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();$('#load').hidden=false;fail('기기의 그래픽 메모리가 부족해 화면이 멈췄어요. 새로고침한 뒤 설정에서 화질을 낮춰 주세요.');store.set('q','low')});
+canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();$('#load').hidden=false;document.querySelectorAll('#load img').forEach(i=>i.remove());fail('기기의 그래픽 메모리가 부족해 화면이 멈췄어요. 새로고침한 뒤 설정에서 화질을 낮춰 주세요.');store.set('q','low')});
 R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFShadowMap;R.toneMapping=THREE.CustomToneMapping;R.toneMappingExposure=1.02;R.info.autoReset=false;
 const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(58,1,.25,70000),snd=new Sound();
 const sky=new Sky(R,Q),frus=new THREE.Frustum(),PM=new THREE.Matrix4();
@@ -242,6 +243,13 @@ let shR=60;function shadowRange(){shR=st.mode==='gondola'||st.mode==='flyer'||st
 function placeSun(){const s=U.uSun.value,L=sky.sun;const c=tmp.copy(cam.position).addScaledVector(fwd,shR*.62);c.y=st.mode==='para'?Math.max(height(c.x,c.z)+Math.min(20,st.f.near),pos.y-40):st.mode==='gondola'||st.mode==='flyer'||st.mode==='glider'?Math.min(c.y,height(c.x,c.z)+20):pos.y;const u=tmp2.set(0,1,0).cross(s).normalize(),v=look.copy(s).cross(u),t=2*shR/Q.shadow;const a=Math.round(c.dot(u)/t)*t,b=Math.round(c.dot(v)/t)*t,d=c.dot(s);c.set(0,0,0).addScaledVector(u,a).addScaledVector(v,b).addScaledVector(s,d);L.target.position.copy(c);L.position.copy(c).addScaledVector(s,350);L.target.updateMatrixWorld()}
 function setHour(h,now){hour=h;store.set('hour2',h);sky.set(h);bakeShade(R,Q.photo>768?2048:1024);envT=now?1:40;if(now){sky.step(true);reflect(R,sky)}const e=Math.round(Math.asin(U.uSun.value.y)*57.3);$('#hv').textContent=`${Math.floor(h)}시 ${String(Math.round(h%1*60)).padStart(2,'0')}분`;$('#hr').value=h}
 
+// ---- weather: snow settles and melts over a few seconds, wherever one is
+let wx=SKIES[P.get('w')]?P.get('w'):store.get('wx','clear'),flakes;if(!SKIES[wx])wx='clear';
+function weather(k,now){wx=k;store.set('wx',k);document.querySelectorAll('[data-w]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.w===k));snd.still=k!=='clear';if(now){U.uSnow.value=SKIES[k].snow;U.uFall.value=SKIES[k].fall;sky.grey(SKIES[k].fall,SKIES[k].snow)}else envT=2.6}
+function snowing(dt){const t=SKIES[wx],a=U.uSnow,b=U.uFall,to=(v,x,s)=>v+Math.max(-s*dt,Math.min(s*dt,x-v));if(a.value!==t.snow||b.value!==t.fall){a.value=to(a.value,t.snow,.38);b.value=to(b.value,t.fall,.45);sky.grey(b.value,a.value)}
+  flakes.update(canvas.height);const g=st.mode==='gondola',u=flakes.u;u.uHole.value.set(pos.x,pos.y,pos.z,g?2.3:0);if(g){let n=1e9;for(const q of cable.stations)n=Math.min(n,Math.abs(q.s-st.s));u.uRoof.value=Math.max(0,Math.min(1,(n-16)/14))}else u.uRoof.value=1}
+document.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>weather(b.dataset.w));
+
 // ---- HUD
 const mapC=$('#map'),mx=mapC.getContext('2d');let mapP=null;
 function buildMap(){const m=st.mode,T=m==='gondola'?cable.line:m==='flyer'?zip.T:m==='glider'?glide.T:m==='para'?field.T:m==='walk'?(st.short?walkT.short:st.spot?spots[st.spot].T:walkT):roads[m].T;mapP=T.p.filter((_,i)=>i%2===0||i===T.p.length-1).map(p=>[p.x,p.z]);st.T=T}
@@ -342,7 +350,7 @@ $('#au').setAttribute('aria-pressed',auto);$('#au').onclick=e=>{auto=!auto;store
 // ---- frame
 function resize(){const w=innerWidth,h=innerHeight;R.setPixelRatio(Math.min(devicePixelRatio||1,Q.dpr));R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}addEventListener('resize',resize);
 let last=0,orbit=0,envT=0;const clock={t:0};
-function render(dt){U.uTime.value=clock.t;if(hiker.root.visible&&st.mode)rider();PM.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);frus.setFromProjectionMatrix(PM);cliffLod(cam.position);st.nodes=terrain.update(cam,frus);trees.update(cam,frus);grass.ease(dt);grass.update(cam,frus,R,canvas.height);if(lakes){lakes.update(cam,frus,mirror);if(lakes.on){terrain.update(cam,frus);st.nodes=terrain.g.instanceCount}}cullProps(cam.position);herd.update(cam,frus);cable.update(clock.t,st.mode==='gondola'?st.s:null,cam.position);placeSun();R.info.reset();R.render(scene,cam);const rw=!!st.rew&&!!st.mode;vhs.draw(R,rw,dt);if(rw!==rewOn){rewOn=rw;document.body.classList.toggle('rew',rw)}if(rw){const b=tape.back;$('#rwt').textContent=st.rewHead?'처음이에요':`-${String(b/60|0).padStart(2,'0')}:${String(Math.floor(b%60)).padStart(2,'0')}:${String(Math.floor(b%1*25)).padStart(2,'0')}`}}
+function render(dt){U.uTime.value=clock.t;if(hiker.root.visible&&st.mode)rider();PM.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);frus.setFromProjectionMatrix(PM);cliffLod(cam.position);st.nodes=terrain.update(cam,frus);trees.update(cam,frus);grass.ease(dt);grass.update(cam,frus,R,canvas.height);if(lakes){lakes.update(cam,frus,mirror);if(lakes.on){terrain.update(cam,frus);st.nodes=terrain.g.instanceCount}}cullProps(cam.position);herd.update(cam,frus);cable.update(clock.t,st.mode==='gondola'?st.s:null,cam.position);placeSun();snowing(dt);R.info.reset();R.render(scene,cam);const rw=!!st.rew&&!!st.mode;vhs.draw(R,rw,dt);if(rw!==rewOn){rewOn=rw;document.body.classList.toggle('rew',rw)}if(rw){const b=tape.back;$('#rwt').textContent=st.rewHead?'처음이에요':`-${String(b/60|0).padStart(2,'0')}:${String(Math.floor(b%60)).padStart(2,'0')}:${String(Math.floor(b%1*25)).padStart(2,'0')}`}}
 let rewOn=false;const mirror=[];
 function frame(t){requestAnimationFrame(frame);const dt=Math.min(.05,(t-last)/1000||0);last=t;if(!ready||document.hidden||window.__manual)return;clock.t+=dt;sky.step();if(envT>0&&!sky.tiles&&sky.dm.uniforms.k.value>=1){envT=0;reflect(R,sky)}
   adapt(dt);
@@ -355,20 +363,21 @@ const ad={t:0,n:0,lv:0,g:1,ok:0,cap:1};function adapt(dt){if(!st.mode||st.paused
   if(fps<48&&ad.lv<4&&(ad.lv>0||ad.g<.7)){ad.lv++;if(ad.lv===2)trees.to.R=Q.treeR*.72;if(ad.lv>=3){trees.to.K*=.7;terrain.r[2]=Math.max(terrain.r[1]*1.6,terrain.r[2]*.6)}}}
 function titleCam(){const a=walkT.at(walkT.len-1.2,tmp),y=.42+Math.sin(orbit)*.18;cam.position.set(a.x+9.5+Math.sin(orbit)*3,a.y+2.6,a.z-17);look.set(a.x-60+Math.sin(orbit)*18,a.y+4,a.z+160);cam.fov=cam.aspect<.9?70:50;cam.up.set(0,1,0);cam.lookAt(look);cam.updateProjectionMatrix();cam.updateMatrixWorld();fwd.set(-.35,0,.93);pos.copy(a)}
 
+const LAKECOWS=[[-2030,-2745,30,3],[-2202,-2718,16,4],[-2124,-2772,14,2],[-2360,-2982,20,3],[-2412,-3012,14,3],[-2000,-2808,16,3],[-2640,-2898,16,4],[-2202,-2496,20,4],[-2094,-2562,16,3]]; // x, z, spread, how many
 async function boot(){try{
-  resize();const n=p=>{$('#bar i').style.transform=`scaleX(${Math.min(.94,p*.94)})`;$('#load p').textContent=`알프스를 내려받는 중 ${Math.min(94,Math.round(p*94))}%`};
+  resize();const n=p=>{$('#load').style.setProperty('--d',Math.min(118,26+p*92)+'%');$('#bar i').style.transform=`scaleX(${Math.min(.94,p*.94)})`;$('#load p').textContent=`알프스를 내려받는 중 ${Math.min(94,Math.round(p*94))}%`};
   const [T,,,NAT,COW]=await Promise.all([(async()=>{const[gravel,grass,rock,fir,leaf,bark,turf,cow]=await Promise.all([tex('data/t_gravel.webp'),tex('data/t_grass.webp'),tex('data/t_rock.webp'),tex('data/t_fir.webp',1,false),tex('data/t_leaf.webp',1,false),tex('data/t_bark.webp',1),tex('data/t_turf.webp',0,false),tex('data/t_cow.webp',1)]);return{gravel,grass,rock,fir,leaf,bark,turf,cow}})(),load(R,Q,n),loadModels(),fetch('models/nature.json').then(r=>{if(!r.ok)throw new Error('nature');return r.json()}),fetch('models/cow.json').then(r=>{if(!r.ok)throw new Error('cow');return r.json()})]);
   $('#load p').textContent='나무와 집을 세우는 중';await new Promise(r=>setTimeout(r,30));
   terrain=new Terrain(Q,T);const ring=farRing();mirror.push(terrain.mesh,ring,sky.mesh);scene.add(terrain.mesh,ring,sky.mesh,sky.sun,sky.sun.target,sky.hemi);
   const L=sky.sun;L.castShadow=true;L.shadow.mapSize.set(Q.shadow,Q.shadow);L.shadow.bias=-.00006;L.shadow.normalBias=.035;L.shadow.radius=1.3;shadowRange();
-  cable=cableway(scene);walkT=cliffWalk(scene,T,Q);zip=zipline(scene);glide=gliderLine(scene);valley(scene);houses(scene,[...cable.stations,{x:-811,z:2069,r:3},{x:185,z:-1742,r:14},{x:915,z:-1650,r:14},{x:187.5,z:-1725.6,r:12},{x:878,z:-1612,r:14},{x:69.7,z:-1780.3,r:9},{x:114.6,z:-1789.8,r:9},{x:143,z:-1914.4,r:9},{x:-2149.4,z:-2755.1,r:8}]);{const m=MODELS.summit;m.position.set(75,2165,-1785);m.updateMatrixWorld(true);scene.add(m);roofGrass(scene,m,Math.round(4200*Q.grass))}fences(scene);cartStart(scene);lakes=new Lakes(R,scene,Q,terrain,sky);spots.lake=lakeWalk();spots.view=firstView(scene,Q.grass);{const h=shelter(scene);buildBenches(scene);mirror.push(h)}rocks(scene,T,NAT);herd=new Cows(scene,COW,T.cow);field=sites(scene);
+  cable=cableway(scene);walkT=cliffWalk(scene,T,Q);zip=zipline(scene);glide=gliderLine(scene);valley(scene);houses(scene,[...cable.stations,{x:-811,z:2069,r:3},{x:185,z:-1742,r:14},{x:915,z:-1650,r:14},{x:187.5,z:-1725.6,r:12},{x:878,z:-1612,r:14},{x:69.7,z:-1780.3,r:9},{x:114.6,z:-1789.8,r:9},{x:143,z:-1914.4,r:9},{x:-2149.4,z:-2755.1,r:8}]);{const m=MODELS.summit;m.position.set(75,2165,-1785);m.updateMatrixWorld(true);scene.add(m);roofGrass(scene,m,Math.round(4200*Q.grass))}fences(scene);cartStart(scene);lakes=new Lakes(R,scene,Q,terrain,sky);spots.lake=lakeWalk();spots.view=firstView(scene,Q.grass);{const h=shelter(scene);buildBenches(scene);mirror.push(h)}rocks(scene,T,NAT);{const E=spots.lake,free=E.free,flat=(x,z)=>free(x,z)&&shore(x,z)>5&&gravel(x,z)>3.2&&!nearBench(x,z);herd=new Cows(scene,COW,T.cow,{ok:flat,herds:LAKECOWS});E.free=(x,z)=>free(x,z)&&!herd.at(x,z);mirror.push(...herd.lod.map(l=>l.m))}field=sites(scene);
   for(const k of['cart','bike']){roads[k]=new Road(k);const r=roads[k];for(let km=500;km<r.len;km+=500){r.place(km,3.1+r.extra(km)*2.4,tmp);signpost(scene,tmp.x,tmp.z,r.T.dir(km,tmp2).x?Math.atan2(-tmp2.x,-tmp2.z):0,k==='cart'?'Bort':'Grindelwald',`${k==='cart'?'Mountain Cart':'Trottibike'} · ${((r.len-km)/1000).toFixed(1)} km`,{bg:'#b3202a',ink:'#fff'})}}
   await new Promise(r=>setTimeout(r,10));trees=new Trees(R,scene,Q,T);grass=new Grass(scene,Q,NAT,T);
   hiker=new Rider();mirror.push(hiker.root);cart=new Cart();bike=new Bike();harness=new Harness();eagle=new Eagle();wing=new Wing();scene.add(wing.root);scene.add(eagle.root);myCabin=new THREE.Group();myCabin.add(cabin());scene.add(cart.root,bike.root,harness.root,myCabin);[cart,bike,harness,eagle,wing].forEach(o=>o.root.visible=false);myCabin.visible=false;
-  setHour(P.has('h')?+P.get('h'):hour,true);titleCam();ready=true;hiker.gear(false);scene.add(hiker.root);hiker.pose('stand');walkT.at(walkT.len-9,hiker.root.position);hiker.root.rotation.y=2.4;
-  $('#bar i').style.transform='scaleX(1)';$('#load p').textContent='';$('#bar').hidden=true;$('#go').hidden=$('#pick').hidden=false;document.body.classList.add('ready');
+  flakes=new Snowfall(scene,{low:2600,mid:4500,high:7000}[qName]||(small?2600:touch?4500:7000));weather(wx,true);setHour(P.has('h')?+P.get('h'):hour,true);titleCam();ready=true;hiker.gear(false);scene.add(hiker.root);hiker.pose('stand');walkT.at(walkT.len-9,hiker.root.position);hiker.root.rotation.y=2.4;
+  $('#bar i').style.transform='scaleX(1)';$('#load p').textContent='';$('#bar').hidden=true;$('#go').hidden=$('#pick').hidden=false;$('#load').style.removeProperty('--d');document.body.classList.add('ready');
   $('#go').onclick=()=>{snd.start();$('#load').hidden=true;go(ORDER[0])};$('#pick').onclick=()=>{snd.start();$('#load').hidden=true;menu()};
   const h=window.claude?.hot;h?.snapshot?.(()=>({m:cur(),s:st.s,t:st.t}));const re=d=>{if(d?.m&&info(d.m)){$('#load').hidden=true;start(d.m);st.s=d.s;st.t=d.t;pause(true);toast('이어서 하려면 재생을 누르세요')}};h?.ready?h.ready(re):re(h?.data);
-  window.G={wing,field,target,MV,sit,gravel,benches,spots,lakes,shore,herd,rider,guard,FENCE,cart,bike,harness,roadDist,reflect:()=>reflect(R,sky),st,key,cam,step,camera,render,start,R,scene,roads,cable,zip:()=>zip,glide:()=>glide,eagle,setAuto:v=>auto=v,walk:()=>walkT,Rider,ANKLE,setHour,sky,clock,U,trees,terrain,grass,pos,height,W,hiker,hud,setAssist:v=>assist=v}}
+  window.G={weather,flakes,wing,field,target,MV,sit,gravel,benches,spots,lakes,shore,herd,rider,guard,FENCE,cart,bike,harness,roadDist,reflect:()=>reflect(R,sky),st,key,cam,step,camera,render,start,R,scene,roads,cable,zip:()=>zip,glide:()=>glide,eagle,setAuto:v=>auto=v,walk:()=>walkT,Rider,ANKLE,setHour,sky,clock,U,trees,terrain,grass,pos,height,W,hiker,hud,setAssist:v=>assist=v}}
   catch(e){console.error(e);fail('불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.')}}
 requestAnimationFrame(frame);boot();

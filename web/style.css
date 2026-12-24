@@ -12,9 +12,15 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke
 .ch{stroke:none;width:34px;height:34px}.ch rect{fill:var(--r)}.ch path{fill:#fff}
 h1,h2,p{margin:0}em{font-style:italic;font-weight:500}.row{display:flex;gap:10px;flex-wrap:wrap}
 
-#load{position:fixed;inset:0;z-index:5;display:flex;align-items:flex-end;background:linear-gradient(#3f79b5,#b9d4e8 62%,#5b7a45 62%,#37532b)}
-.ready #load{background:linear-gradient(to top,rgba(8,16,22,.72),rgba(8,16,22,0) 60%)}
-#load .in{padding:0 max(28px,env(safe-area-inset-right)) max(44px,calc(env(safe-area-inset-bottom) + 28px)) max(36px,env(safe-area-inset-left));width:min(760px,100%)}
+#load{position:fixed;inset:0;z-index:5;display:flex;align-items:flex-end;background:linear-gradient(#36467f,#4a4a86 45%,#23293c 60%,#101820)}
+/* the Eiger before and at sunrise: the light comes down the north face as the download goes on (--d) */
+@property --d{syntax:'<percentage>';inherits:true;initial-value:0%}
+#load{--d:0%;transition:--d .9s linear}#load img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:52% 30%;pointer-events:none}
+#load .sun{-webkit-mask-image:linear-gradient(#000 calc(var(--d) - 32%),transparent var(--d));mask-image:linear-gradient(#000 calc(var(--d) - 32%),transparent var(--d))}
+#load:after{content:'';position:absolute;inset:40% 0 0;background:linear-gradient(transparent,rgba(8,12,24,.72));pointer-events:none}
+.ready #load img{opacity:0;transition:opacity 1.3s 1.1s}.ready #load:after{opacity:0;transition:opacity 1.3s 1.1s}
+.ready #load{--d:133%;background:linear-gradient(to top,rgba(8,16,22,.72),rgba(8,16,22,0) 60%)}
+#load .in{position:relative;z-index:1;padding:0 max(28px,env(safe-area-inset-right)) max(44px,calc(env(safe-area-inset-bottom) + 28px)) max(36px,env(safe-area-inset-left));width:min(760px,100%)}
 #load .ch{width:52px;height:52px;margin-bottom:18px}
 #load h1{font:600 clamp(42px,8.4vw,80px)/1 var(--serif);letter-spacing:-.025em;margin-bottom:16px;text-shadow:0 2px 24px rgba(0,20,40,.35)}
 #load p{min-height:24px;margin-bottom:14px}#load .row button{min-height:54px;padding:0 26px}
@@ -82,3 +88,4 @@ input[type=range]{width:100%;height:28px;accent-color:var(--y);margin:0}select{m
 .rew #stick,.rew #ctl button:not([data-k=rew]){opacity:.25}
 @media(max-width:720px) and (orientation:portrait){#hud #rw{top:calc(var(--t) + 240px);font-size:24px;gap:9px}#rw svg{width:28px;height:28px}}
 @media(max-height:460px){#hud #rw{top:96px;font-size:24px}}
+.seg button[aria-pressed=true]{background:var(--y);color:#1b1f22}

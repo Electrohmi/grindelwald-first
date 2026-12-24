@@ -145,7 +145,7 @@ if which=='flyer':
 if which=='station':
     WD=mat('timber',0x7a5638,.75); WL=mat('larch',0x9a7048,.8); RF=mat('roof',0x45494d,.7,.3); CO=mat('concrete',0xa7a59d,.9); YL=mat('yellowline',0xe9b81a,.7); L,W=26,13; g=[]; B=lambda w,h,d,x,y,z,m,**k:g.append(box(w,h,d,x,y,z,m,k.pop('bev',.03),seg=1,**k))
     for s in(1,-1):
-        B(3.1,.5,L,s*5.0,.85,0,CO); B(.12,.012,L,s*3.62,1.106,0,YL,bev=0); g.append(grid(lambda u,v,s=s:(s*(8.6*u),11.2-3.1*u,(v-.5)*(L+5)),2,2,RF,.22)); g.append(grid(lambda u,v,s=s:(s*(8.4*u),11.0-3.1*u,(v-.5)*(L+4.6)),2,2,WL,.06))
+        B(2.75,.5,L,s*5.2,.85,0,CO); B(.12,.012,L,s*3.92,1.106,0,YL,bev=0); g.append(grid(lambda u,v,s=s:(s*(8.6*u),11.2-3.1*u,(v-.5)*(L+5)),2,2,RF,.22)); g.append(grid(lambda u,v,s=s:(s*(8.4*u),11.0-3.1*u,(v-.5)*(L+4.6)),2,2,WL,.06))
         for i in range(9):
             z=-L/2+1+i*(L-2)/8; B(.34,7.4,.34,s*6.2,4.8,z,WD); B(.22,.34,.22,s*6.2,1.25,z,GAL); g.append(tube([(s*6.2,6.6,z),(s*4.9,9.0,z)],.12,WD,1,0,bez=False)); g.append(tube([(s*6.2,8.55,z),(0,10.75,z)],.14,WD,1,0,bez=False))
             if i<8: B(.05,2.2,(L-2)/8-.4,s*6.2,2.5,z+(L-2)/16,GL,bev=0); B(.10,.10,(L-2)/8-.34,s*6.2,3.65,z+(L-2)/16,WD,bev=.01); B(.10,.10,(L-2)/8-.34,s*6.2,1.35,z+(L-2)/16,WD,bev=.01)
@@ -154,7 +154,7 @@ if which=='station':
         for i in range(24): g.append(lathe([(-.06,0),(-.06,.21),(.06,.21),(.06,0)],BK,s*2.7+s*.36,6.0,-L/2+.6+i*(L-1.2)/23,14))
         for z in(-9,-3,3,9): B(.18,3.4,.18,s*2.7+s*.55,7.9,z,GAL); g.append(bar((s*4.2,7.2,z-1.2),(s*4.2,7.2,z+1.2),.05,LIN,2))
         for z in(-L/2+.2,L/2-.2):
-            for y in(1.6,2.1): g.append(bar((s*3.7,y,z),(s*6.2,y,z),.03,ALU,2))
+            for y in(1.6,2.1): g.append(bar((s*3.95,y,z),(s*6.2,y,z),.03,ALU,2))
         for z in(-6,2,8): B(.42,.06,1.7,s*5.75,1.55,z,WL,bev=.015); B(.34,.42,.08,s*5.75,1.32,z-.7,GAL,bev=.01); B(.34,.42,.08,s*5.75,1.32,z+.7,GAL,bev=.01)
     for i in range(9): z=-L/2+1+i*(L-2)/8; g.append(tube([(-6.2,8.55,z),(6.2,8.55,z)],.12,WD,1,0,bez=False)); g.append(tube([(0,8.55,z),(0,10.8,z)],.10,WD,1,0,bez=False))
     B(.30,.36,L+5,0,11.05,0,WD); B(2.0,2.5,2.6,5.0,2.3,-10.2,WL); B(1.5,1.0,.06,5.0,2.75,-8.87,GL,bev=0); B(2.3,.12,2.9,5.0,3.62,-10.2,RF)

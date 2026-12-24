@@ -15,6 +15,7 @@ import {Wing,sites,begin,fly,target,lay} from './para.js';
 import {Snowfall,SKIES} from './weather.js';
 import {keyboard,CAP} from './keys.js';
 import {Air} from './air.js';
+import {back,tight,revive} from './revive.js';
 import {shelter,buildBenches,benches,nearBench} from './hut.js';
 const tape=new Tape(),vhs=new Vhs();
 
@@ -25,12 +26,17 @@ const touch=matchMedia('(pointer:coarse)').matches,small=Math.min(screen.width,s
 const PRE={low:{photo:768,photoM:1024,photoN:1536,photoW:1024,ridge:[1300,7000,14500],nearLod:20,lod:150,sky:2048,grass:.55,nearTrees:160,treeR:42,branches:80,shadow:1024,dpr:1.25,treeK:.6,grassShadow:false,msaa:true},
   mid:{photo:768,photoM:2048,photoN:2048,photoW:1536,ridge:[1600,8500,17000],nearLod:26,lod:200,sky:3072,grass:.75,nearTrees:320,treeR:58,branches:110,shadow:1536,dpr:1.6,treeK:.8,grassShadow:true,msaa:true},
   high:{photo:1024,photoM:2048,photoN:2048,photoW:2048,ridge:[3200,11000,22000],nearLod:34,lod:260,sky:4096,grass:1,nearTrees:560,treeR:80,branches:150,shadow:2048,dpr:2,treeK:1,grassShadow:true,msaa:true}};
-let qName=P.get('q')||store.get('q','auto');if(!PRE[qName])qName='auto';const Q={...PRE[qName==='auto'?(small?'low':touch?'mid':'high'):qName]};if(P.has('dpr'))Q.dpr=+P.get('dpr');if(P.has('sky'))Q.sky=+P.get('sky');
+let qName=P.get('q')||store.get('q','auto');if(!PRE[qName])qName='auto';if(tight)qName='low';const Q={...PRE[qName==='auto'?(small?'low':touch?'mid':'high'):qName]};if(P.has('dpr'))Q.dpr=+P.get('dpr');if(P.has('sky'))Q.sky=+P.get('sky');
 
 const canvas=$('#c');let R;
 try{R=new THREE.WebGLRenderer({canvas,antialias:Q.msaa,powerPreference:'high-performance'})}catch(e){fail('이 브라우저에서는 3D 화면(WebGL2)을 열 수 없어요. 최신 크롬이나 사파리로 열어 주세요.');throw e}
 function fail(m){$('#load p').textContent=m;$('#bar').hidden=true}
-canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();$('#load').hidden=false;document.querySelectorAll('#load img').forEach(i=>i.remove());fail('기기의 그래픽 메모리가 부족해 화면이 멈췄어요. 새로고침한 뒤 설정에서 화질을 낮춰 주세요.');store.set('q','low')});
+revive(canvas,{state:()=>{const o={};for(const k of KEEP)o[k]=st[k];return{m:ready&&st.mode?cur():null,st:o,at:[pos.x,pos.z],p:air?.on?1:0}},
+  stop(){ready=false;document.body.classList.remove('lift','ready','air');snd.update(0,{});if(air)air.el.hidden=true;$('#fade').classList.remove('on');$('#load').hidden=false;$('#load p').textContent='화면을 다시 불러오는 중'},
+  fail(){fail('기기의 그래픽 메모리가 부족해요. 다른 탭을 닫고 새로고침해 주세요.')}});
+const KEEP=['s','d','v','t','view','userView','pull','hold','rel','f','cy','hy','cut','done','free','psi','max','far'];
+/** back on the same spot after the page had to be loaded again; waits for the player to go on */
+function resume(o){const k=o.st||{s:o.s,t:o.t};$('#load').hidden=true;document.body.classList.add('lift');start(o.m);for(const n in k)if(k[n]!=null)st[n]=k[n];st.done=false;if(st.mode==='walk'&&o.at){st.to=o.at;st.look=k.cy??null}st.snap=true;step(1/60,true);st.snap=true;camera(1/60);hud(1);pause(true);toast('이어서 하려면 재생을 누르세요')}
 R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFShadowMap;R.toneMapping=THREE.CustomToneMapping;R.toneMappingExposure=1.02;R.info.autoReset=false;
 const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(58,1,.25,70000),snd=new Sound();
 const sky=new Sky(R,Q),frus=new THREE.Frustum(),PM=new THREE.Matrix4();
@@ -229,7 +235,7 @@ function camera(dt){const m=st.mode;let dist,hgt,ah,ty=1.1,first=st.view===1,wid
   let fov=portrait?74:58;
   if(first){let e=tmp;const a=st.head+st.yaw;if(m==='gondola'){e.set(-.1,-2.92,.30).applyEuler(myCabin.rotation).add(myCabin.position);cam.position.copy(e);fov=portrait?82:68}else{if(m==='glider'){e.copy(eagle.slot[1]).add(tmp2.set(0,.30,.86)).applyEuler(eagle.root.rotation).add(eagle.root.position);cam.position.copy(e);fov=portrait?86:74}else if(m==='para'){e.set(0,.70-.02*st.f.legs,-.13*(1-st.f.legs)+.20).applyEuler(wing.root.rotation);cam.position.copy(pos).add(e);cam.position.y+=st.kk>.01&&st.f.k!==2?Math.sin(st.ph*12.57)*.03:0;fov=portrait?86:74}else{const y={cart:1.12,bike:1.80,flyer:.55,walk:1.63}[m],f={cart:.02,bike:.12,flyer:.12,walk:.08}[m];cam.position.copy(pos);cam.position.x+=Math.sin(st.head)*f;cam.position.z+=Math.cos(st.head)*f;cam.position.y+=y+st.bump-(m==='walk'&&st.sit?st.sit.k*.40:0);fov=portrait?84:70}}
     const p=-.06+st.pitch+(m==='glider'?-.16:m==='para'?-.10:0)+(m==='cart'||m==='bike'?st.grade*.55:0);look.set(cam.position.x+Math.sin(a)*Math.cos(p),cam.position.y+Math.sin(p),cam.position.z+Math.cos(a)*Math.cos(p));cam.up.set(0,1,0);cam.lookAt(look);if(m==='bike')cam.rotateZ(st.lean*.5);if(m==='flyer'||m==='glider')cam.rotateZ(-st.sw*.6);if(m==='para')cam.rotateZ(st.f.b*.75)}
-  else{[dist,hgt,ah]={cart:[4.7,1.95,5],bike:[4.5,2.25,5],flyer:[5.6,1.4,6],glider:[7.4,2.3,7],para:[11.5,3.1,6],walk:[3.7,1.95,3],gondola:[11,1.5,0]}[m];if(wide){dist*=2.6;hgt*=2.3}if(portrait)dist*=1.25;const zm=st.zoom||1;dist*=zm;hgt*=zm;ah*=Math.min(1,zm);ty={cart:1.0,bike:1.35,flyer:.1,glider:.5,para:2.6,walk:1.35,gondola:.4}[m];if(st.sit)ty-=.3*st.sit.k;
+  else{[dist,hgt,ah]={cart:[4.7,1.95,5],bike:[4.5,2.25,5],flyer:[5.6,1.4,6],glider:[7.4,2.3,7],para:[11.5,3.1,6],walk:[3.7,1.95,3],gondola:[11,1.5,0]}[m];if(m==='gondola'){let n=1e9;for(const q of cable.stations)n=Math.min(n,Math.abs(q.s-st.s));const k=Math.max(0,Math.min(1,(n-14)/26));dist=6.6+4.4*k*k*(3-2*k)}if(wide){dist*=2.6;hgt*=2.3}if(portrait)dist*=1.25;const zm=st.zoom||1;dist*=zm;hgt*=zm;ah*=Math.min(1,zm);ty={cart:1.0,bike:1.35,flyer:.1,glider:.5,para:2.6,walk:1.35,gondola:.4}[m];if(st.sit)ty-=.3*st.sit.k;
     // follow the road a little ahead so bends open up
     let base=m==='walk'?st.cy:(st.cy=st.cy==null||st.snap?st.head:st.cy+Math.atan2(Math.sin(st.head-st.cy),Math.cos(st.head-st.cy))*(1-Math.exp(-4.2*dt*(st.rew?tape.rate:1))));
     const a=base+st.yaw,el=Math.max(-.35,Math.min(1.2,Math.atan2(hgt,dist)-st.pitch)),D=Math.hypot(dist,hgt),gr=(m==='cart'||m==='bike')?Math.tan(st.grade)*dist*.72:m==='flyer'?.9:m==='glider'?1.1:m==='para'?1.2:0;
@@ -386,9 +392,9 @@ async function boot(){try{
   hiker=new Rider();mirror.push(hiker.root);cart=new Cart();bike=new Bike();harness=new Harness();eagle=new Eagle();wing=new Wing();scene.add(wing.root);scene.add(eagle.root);myCabin=new THREE.Group();myCabin.add(cabin());scene.add(cart.root,bike.root,harness.root,myCabin);[cart,bike,harness,eagle,wing].forEach(o=>o.root.visible=false);myCabin.visible=false;
   flakes=new Snowfall(scene,{low:2600,mid:4500,high:7000}[qName]||(small?2600:touch?4500:7000));weather(wx,true);setHour(P.has('h')?+P.get('h'):hour,true);scene.add(hiker.root);hiker.pose('stand');pos.copy(walkT.at(walkT.len-1,tmp));
   air=new Air({cam,info,lines:{gondola:cable.line,walk:walkT,short:walkT.short,view:spots.view.T,lake:spots.lake.T,flyer:zip.T,glider:glide.T,cart:roads.cart.T,bike:roads.bike.T,para:field.T},badge,sound:()=>snd.start(),can:()=>!!st.mode,back:land,enter:k=>go(k)});ready=true;
-  $('#bar i').style.transform='scaleX(1)';$('#load p').textContent='';$('#bar').hidden=true;$('#load').style.removeProperty('--d');document.body.classList.add('ready');aloft(true);
+  $('#bar i').style.transform='scaleX(1)';$('#load p').textContent='';$('#bar').hidden=true;$('#load').style.removeProperty('--d');document.body.classList.add('ready');if(back?.m&&info(back.m))resume(back);else aloft(true);
   $('#go').onclick=()=>{snd.start();go(ORDER[0])};$('#mair').onclick=()=>aloft(false);
-  const h=window.claude?.hot;h?.snapshot?.(()=>({m:cur(),s:st.s,t:st.t}));const re=d=>{if(d?.m&&info(d.m)){$('#load').hidden=true;start(d.m);st.s=d.s;st.t=d.t;pause(true);toast('이어서 하려면 재생을 누르세요')}};h?.ready?h.ready(re):re(h?.data);
-  window.G={air,aloft,weather,flakes,wing,field,target,MV,sit,gravel,benches,spots,lakes,shore,herd,rider,guard,FENCE,cart,bike,harness,roadDist,reflect:()=>reflect(R,sky),st,key,cam,step,camera,render,start,R,scene,roads,cable,zip:()=>zip,glide:()=>glide,eagle,setAuto:v=>auto=v,walk:()=>walkT,Rider,ANKLE,setHour,sky,clock,U,trees,terrain,grass,pos,height,W,hiker,hud,setAssist:v=>assist=v}}
+  const h=window.claude?.hot;h?.snapshot?.(()=>({m:cur(),s:st.s,t:st.t}));const re=d=>{if(!back&&d?.m&&info(d.m))resume(d)};h?.ready?h.ready(re):re(h?.data);
+  window.G={myCabin,air,aloft,weather,flakes,wing,field,target,MV,sit,gravel,benches,spots,lakes,shore,herd,rider,guard,FENCE,cart,bike,harness,roadDist,reflect:()=>reflect(R,sky),st,key,cam,step,camera,render,start,R,scene,roads,cable,zip:()=>zip,glide:()=>glide,eagle,setAuto:v=>auto=v,walk:()=>walkT,Rider,ANKLE,setHour,sky,clock,U,trees,terrain,grass,pos,height,W,hiker,hud,setAssist:v=>assist=v}}
   catch(e){console.error(e);fail('불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.')}}
 requestAnimationFrame(frame);boot();

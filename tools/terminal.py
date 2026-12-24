@@ -10,8 +10,10 @@ RAW,OUT=sys.argv[1:3];O=np.array([-812.,1056.,2075.]);reset();rng=np.random.defa
 S=[s for i,a,s in pickle.load(open(RAW+'/term.pkl','rb')) if i.endswith('0E29B1')][0]
 M=lambda q:np.c_[q[:,0],q[:,2],q[:,1]]-O # survey (x,z,y) -> model (x,y,z)
 V3=lambda x,y,z:np.array([x,y,z])-O       # game coordinates -> model
-FL=1062.2   # platform the cabins leave from
-RY=1066.55  # rope (web/js/build.js)
+FL=1062.2   # floor level of the surveyed walls
+PF=1062.35  # platform, level with the floor of a cabin (PLAT in web/js/build.js)
+LF_=1061.62 # bottom of the lane: a cabin's under-frame hangs 0.65 m below its floor
+RY=1066.70  # rope (web/js/build.js)
 # ---------- textures and materials
 def tmat(n,a,rough,scale):
     p=a if isinstance(a,str) else os.path.join(tempfile.gettempdir(),n+'.jpg')
@@ -26,7 +28,7 @@ def cast(): # board-marked concrete with rain streaks
 def sheet(): q=(xx*5)%1;return (np.clip(np.minimum(q,1-q)*22,.62,1))[...,None]*np.array([.40,.405,.40])*(1+.05*noise(40,4)+.07*noise(22,22))
 BOARD=tmat('tboards',boards((.265,.150,.105)),.85,2.4);CONC=tmat('tconcrete',cast(),.95,3.2);ROOF=tmat('troof',sheet(),.8,3.);INNER=tmat('tblock',boards((.74,.73,.70),4),.9,4.);PIC=tmat('tpanels',HERE+'/img/terminal_panels.jpg',.5,1.)
 PIC.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value=0
-BEAM=mat('beam',0x5a3a22,.8);DK=mat('tdark',0x2f211a,.85);YEL=mat('tyellow',0xe6c23a,.55);PANE=mat('pane',0x2c3740,.08,.75);WHITE=mat('white',0xf2f0ea,.7);BLUE=mat('tblue',0x1c4fa3,.45,.25);DBL=mat('tdeepblue',0x14336e,.5);GAL=mat('galv',0x8b9496,.5,.55);MAT_=mat('trubber',0x1c1d1f,.95);FLOOR=mat('tfloor',0x5b5a55,.95);RED=mat('red',0xc8202a,.6);LEAF=mat('leaf',0x3f6a2a,1.);PINK=mat('pink',0xd23a6e,.8);LIME=mat('tlime',0xc9cf2e,.6);ORG=mat('torange',0xe2873a,.6);STEP=mat('tstep',0x35373b,.85);SCR=mat('tscreen',0x1f8f86,.4);WOODW=mat('twheel',0xb5651f,.6)
+BEAM=tmat('tsoffit',boards((.50,.335,.20)),.85,2.4);LOG=mat('tlog',0x7d5534,.8);DK=mat('tdark',0x2f211a,.85);YEL=mat('tyellow',0xe6c23a,.55);PANE=mat('pane',0x2c3740,.08,.75);WHITE=mat('white',0xf2f0ea,.7);BLUE=mat('tblue',0x1c4fa3,.45,.25);DBL=mat('tdeepblue',0x14336e,.5);GAL=mat('galv',0x8b9496,.5,.55);MAT_=mat('trubber',0x1c1d1f,.95);FLOOR=mat('tfloor',0x5b5a55,.95);RED=mat('red',0xc8202a,.6);LEAF=mat('leaf',0x3f6a2a,1.);PINK=mat('pink',0xd23a6e,.8);LIME=mat('tlime',0xc9cf2e,.6);ORG=mat('torange',0xe2873a,.6);STEP=mat('tstep',0x35373b,.85);SCR=mat('tscreen',0x1f8f86,.4);WOODW=mat('twheel',0xb5651f,.6)
 for m in(SCR,): b=m.node_tree.nodes['Principled BSDF'];b.inputs['Emission Color'].default_value=(.05,.45,.42,1);b.inputs['Emission Strength'].default_value=.5
 C={}
 def face(m,p,uv=None):
@@ -80,9 +82,9 @@ def nwall(x0,x1,y0,y1,k=1):
     for a,b in zip(xs,xs[1:]):
         ya,yb=[(roofy(x,nl(x)+.3) or 12)+.05 if y1 is None else y1-O[1] for x in(a,b)];p=[V3(b,y0,nl(b)),V3(a,y0,nl(a)),V3(a,0,nl(a)),V3(b,0,nl(b))];p[2][1]=ya;p[3][1]=yb;m=CONC if y1 is not None and y1<FL+.3 else BOARD
         face(m,p);face(INNER,[q+[0,0,.14] for q in p[::-1]])
-nwall(-812,-793.6,1056.5,FL);nwall(-812,X0,FL,None);nwall(X1,-793.6,FL,None);nwall(X0,X1,1069.3,None,8)
+nwall(-812,X0,1056.5,FL);nwall(X0,X1,1056.5,LF_);nwall(X1,-793.6,1056.5,FL);nwall(-812,X0,FL,None);nwall(X1,-793.6,FL,None);nwall(X0,X1,1069.3,None,8)
 beam(DK,V3(X0-.2,1069.2,nl(X0)-.05),V3(X1+.2,1069.2,nl(X1)-.05),.32,.4)
-for x in(X0,X1): beam(DK,V3(x,FL,nl(x)-.05),V3(x,1069.2,nl(x)-.05),.34)
+for x in(X0,X1): beam(DK,V3(x,LF_,nl(x)-.05),V3(x,1069.2,nl(x)-.05),.34)
 # rafters under the front eaves and the gable's bargeboards
 for q in range(13):
     u=-1.6+q*1.42;a=F(u,0,-.2);b=F(u,0,1.15);ya,yb=[roofy(p[0]+O[0],p[2]+O[2]) for p in(a,b)]
@@ -159,41 +161,70 @@ def flag(x,z,y,h,cols,ph):
 sw=[(RED,0,1,0,.375),(RED,0,1,.625,1.01)]+[k for a,b in((.375,.458),(.542,.625)) for k in((RED,0,.40,a,b),(WHITE,.40,.60,a,b),(RED,.60,1,a,b))]+[(RED,0,.16,.458,.542),(WHITE,.16,.84,.458,.542),(RED,.84,1,.458,.542)]
 flag(-808.0,2104.0,1056.2,7.6,[(YEL,0,1,0,.34),(MAT_,0,1,.34,.67),(YEL,0,1,.67,1.01)],0.);flag(-806.4,2100.4,1057.2,8.8,sw,1.);flag(-804.9,2099.4,1057.4,8.2,[(WHITE,0,1,0,.5),(RED,0,1,.5,1.01)],2.)
 # ---------- 6. the hall inside: floor, blue conveyor, bull wheel, guide rails, edge mats
-hx=[(-820.4,2047.0),(-794.0,2050.2),(-798.2,2081.4),(-814.6,2079.3),(-820.2,2067.6)];face(FLOOR,[V3(x,FL,z) for x,z in hx][::-1])
-E0=np.array([-805.1,2075.4]);dr=np.array([-800.4,2040.9])-E0;dr/=np.linalg.norm(dr);sd=np.array([-dr[1],dr[0]]);R3=lambda a,k,y:V3(*(lambda q:(q[0],y,q[1]))(E0+dr*a+sd*k));D3=np.array([dr[0],0,dr[1]]);S3=np.array([sd[0],0,sd[1]]);LN=2.7
+hx=[(-820.4,2047.0),(-794.0,2050.2),(-798.2,2081.4),(-814.6,2079.3),(-820.2,2067.6)];E0=np.array([-805.1,2075.4]);dr=np.array([-800.4,2040.9])-E0;dr/=np.linalg.norm(dr);sd=np.array([-dr[1],dr[0]]);R3=lambda a,k,y:V3(*(lambda q:(q[0],y,q[1]))(E0+dr*a+sd*k));D3=np.array([dr[0],0,dr[1]]);S3=np.array([sd[0],0,sd[1]]);LN=2.7
+HX=[np.array([(np.array(q)-E0)@dr,(np.array(q)-E0)@sd]) for q in hx]
+def wall_at(p,n): # metres from p along n to the wall of the hall
+    b=20.
+    for u,v in zip(HX,HX[1:]+HX[:1]):
+        A_=np.array([n,u-v]).T
+        if abs(np.linalg.det(A_))<1e-6: continue
+        t,q=np.linalg.solve(A_,u-p)
+        if t>0 and -.001<=q<=1.001: b=min(b,t)
+    return b
+up=lambda m,q:face(m,q if np.cross(np.subtract(q[1],q[0]),np.subtract(q[2],q[0]))[1]>0 else q[::-1])
+RO,RI,AE=LN+1.16,LN-1.06,26.3 # edges of the platform and of the island in the middle, end of both
+def edge(r,k=14): return [((a,-r),(0,-1)) for a in np.linspace(AE,0,k)]+[((-r*math.sin(t),-r*math.cos(t)),(-math.sin(t),-math.cos(t))) for t in np.linspace(0,math.pi,25)[1:-1]]+[((a,r),(0,1)) for a in np.linspace(0,AE,k)]
+up(FLOOR,[V3(x,LF_,z) for x,z in hx])
+q=edge(RO)
+for (p0,n0),(p1,n1) in zip(q,q[1:]):
+    f=lambda p,n,d,y:R3(p[0]+n[0]*d,p[1]+n[1]*d,y);w0,w1=wall_at(np.array(p0),np.array(n0)),wall_at(np.array(p1),np.array(n1))
+    up(FLOOR,[f(p0,n0,0,PF),f(p1,n1,0,PF),f(p1,n1,w1,PF),f(p0,n0,w0,PF)]);up(YEL,[f(p0,n0,.03,PF+.012),f(p1,n1,.03,PF+.012),f(p1,n1,.17,PF+.012),f(p0,n0,.17,PF+.012)])
+    a,b=min(1.9,w0-.2),min(1.9,w1-.2);up(MAT_,[f(p0,n0,.17,PF+.008),f(p1,n1,.17,PF+.008),f(p1,n1,b,PF+.008),f(p0,n0,a,PF+.008)])
+    g=[f(p0,n0,0,LF_),f(p1,n1,0,LF_),f(p1,n1,0,PF),f(p0,n0,0,PF)];face(CONC,g);face(CONC,g[::-1])
+q=edge(RI)
+for (p0,n0),(p1,n1) in zip(q,q[1:]):
+    a,b=R3(*p0,PF),R3(*p1,PF);up(FLOOR,[a,b,R3(max(p1[0],0),0,PF),R3(max(p0[0],0),0,PF)]) if p0[0]!=p1[0] and max(p0[0],p1[0])>0 else up(FLOOR,[a,b,R3(0,0,PF)])
+    g=[R3(*p0,LF_),R3(*p1,LF_),b,a];face(CONC,g);face(CONC,g[::-1])
+for r0,r1 in((-RI,RI),): g=[R3(AE,r0,LF_),R3(AE,r1,LF_),R3(AE,r1,PF),R3(AE,r0,PF)];face(CONC,g);face(CONC,g[::-1])
 loop=lambda r,y,m=9:[R3(26.5,-r,y),R3(0.,-r,y)]+[R3(-r*math.sin(t),-r*math.cos(t),y) for t in np.linspace(0,math.pi,m)[1:-1]]+[R3(0.,r,y),R3(26.5,r,y)]
 for r,y,w,h in((LN+.55,RY+.62,.22,.34),(LN-.55,RY+.62,.22,.34)):
     q=loop(r,y)
     for a,b in zip(q,q[1:]): beam(BLUE,a,b,w,h)
-for i in range(52): # drive tyres
+for i in range(52): # drive tyres, on the outer side of the grip
+    a=.6+i*1.0;s=1 if a<26 else -1;a=a if a<26 else a-26;c=R3(a,s*(LN+.28),RY+.40);EXTRA.append(lathe([(-.055,.05),(-.06,.145),(-.035,.17),(.035,.17),(.06,.145),(.055,.05)],MAT_,*c,20));EXTRA.append(lathe([(-.045,0),(-.045,.075),(.045,.075),(.045,0)],GAL,*c,12))
     a=.6+i*1.0;s=1 if a<26 else -1;a=a if a<26 else a-26;c=R3(a,s*(LN+.28),RY+.36);EXTRA.append(lathe([(-.06,0),(-.06,.17),(.06,.17),(.06,0)],MAT_,*c,10))
 for a in np.arange(-3.5,27.5,3.4):
     beam(BLUE,R3(a,-7.2,RY+1.25),R3(a,7.2,RY+1.25),.24,.38)
     for k in(-LN-.55,LN+.55,-LN+.55,LN-.55): beam(BLUE,R3(a,k,RY+.75),R3(a,k,RY+1.1),.12)
 for a in(-3.5,6.7,16.9,23.7):
-    for k in(-6.6,6.6): beam(BLUE,R3(a,k,FL),R3(a,k,RY+1.1),.42)
+    for k in(-6.6,6.6): beam(BLUE,R3(a,k,PF),R3(a,k,RY+1.1),.42)
 def ring(r0,r1,y,m,nn=36,h=.12):
     for i in range(nn):
         t0,t1=i/nn*2*math.pi,(i+1)/nn*2*math.pi;q=lambda r,t,yy:R3(1.2+r*math.cos(t),r*math.sin(t),yy);face(m,[q(r0,t0,y),q(r1,t0,y),q(r1,t1,y),q(r0,t1,y)][::-1]);face(m,[q(r0,t0,y-h),q(r1,t0,y-h),q(r1,t1,y-h),q(r0,t1,y-h)]);face(m,[q(r1,t0,y-h),q(r1,t0,y),q(r1,t1,y),q(r1,t1,y-h)]);face(m,[q(r1,t1,y-h),q(r1,t1,y),q(r1,t0,y),q(r1,t0,y-h)])
-ring(2.35,2.62,RY+.12,BLUE);ring(1.9,2.35,RY+.08,WOODW,36,.06);ring(0,.45,RY+.3,BLUE,14,.5)
-for i in range(6): t=i*math.pi/3;beam(BLUE,R3(1.2+.4*math.cos(t),.4*math.sin(t),RY+.06),R3(1.2+2.0*math.cos(t),2.0*math.sin(t),RY+.06),.16)
-for r in(LN-.62,): # low guide rail the cabins lean on
-    q=loop(r,FL+.42)
+ring(2.35,2.62,RY+.36,BLUE);ring(1.9,2.35,RY+.32,WOODW,36,.06);ring(0,.45,RY+.54,BLUE,14,.5)
+for i in range(6): t=i*math.pi/3;beam(BLUE,R3(1.2+.4*math.cos(t),.4*math.sin(t),RY+.30),R3(1.2+2.0*math.cos(t),2.0*math.sin(t),RY+.30),.16)
+for r in(LN-1.12,): # hand rail round the island
+    q=loop(r,PF+.95)
     for a,b in zip(q,q[1:]): EXTRA.append(bar(tuple(a),tuple(b),.05,BLUE,2))
     for a in np.arange(.5,26,2.2):
-        for s in(1,-1): EXTRA.append(bar(tuple(R3(a,s*r,FL)),tuple(R3(a,s*r,FL+.42)),.035,BLUE,1))
-for s in(1,-1): # rubber mats and the yellow edge
-    face(MAT_,(lambda q:q if s<0 else q[::-1])([R3(1,s*(LN+1.05),FL+.015),R3(26,s*(LN+1.05),FL+.015),R3(26,s*(LN+3.0),FL+.015),R3(1,s*(LN+3.0),FL+.015)]));face(YEL,(lambda q:q if s<0 else q[::-1])([R3(1,s*(LN+.92),FL+.02),R3(26,s*(LN+.92),FL+.02),R3(26,s*(LN+1.05),FL+.02),R3(1,s*(LN+1.05),FL+.02)]))
+        for s in(1,-1): EXTRA.append(bar(tuple(R3(a,s*r,PF)),tuple(R3(a,s*r,PF+.95)),.035,BLUE,1))
+# timber roof seen from the platform: rafters under the boards, purlins and a tie beam at every fourth
+for i,a in enumerate(np.arange(-5.,27.,1.6)):
+    q=[]
+    for k in np.arange(-9.5,9.6,.5):
+        p=R3(a,k,0)+O;h=roofy(p[0],p[2])
+        if h is not None and h>1068-O[1]: q.append(np.array([p[0]-O[0],h,p[2]-O[2]]))
+    # one straight beam a side of the ridge
+    if len(q)>4:
+        m=max(range(len(q)),key=lambda k:q[k][1]);D=np.array([0,.11,0])
+        for u,v in((q[0],q[m]),(q[-1],q[m])):
+            if np.linalg.norm(u-v)>1: beam(LOG,u-D,v-D,.14,.22)
+for k in(-7.6,-5.2,1.6,5.2):
+    p,q=[R3(a,k,0)+O for a in(-5.,26.)];h=[roofy(c[0],c[2]) for c in(p,q)]
+    if None not in h: p,q=[np.array([c[0]-O[0],y-.33,c[2]-O[2]]) for c,y in zip((p,q),h)];beam(LOG,p,q,.18,.22)
 LAMP=mat('tlamp',0xffffff,.5);b=LAMP.node_tree.nodes['Principled BSDF'];b.inputs['Emission Color'].default_value=(1,.97,.9,1);b.inputs['Emission Strength'].default_value=2.2
 for a in(2,9,16,23):
-    for k in(-5.4,5.4): beam(LAMP,R3(a-1.6,k,RY+1.0),R3(a+1.6,k,RY+1.0),.12,.06)
-# steel portal on the car park where the ropes leave
-for a in(33.5,):
-    for k in(-1.5,1.5):
-        beam(GAL,R3(a+k*.2,k*2.6,1060.5),R3(a,k*1.6,RY+1.0),.26);beam(GAL,R3(a+1.6,k*2.6,1060.5),R3(a+.4,k*1.6,RY+1.0),.2)
-    beam(GAL,R3(a,-4.2,RY+1.0),R3(a,4.2,RY+1.0),.34,.42);beam(RED,R3(a-.25,-4.2,RY+1.45),R3(a-.25,4.2,RY+1.45),.10,.16)
-    for s in(1,-1):
-        beam(GAL,R3(a-1.5,s*(LN+.22),RY-.15),R3(a+1.5,s*(LN+.22),RY-.15),.10,.22);beam(GAL,R3(a,s*(LN+.22),RY-.1),R3(a,s*(LN+.22),RY+.9),.12)
+    for k in(-5.4,0,5.4): beam(LAMP,R3(a-1.6,k,RY+1.0),R3(a+1.6,k,RY+1.0),.14,.06)
 # ---------- out
 objs=[]
 for k,(m,v,f_,uv) in C.items():

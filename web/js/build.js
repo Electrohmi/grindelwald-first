@@ -16,22 +16,34 @@ export class Track{constructor(p){this.p=p;this.s=[0];for(let i=1;i<p.length;i++
   dir(s,o=new V3(),e=1){const a=this.at(s-e),b=this.at(s+e,o);return b.sub(a).normalize()}}
 
 export const paint=o=>std({vertexColors:true,roughness:.7,...o},{key:'paint'});
-export const LANE=2.7,PLAT=1062.2; // height of the platform in the valley station
+export const LANE=2.7,PLAT=1062.35; // height of the platform in the valley station
 export function cableway(scene){
   const N=['Firstbahn Grindelwald-Bort','Firstbahn Bort-Grindel','Firstbahn Grindel-First'],A=W.cables[N[0]].slice().reverse(),B=W.cables[N[1]].slice().reverse(),D=W.cables[N[2]].slice().reverse();
   const nodes=[...A.map((p,i)=>({p,st:i===0?'Grindelwald':i===A.length-1?'Bort':0})),...B.slice(1).map((p,i,a)=>({p,st:i===a.length-1?'Schreckfeld':0})),...D.slice(1).map((p,i,a)=>({p,st:i===a.length-1?'First':0}))];
   // drop near-duplicate pylons, then raise tops until the rope clears ground and trees
   const n=nodes.filter((q,i)=>q.st||!nodes.some((o,j)=>(o.st&&Math.hypot(o.p[0]-q.p[0],o.p[1]-q.p[1])<34)||(j<i&&!o.st&&Math.hypot(o.p[0]-q.p[0],o.p[1]-q.p[1])<16)));
-  for(const q of n){q.g=q.st==='Grindelwald'?PLAT-1.05:height(q.p[0],q.p[1]);q.y=q.g+(q.st?5.4:13)}
-  const sag=l=>l*l*.00016;for(let it=0;it<30;it++)for(let i=0;i<n.length-1;i++){const a=n[i],b=n[i+1],l=Math.hypot(a.p[0]-b.p[0],a.p[1]-b.p[1]);let need=0;for(let k=1;k<20;k++){const t=k/20,x=a.p[0]+(b.p[0]-a.p[0])*t,z=a.p[1]+(b.p[1]-a.p[1])*t,y=a.y+(b.y-a.y)*t-4*sag(l)*t*(1-t),lim=Math.min(t*l,(1-t)*l)<30&&(a.st||b.st)?5:9.5;need=Math.max(need,height(x,z)+lim-y)}if(need>0){if(!a.st)a.y+=need*.6;if(!b.st)b.y+=need*.6}}
+  // through a station the cabins roll level and straight: the rope keeps its height and heading for `run` metres on either side, and climbs only beyond
+  const run={Grindelwald:26.5,Bort:15.5,Schreckfeld:15.5,First:20.5};
+  n.forEach((q,i)=>{const a=n[Math.max(0,i-1)].p,b=n[Math.min(n.length-1,i+1)].p,h=Math.atan2(b[0]-a[0],b[1]-a[1]);q.yaw=h;if(q.st==='Bort'||q.st==='Schreckfeld'){let g=-1e9;for(let l=-13;l<=13;l+=1)for(let w=-6.5;w<=6.5;w+=1.3)g=Math.max(g,height(q.p[0]+Math.sin(h)*l+Math.cos(h)*w,q.p[1]+Math.cos(h)*l-Math.sin(h)*w)-(Math.abs(w)<4?.27:1.02));q.g=g+(q.st==='Schreckfeld'?.14:0)}else q.g=q.st==='Grindelwald'?PLAT-1.05:q.st==='First'?2166.27:height(...q.p);q.low=!q.st&&n.some(o=>o.st&&Math.hypot(o.p[0]-q.p[0],o.p[1]-q.p[1])<60);q.y=q.g+(q.st?5.4:q.low?7.6:13)}); // the pylon next to a station is low, so the rope leaves gently
+  // where the line turns at a station it does so on a curve of 9 m, carried by a bent row of tyres, before it goes straight to the next pylon
+  const bends=[],RB=9;
+  for(let i=n.length-1;i>=0;i--){const q=n[i],R=run[q.st];if(!R)continue;for(const e of[1,-1]){const o=n[i+e];if(!o)continue;let x=q.p[0]+Math.sin(q.yaw)*R*e,z=q.p[1]+Math.cos(q.yaw)*R*e,h=q.yaw+(e<0?Math.PI:0);const add=[],put=()=>add.push({p:[x,z],y:q.y,g:q.g,st:0,hold:true}),off=()=>{const d=Math.atan2(o.p[0]-x,o.p[1]-z)-h;return Math.atan2(Math.sin(d),Math.cos(d))};put();const s0=Math.sign(off()),da=.1;let t=0;
+      while(off()*s0>da/2&&t<2.4){h+=s0*da/2;x+=Math.sin(h)*RB*da;z+=Math.cos(h)*RB*da;h+=s0*da/2;t+=da;put()}
+      if(t>.35)bends.push(add.map(a=>[...a.p,a.y]));if(e>0)n.splice(i+1,0,...add);else n.splice(i,0,...add.reverse())}}
+  const sag=l=>l<30?0:l*l*.00016;for(let it=0;it<30;it++)for(let i=0;i<n.length-1;i++){const a=n[i],b=n[i+1],l=Math.hypot(a.p[0]-b.p[0],a.p[1]-b.p[1]);let need=0;if((a.hold||a.st)&&(b.hold||b.st))continue;for(let k=1;k<20;k++){const t=k/20,x=a.p[0]+(b.p[0]-a.p[0])*t,z=a.p[1]+(b.p[1]-a.p[1])*t,y=a.y+(b.y-a.y)*t-4*sag(l)*t*(1-t),ea=t*l,eb=(1-t)*l,lim=(ea<30&&a.hold)||(eb<30&&b.hold)?5.05:(ea<50&&a.low)||(eb<50&&b.low)?6.4:9.5;need=Math.max(need,height(x,z)+lim-y)}if(need>0){if(!a.st&&!a.hold)a.y+=need*.6;if(!b.st&&!b.hold)b.y+=need*.6}}
   const pts=[];n.forEach((a,i)=>{const b=n[i+1];if(!b){pts.push(v3(a.p[0],a.y,a.p[1]));return}const l=Math.hypot(a.p[0]-b.p[0],a.p[1]-b.p[1]),m=Math.max(2,Math.round(l/8));for(let k=0;k<m;k++){const t=k/m;pts.push(v3(a.p[0]+(b.p[0]-a.p[0])*t,a.y+(b.y-a.y)*t-4*sag(l)*t*(1-t),a.p[1]+(b.p[1]-a.p[1])*t))}});
-  const line=new Track(pts),side=(s,k)=>{const p=line.at(s),d=line.dir(s,new V3(),6);return p.add(v3(-d.z,0,d.x).normalize().multiplyScalar(k*LANE))};
+  const ends=[],line=new Track(pts),side=(s,k)=>{const p=line.at(s),d=line.dir(s,new V3(),ends.some(e=>Math.abs(e-s)<40)?1.5:6);return p.add(v3(-d.z,0,d.x).normalize().multiplyScalar(k*LANE))};
+  for(const q of n)if(q.st){let b=1e9,k=0;line.p.forEach((p,i)=>{const d=Math.hypot(p.x-q.p[0],p.z-q.p[1]);if(d<b){b=d;k=line.s[i]}});ends.push(k)}
+  for(const b of bends){const g=[],G=0x8b9496,at=(i,k,y)=>{const a=b[Math.max(0,i-1)],c=b[Math.min(b.length-1,i+1)],l=Math.hypot(c[0]-a[0],c[1]-a[1]);return v3(b[i][0]-(c[1]-a[1])/l*k,b[i][2]+y,b[i][1]+(c[0]-a[0])/l*k)};
+    for(const k of[1,-1])for(let i=0;i<b.length-1;i++){g.push(bar(at(i,k*(LANE+.55),.68),at(i+1,k*(LANE+.55),.68),.11,G,6));if(i%1===0)g.push(bar(at(i,k*(LANE+.24),.62),at(i,k*(LANE+.40),.62),.19,0x17191b,14))}
+    for(let i=1;i<b.length;i+=Math.max(3,Math.round((b.length-2)/2))){g.push(bar(at(i,-5,1.25),at(i,5,1.25),.14,G,8));for(const k of[5,-5]){const t=at(i,k,1.35),f=t.clone();f.y=height(t.x,t.z)-.4;g.push(bar(f,t,.16,G,10))}for(const k of[1,-1])g.push(bar(at(i,k*(LANE+.55),.7),at(i,k*(LANE+.55),1.2),.06,G,6))}
+    const m=new THREE.Mesh(merge(g),paint());m.name='bend';m.castShadow=true;scene.add(m)}
   // ropes
   const mr=new THREE.LineBasicMaterial({color:0x15181b,transparent:true,opacity:.85});
-  for(const k of[1,-1]){const q=[];for(let s=0;s<=line.len;s+=6)q.push(side(s,k));const g=[];for(let i=0;i<q.length-1;i+=1)g.push(bar(q[i],q[i+1],.028,0x24282c,4));for(let i=0;i<g.length;i+=60){const m=new THREE.Mesh(merge(g.slice(i,i+60)),paint());m.geometry.computeBoundingSphere();scene.add(m)}scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(q),mr))}
+  for(const k of[1,-1]){const q=[];for(let s=0;s<=line.len;s+=ends.some(e=>Math.abs(e-s)<38)?1.2:6)q.push(side(s,k));const g=[];for(let i=0;i<q.length-1;i+=1)g.push(bar(q[i],q[i+1],.028,0x24282c,4));for(let i=0;i<g.length;i+=60){const m=new THREE.Mesh(merge(g.slice(i,i+60)),paint());m.geometry.computeBoundingSphere();m.name='rope';scene.add(m)}scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(q),mr))}
   // pylons
   const pyl=[];const stations=[];let sAcc=0;
-  n.forEach((q,i)=>{const x=q.p[0],z=q.p[1],pr=n[Math.max(0,i-1)].p,nx=n[Math.min(n.length-1,i+1)].p,yaw=Math.atan2(nx[0]-pr[0],nx[1]-pr[1]);const T=new THREE.Matrix4().makeRotationY(yaw).setPosition(x,0,z);
+  n.forEach(q=>{if(q.hold)return;const x=q.p[0],z=q.p[1],yaw=q.yaw;const T=new THREE.Matrix4().makeRotationY(yaw).setPosition(x,0,z);
     // arclength of node
     let best=1e9;for(let s=sAcc;s<line.len+1;s+=2){const p=line.at(s),d=Math.hypot(p.x-x,p.z-z);if(d<best){best=d;sAcc=s}else if(d>best+40)break}q.s=sAcc;
     if(q.st){stations.push({name:q.st,x,z,y:q.g,s:sAcc,yaw,r:q.st==='Grindelwald'?0:26});return}
@@ -42,8 +54,9 @@ export function cableway(scene){
   const plain=stations.filter(s=>s.name!=='First'&&s.name!=='Grindelwald'); // these two have their own surveyed buildings
   I(plain,parts('station','station'),s=>new THREE.Matrix4().makeRotationY(s.yaw).setPosition(s.x,s.y,s.z));
   for(const s of plain){const T=new THREE.Matrix4().makeRotationY(s.yaw).setPosition(s.x,s.y,s.z),L=26,w=13;const low=Math.min(...[-1,1].flatMap(a=>[-1,1].map(b=>{const p=v3(a*w/2,0,b*L/2).applyMatrix4(T);return height(p.x,p.z)})))-s.y;
-    const m=new THREE.Mesh(merge([box(w+.2,1.6-low,L+.2,0,.62-(1.6-low)/2,0,0x99978f)].map(v=>v.applyMatrix4(T))),paint());m.castShadow=m.receiveShadow=true;scene.add(m);
+    const m=new THREE.Mesh(merge([box(w+.2,1.6-low,L+.2,0,.34-(1.6-low)/2,0,0x99978f),box(2.75,.4,L,5.2,.5,0,0x99978f),box(2.75,.4,L,-5.2,.5,0,0x99978f)].map(v=>v.applyMatrix4(T))),paint());m.castShadow=m.receiveShadow=true;scene.add(m);
     for(const e of[1,-1]){const sg=sign(s.name,`${Math.round(s.y)} m ü. M.`);sg.scale.setScalar(1.5);sg.position.set(0,7.9,e*(L/2+.1));const o=new THREE.Group();o.add(sg);if(e<0)sg.rotation.y=Math.PI;o.position.set(s.x,s.y,s.z);o.rotation.y=s.yaw;scene.add(o)}}
+  {const s=stations.at(-1),y=2166.6-s.y,B=(w,x)=>[box(w,.72,13.4,x,y+.36,-6.2,0x9a9890),box(.12,.012,13.4,x-Math.sign(x)*(w/2-.1),y+.726,-6.2,0xe9b81a)],m=new THREE.Mesh(merge([...B(2.9,5.3),...B(2.9,-5.3)].map(g=>g.applyMatrix4(new THREE.Matrix4().makeRotationY(s.yaw).setPosition(s.x,s.y,s.z)))),paint());m.receiveShadow=true;scene.add(m)} // platforms on First
   // cabins on both ropes
   const n2=Math.floor(line.len/150),NEAR=8,mk=(p,n)=>p.map(([g,m])=>{const q=new THREE.InstancedMesh(g,m,n);q.frustumCulled=false;q.instanceMatrix.setUsage(THREE.DynamicDrawUsage);q.castShadow=!m.transparent;scene.add(q);return q});
   const lo=mk([...parts('cabin','cabin_lo'),...parts('cabin','glass_lo')],n2*2),hi=mk([...parts('cabin','cabin'),...parts('cabin','glass')],NEAR);for(const m of lo)m.castShadow=false;

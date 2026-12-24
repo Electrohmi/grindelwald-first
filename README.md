@@ -12,6 +12,8 @@
 - `tools/terminal.py RAW OUT.glb`: 그린델발트 계곡역. swissBUILDINGS3D의 벽·지붕에 정면(간판, 창, 꽃 상자, 계단, 매표소, 깃발)과 승강장 내부를 더해 `terminal.json`으로. 정면 그림판은 게임 화면(`tools/img/terminal_panels.jpg`)
 - 트로티바이크 코스는 Klusi 아래에서 Obere Gletscherstrasse → Dorfstrasse → 역 앞 경사로로 이어짐 (2022년 현장 기록 기준). `build.py`의 `ex`가 차도 구간의 추가 폭, `web/js/village.js`가 보도·횡단보도·노면 표시·대여점
 - `web/js/street.js`: 역 앞 Dorfstrasse의 상점, 호텔, 주차된 차, 가로등, 돌담 (위치는 swissimage 항공사진, 건물별 색은 `houses.js`의 `LOOK`). 포장 구역은 `build.py`의 `PX`
+- 곤돌라 역: `build.js`의 `cableway`가 네 역 안에서 케이블을 수평·직선으로 두고, 노선이 꺾이는 역은 반지름 9 m 곡선 레일로 잇는다. `tests/station.cjs`가 캐빈이 역 구조물이나 땅에 닿는지, 바닥 높이와 기울기를 검사
+- `web/js/revive.js`: 다른 앱을 쓰는 동안 브라우저가 그래픽 메모리를 회수하면, 화면으로 돌아왔을 때 다시 불러와 같은 자리에서 일시정지 상태로 잇는다 (`tests/revive.cjs`)
 - `tools/mainstreet.py`: Dorfstrasse 중심선(`STREET`과 같은 목록). `pave.py`가 중심선까지의 거리를 `pave.png` 초록 채널에 넣고, 셰이더가 끊김 없는 차도와 경계석을 그림. `tests/street.cjs`가 도로가 끊긴 곳과 차도에 놓인 물건을 검사
 - `tools/vehicles.py`, `cable.py`, `human.py` (공용 `bl.py`): Blender 5.3으로 카트·트로티바이크·곤돌라·철탑·역·플라이어·사람을 만들어 GLB로 내보내기. `gltfpack -kn -km` (곤돌라·철탑·역은 `-kv -noq` 추가, `summit.py`도 `-kn -km`)로 압축해 `web/models`에 둠
 - `tools/cliff.py`: 클리프 워크 노선과 암벽을 swissTLM3D 선형과 0.5 m 표면 모델에서 생성 (`data/cliff.json`). `tools/gait.py`: CMU 모션 캡처(07_01, 35_22)를 걷기·달리기 데이터로 변환 (`data/gait.json`)

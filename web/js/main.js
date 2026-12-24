@@ -2,10 +2,11 @@ import * as THREE from 'three';
 import {V3,U,W,load,tex,height,ground,roadDist,paved,Terrain,farRing,bakeShade,Sky,sunDir} from './world.js';
 import {Trees,Grass,rocks,cullProps} from './veg.js';
 import {houses} from './houses.js';
-import {cableway,zipline,gliderLine,fences,cartStart,cows,signpost,Track,cabin,v3,guard,edge,FENCE} from './build.js';
+import {cableway,zipline,gliderLine,fences,cartStart,signpost,Track,cabin,v3,guard,edge,FENCE} from './build.js';
 import {loadModels,reflect,Rider,Cart,Bike,Harness,Eagle,ANKLE,onBar,MODELS} from './models.js';
 import {cliffLod,cliffWalk,walkCam,terraceCam} from './cliff.js';
 import {Sound} from './audio.js';
+import {Cows} from './cows.js';
 import {Tape,Vhs} from './rewind.js';
 const tape=new Tape(),vhs=new Vhs();
 
@@ -13,9 +14,9 @@ const $=s=>document.querySelector(s),P=new URLSearchParams(location.search);
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('gf.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('gf.'+k,JSON.stringify(v))}catch{}}};
 // ---- quality: chosen from the device, changeable in settings
 const touch=matchMedia('(pointer:coarse)').matches,small=Math.min(screen.width,screen.height)<600;
-const PRE={low:{photo:512,photoM:1024,ridge:[1300,7000,14500],nearLod:20,lod:150,sky:2048,grass:12000,turf:4000,nearTrees:160,treeR:42,branches:80,shadow:1024,dpr:1.25,treeK:.6,grassShadow:false,msaa:true},
-  mid:{photo:512,photoM:2048,ridge:[1600,8500,17000],nearLod:26,lod:200,sky:3072,grass:24000,turf:10000,nearTrees:320,treeR:58,branches:110,shadow:1536,dpr:1.6,treeK:.8,grassShadow:true,msaa:true},
-  high:{photo:1024,photoM:2048,ridge:[3200,11000,22000],nearLod:34,lod:260,sky:4096,grass:48000,turf:16000,nearTrees:560,treeR:80,branches:150,shadow:2048,dpr:2,treeK:1,grassShadow:true,msaa:true}};
+const PRE={low:{photo:512,photoM:1024,ridge:[1300,7000,14500],nearLod:20,lod:150,sky:2048,grass:.55,nearTrees:160,treeR:42,branches:80,shadow:1024,dpr:1.25,treeK:.6,grassShadow:false,msaa:true},
+  mid:{photo:512,photoM:2048,ridge:[1600,8500,17000],nearLod:26,lod:200,sky:3072,grass:.75,nearTrees:320,treeR:58,branches:110,shadow:1536,dpr:1.6,treeK:.8,grassShadow:true,msaa:true},
+  high:{photo:1024,photoM:2048,ridge:[3200,11000,22000],nearLod:34,lod:260,sky:4096,grass:1,nearTrees:560,treeR:80,branches:150,shadow:2048,dpr:2,treeK:1,grassShadow:true,msaa:true}};
 let qName=P.get('q')||store.get('q','auto');if(!PRE[qName])qName='auto';const Q={...PRE[qName==='auto'?(small?'low':touch?'mid':'high'):qName]};if(P.has('dpr'))Q.dpr=+P.get('dpr');if(P.has('sky'))Q.sky=+P.get('sky');
 
 const canvas=$('#c');let R;
@@ -25,7 +26,7 @@ canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();$('#load').hid
 R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFShadowMap;R.toneMapping=THREE.CustomToneMapping;R.toneMappingExposure=1.02;R.info.autoReset=false;
 const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(58,1,.25,70000),snd=new Sound();
 const sky=new Sky(R,Q),frus=new THREE.Frustum(),PM=new THREE.Matrix4();
-let terrain,trees,grass,cable,walkT,zip,glide,cowList,ready=false;const roads={};
+let terrain,trees,grass,cable,walkT,zip,glide,herd,ready=false;const roads={};
 
 // ---- activities, in the order of the real day out
 const ACT={
@@ -254,32 +255,33 @@ $('#au').setAttribute('aria-pressed',auto);$('#au').onclick=e=>{auto=!auto;store
 // ---- frame
 function resize(){const w=innerWidth,h=innerHeight;R.setPixelRatio(Math.min(devicePixelRatio||1,Q.dpr));R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}addEventListener('resize',resize);
 let last=0,orbit=0,envT=0;const clock={t:0};
-function render(dt){U.uTime.value=clock.t;if(hiker.root.visible&&st.mode)rider();PM.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);frus.setFromProjectionMatrix(PM);cliffLod(cam.position);st.nodes=terrain.update(cam,frus);trees.update(cam,frus);grass.update(cam,frus,R);cullProps(cam.position);cable.update(clock.t,st.mode==='gondola'?st.s:null,cam.position);placeSun();R.info.reset();R.render(scene,cam);const rw=!!st.rew&&!!st.mode;vhs.draw(R,rw,dt);if(rw!==rewOn){rewOn=rw;document.body.classList.toggle('rew',rw)}if(rw){const b=tape.back;$('#rwt').textContent=st.rewHead?'처음이에요':`-${String(b/60|0).padStart(2,'0')}:${String(Math.floor(b%60)).padStart(2,'0')}:${String(Math.floor(b%1*25)).padStart(2,'0')}`}}
+function render(dt){U.uTime.value=clock.t;if(hiker.root.visible&&st.mode)rider();PM.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);frus.setFromProjectionMatrix(PM);cliffLod(cam.position);st.nodes=terrain.update(cam,frus);trees.update(cam,frus);grass.ease(dt);grass.update(cam,frus,R,canvas.height);cullProps(cam.position);herd.update(cam,frus);cable.update(clock.t,st.mode==='gondola'?st.s:null,cam.position);placeSun();R.info.reset();R.render(scene,cam);const rw=!!st.rew&&!!st.mode;vhs.draw(R,rw,dt);if(rw!==rewOn){rewOn=rw;document.body.classList.toggle('rew',rw)}if(rw){const b=tape.back;$('#rwt').textContent=st.rewHead?'처음이에요':`-${String(b/60|0).padStart(2,'0')}:${String(Math.floor(b%60)).padStart(2,'0')}:${String(Math.floor(b%1*25)).padStart(2,'0')}`}}
 let rewOn=false;
 function frame(t){requestAnimationFrame(frame);const dt=Math.min(.05,(t-last)/1000||0);last=t;if(!ready||document.hidden||window.__manual)return;clock.t+=dt;sky.step();if(envT>0&&!sky.tiles&&sky.dm.uniforms.k.value>=1){envT=0;reflect(R,sky)}
   adapt(dt);
-  if(st.mode&&!st.paused){const n=Math.max(1,Math.ceil(dt/.017));for(let i=0;i<n;i++)step(dt/n);camera(dt);hud(dt);let cd=1e3;for(const c of cowList){const d=c.position.distanceTo(pos);if(d<cd)cd=d}snd.update(dt,{rew:st.rew&&!st.rewHead?tape.rate:0,speed:Math.abs(st.v),rolling:st.mode==='cart'||st.mode==='bike'?(st.mode==='cart'?1:.55)*(paved(pos.x,pos.z)?.4:1):0,brake:st.brk&&(st.mode==='cart'||st.mode==='bike')?1:0,cable:st.mode==='gondola'?1:st.mode==='flyer'||st.mode==='glider'?.8:0,cow:cd,quiet:st.mode==='gondola'&&st.view===1?1:0})}
+  if(st.mode&&!st.paused){const n=Math.max(1,Math.ceil(dt/.017));for(let i=0;i<n;i++)step(dt/n);camera(dt);hud(dt);herd.live(dt,clock.t,cam,snd);snd.update(dt,{rew:st.rew&&!st.rewHead?tape.rate:0,speed:Math.abs(st.v),rolling:st.mode==='cart'||st.mode==='bike'?(st.mode==='cart'?1:.55)*(paved(pos.x,pos.z)?.4:1):0,brake:st.brk&&(st.mode==='cart'||st.mode==='bike')?1:0,cable:st.mode==='gondola'?1:st.mode==='flyer'||st.mode==='glider'?.8:0,quiet:st.mode==='gondola'&&st.view===1?1:0})}
   else if(st.mode){if($('#menu').hidden&&$('#mapw').hidden){st.free=0;camera(dt)}} // paused: the world stands still, the view can still be turned and zoomed
-  else{orbit+=dt*.012;titleCam()}
+  else{orbit+=dt*.012;titleCam();herd.live(dt,clock.t,cam)}
   render(dt)}
 // keep it smooth without touching resolution: thin out grass, then distant trees and shadow refresh
-const ad={t:0,n:0,lv:0};function adapt(dt){if(!st.mode||st.paused||st.rew||vhs.k){ad.t=ad.n=0;return}ad.t+=dt;ad.n++;if(ad.t<1.5)return;const fps=ad.n/ad.t;ad.t=ad.n=0;if(fps<48&&ad.lv<4){ad.lv++;grass.density([1,.7,.48,.32,.2][ad.lv]);if(ad.lv===2)trees.to.R=Q.treeR*.72;if(ad.lv>=3){trees.to.K*=.7;terrain.r[2]=Math.max(terrain.r[1]*1.6,terrain.r[2]*.6)}}}
+const ad={t:0,n:0,lv:0,g:1,ok:0,cap:1};function adapt(dt){if(!st.mode||st.paused||st.rew||vhs.k){ad.t=ad.n=0;return}ad.t+=dt;ad.n++;if(ad.t<1.5)return;const fps=ad.n/ad.t;ad.t=ad.n=0;if(fps<48){if(ad.ok<0)ad.cap=ad.g*.9;ad.ok=0;ad.g=Math.max(.3,Math.min(.75,.33/Q.grass),ad.g*.8);grass.density(ad.g)}else if(fps>56&&++ad.ok>=4&&ad.g<ad.cap){ad.g=Math.min(ad.cap,ad.g*1.12);ad.ok=-3;grass.density(ad.g)}else if(ad.ok<0&&++ad.ok===0)ad.ok=1;
+  if(fps<48&&ad.lv<4&&(ad.lv>0||ad.g<.7)){ad.lv++;if(ad.lv===2)trees.to.R=Q.treeR*.72;if(ad.lv>=3){trees.to.K*=.7;terrain.r[2]=Math.max(terrain.r[1]*1.6,terrain.r[2]*.6)}}}
 function titleCam(){const a=walkT.at(walkT.len-1.2,tmp),y=.42+Math.sin(orbit)*.18;cam.position.set(a.x+9.5+Math.sin(orbit)*3,a.y+2.6,a.z-17);look.set(a.x-60+Math.sin(orbit)*18,a.y+4,a.z+160);cam.fov=cam.aspect<.9?70:50;cam.up.set(0,1,0);cam.lookAt(look);cam.updateProjectionMatrix();cam.updateMatrixWorld();fwd.set(-.35,0,.93);pos.copy(a)}
 
 async function boot(){try{
   resize();const n=p=>{$('#bar i').style.transform=`scaleX(${Math.min(.94,p*.94)})`;$('#load p').textContent=`알프스를 내려받는 중 ${Math.min(94,Math.round(p*94))}%`};
-  const [T,,,NAT]=await Promise.all([(async()=>{const[gravel,grass,rock,fir,leaf,bark]=await Promise.all([tex('data/t_gravel.webp'),tex('data/t_grass.webp'),tex('data/t_rock.webp'),tex('data/t_fir.webp',1,false),tex('data/t_leaf.webp',1,false),tex('data/t_bark.webp',1)]);return{gravel,grass,rock,fir,leaf,bark}})(),load(R,Q,n),loadModels(),fetch('models/nature.json').then(r=>{if(!r.ok)throw new Error('nature');return r.json()})]);
+  const [T,,,NAT,COW]=await Promise.all([(async()=>{const[gravel,grass,rock,fir,leaf,bark,turf]=await Promise.all([tex('data/t_gravel.webp'),tex('data/t_grass.webp'),tex('data/t_rock.webp'),tex('data/t_fir.webp',1,false),tex('data/t_leaf.webp',1,false),tex('data/t_bark.webp',1),tex('data/t_turf.webp',0,false)]);return{gravel,grass,rock,fir,leaf,bark,turf}})(),load(R,Q,n),loadModels(),fetch('models/nature.json').then(r=>{if(!r.ok)throw new Error('nature');return r.json()}),fetch('models/cow.json').then(r=>{if(!r.ok)throw new Error('cow');return r.json()})]);
   $('#load p').textContent='나무와 집을 세우는 중';await new Promise(r=>setTimeout(r,30));
   terrain=new Terrain(Q,T);scene.add(terrain.mesh,farRing(),sky.mesh,sky.sun,sky.sun.target,sky.hemi);
   const L=sky.sun;L.castShadow=true;L.shadow.mapSize.set(Q.shadow,Q.shadow);L.shadow.bias=-.0004;L.shadow.normalBias=.06;L.shadow.radius=1.3;shadowRange();
-  cable=cableway(scene);walkT=cliffWalk(scene,T,Q);zip=zipline(scene);glide=gliderLine(scene);houses(scene,[...cable.stations,{x:185,z:-1742,r:14},{x:915,z:-1650,r:14},{x:187.5,z:-1725.6,r:12},{x:878,z:-1612,r:14},{x:69.7,z:-1780.3,r:9},{x:114.6,z:-1789.8,r:9},{x:143,z:-1914.4,r:9}]);{const m=MODELS.summit;m.position.set(75,2165,-1785);m.updateMatrixWorld(true);scene.add(m)}fences(scene);cartStart(scene);rocks(scene,T,NAT);cowList=cows(scene);
+  cable=cableway(scene);walkT=cliffWalk(scene,T,Q);zip=zipline(scene);glide=gliderLine(scene);houses(scene,[...cable.stations,{x:185,z:-1742,r:14},{x:915,z:-1650,r:14},{x:187.5,z:-1725.6,r:12},{x:878,z:-1612,r:14},{x:69.7,z:-1780.3,r:9},{x:114.6,z:-1789.8,r:9},{x:143,z:-1914.4,r:9}]);{const m=MODELS.summit;m.position.set(75,2165,-1785);m.updateMatrixWorld(true);scene.add(m)}fences(scene);cartStart(scene);rocks(scene,T,NAT);herd=new Cows(scene,COW);
   for(const k of['cart','bike']){roads[k]=new Road(k);const r=roads[k];for(let km=500;km<r.len;km+=500){r.place(km,3.1,tmp);signpost(scene,tmp.x,tmp.z,r.T.dir(km,tmp2).x?Math.atan2(-tmp2.x,-tmp2.z):0,k==='cart'?'Bort':'Grindelwald',`${k==='cart'?'Mountain Cart':'Trottibike'} · ${((r.len-km)/1000).toFixed(1)} km`,{bg:'#b3202a',ink:'#fff'})}}
-  await new Promise(r=>setTimeout(r,10));trees=new Trees(R,scene,Q,T);grass=new Grass(scene,Q,NAT);
+  await new Promise(r=>setTimeout(r,10));trees=new Trees(R,scene,Q,T);grass=new Grass(scene,Q,NAT,T);
   hiker=new Rider();cart=new Cart();bike=new Bike();harness=new Harness();eagle=new Eagle();scene.add(eagle.root);myCabin=new THREE.Group();myCabin.add(cabin());scene.add(cart.root,bike.root,harness.root,myCabin);[cart,bike,harness,eagle].forEach(o=>o.root.visible=false);myCabin.visible=false;
   setHour(P.has('h')?+P.get('h'):hour,true);titleCam();ready=true;hiker.gear(false);scene.add(hiker.root);hiker.pose('stand');walkT.at(walkT.len-9,hiker.root.position);hiker.root.rotation.y=2.4;
   $('#bar i').style.transform='scaleX(1)';$('#load p').textContent='';$('#bar').hidden=true;$('#go').hidden=$('#pick').hidden=false;document.body.classList.add('ready');
   $('#go').onclick=()=>{snd.start();$('#load').hidden=true;go(ORDER[0])};$('#pick').onclick=()=>{snd.start();$('#load').hidden=true;menu()};
   const h=window.claude?.hot;h?.snapshot?.(()=>({m:cur(),s:st.s,t:st.t}));const re=d=>{if(d?.m&&(ACT[d.m]||d.m==='short')){$('#load').hidden=true;start(d.m);st.s=d.s;st.t=d.t;pause(true);toast('이어서 하려면 재생을 누르세요')}};h?.ready?h.ready(re):re(h?.data);
-  window.G={rider,guard,FENCE,cart,bike,harness,roadDist,reflect:()=>reflect(R,sky),st,key,cam,step,camera,render,start,R,scene,roads,cable,zip:()=>zip,glide:()=>glide,eagle,setAuto:v=>auto=v,walk:()=>walkT,Rider,ANKLE,setHour,sky,clock,U,trees,terrain,grass,pos,height,W,hiker,hud,setAssist:v=>assist=v}}
+  window.G={herd,rider,guard,FENCE,cart,bike,harness,roadDist,reflect:()=>reflect(R,sky),st,key,cam,step,camera,render,start,R,scene,roads,cable,zip:()=>zip,glide:()=>glide,eagle,setAuto:v=>auto=v,walk:()=>walkT,Rider,ANKLE,setHour,sky,clock,U,trees,terrain,grass,pos,height,W,hiker,hud,setAssist:v=>assist=v}}
   catch(e){console.error(e);fail('불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.')}}
 requestAnimationFrame(frame);boot();

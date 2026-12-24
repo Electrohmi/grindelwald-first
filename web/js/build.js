@@ -1,4 +1,4 @@
-// Man-made things: cableway, cliff walk, zip line, fences, cows.
+// Man-made things: cableway, cliff walk, zip line, fences.
 import * as THREE from 'three';
 import {W,V3,U,height,roadDist,built,mulberry,lam,std} from './world.js';
 import {parts,MODELS} from './models.js';
@@ -108,10 +108,3 @@ export function cartStart(scene){const R=W.routes.cart,src=MODELS.cart,inv=new T
   const T=new THREE.Matrix4().makeRotationY(a).setPosition(...(([X,Z])=>[X,height(X,Z),Z])(side(1,-s*5.0)));const h=[box(.55,.42,2.2,0,.42,0,0xd8c9a4),box(.62,.05,2.3,0,.65,0,0xb89a6a)];for(const e of[-.95,.95])h.push(box(.5,.3,.08,0,.12,e,0x6b4e36));for(let i=0;i<6;i++)h.push(tint(new THREE.SphereGeometry(.13,12,8,0,6.29,0,1.7).scale(.85,.9,1.1).translate((i%2)*.24-.12,.68,-.85+i*.34),[0x8f979b,0x1d1f22,0x1b56a8][i%3]));
   const m=new THREE.Mesh(merge([...g,...h.map(q=>q.applyMatrix4(T))]),paint());m.castShadow=m.receiveShadow=true;scene.add(m)}
 
-export function cows(scene){const r=mulberry(12),sph=(x,y,z,a,b,c,col)=>tint(new THREE.SphereGeometry(1,12,9).scale(a,b,c).translate(x,y,z),col);
-  const mk=(base,pt)=>{const g=[sph(0,1.02,0,.36,.40,.80,base),sph(0,1.05,-.5,.35,.36,.38,base),sph(0,1.12,.52,.30,.36,.38,base),bar(v3(0,1.15,.75),v3(0,1.30,1.12),.19,base,10),sph(0,1.32,1.28,.155,.17,.27,base),sph(0,1.25,1.47,.12,.11,.12,0xc9a08c),sph(.23,1.40,1.16,.13,.05,.05,base),sph(-.23,1.40,1.16,.13,.05,.05,base),sph(0,.68,-.45,.15,.12,.17,0xd9a493),bar(v3(0,1.25,-.83),v3(0,.45,-.92),.025,base,5),sph(0,.42,-.92,.05,.1,.05,0x2a2019),sph(0,1.02,.98,.065,.08,.065,0xb98f2e)];
-    for(const x of[-.2,.2])for(const z of[-.52,.5]){g.push(bar(v3(x,.85,z),v3(x,.05,z),.075,base,7),box(.12,.1,.14,x,.05,z,0x1f1a16))}for(const s of[-1,1])g.push(bar(v3(s*.1,1.47,1.18),v3(s*.24,1.62,1.2),.02,0xe5dcc3,5));
-    const m=merge(g),p=m.attributes.position,c=m.attributes.color,q=C(pt);if(pt)for(let i=0;i<p.count;i++){const n=Math.sin(p.getX(i)*6+1)+Math.sin(p.getZ(i)*5.2+.6)+Math.sin(p.getY(i)*7);if(n>.7&&p.getY(i)>.6&&p.getZ(i)<1.1)c.setXYZ(i,q.r,q.g,q.b)}return m};
-  const G=[mk(0x8c4a26,0xece4d6),mk(0xa79580,0),mk(0x6a3a20,0)],mat=lam({vertexColors:true},{key:'cow'}),herds=[[480,-1330],[690,-1395],[395,-1120],[255,-930],[420,-880],[150,-250],[340,150],[560,560],[820,960],[420,1300],[900,-1500],[230,-1700]],out=[];
-  for(const[x,z]of herds)for(let i=0;i<7;i++){const a=x+(r()-.5)*70,b=z+(r()-.5)*70;if(roadDist(a,b)<6||built(a,b)||W.mask[(Math.round((b+3000)/2.5)*1601+Math.round((a+2000)/2.5))*4+2]>40)continue;const m=new THREE.Mesh(G[r()*3|0],mat);m.position.set(a,height(a,b)-.03,b);m.rotation.y=r()*6.3;m.scale.setScalar(.95+r()*.15);m.castShadow=m.receiveShadow=true;m.geometry.computeBoundingSphere();m.boundingSphere=new THREE.Sphere(m.position,2);m.userData.range=520;cull.push(m);scene.add(m);out.push(m)}
-  return out}

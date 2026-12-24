@@ -7,7 +7,7 @@ import numpy as np
 out=sys.argv[1]; shot=sys.argv[2] if len(sys.argv)>2 else None; reset(); res={}
 # ---------- grass: every blade is a tapered, arching ribbon that droops under its own weight; heights 0..1
 def tussock(name,seed,blades,spread,seg,wide,seeds=0,herbs=0):
-    r=random.Random(seed); V=[];N=[];B=[];F=[]
+    r=random.Random(seed); V=[];N=[];B=[];F=[];W={} # W: half a blade's width as a vector, so that the shader can widen far blades
     def ribbon(x,z,a,h,lean,w,tint,fold,tip=0.):
         b=len(V); ca,sa=math.cos(a),math.sin(a); py=0.;pl=0.;th=.05+lean*.30; pts=[]
         for i in range(seg+1): pts.append((pl,py,th)); th+=lean*(1.25/seg)*(.5+i/seg*1.3); pl+=math.sin(min(th,2.3))/seg; py+=math.cos(min(th,2.3))/seg
@@ -16,7 +16,7 @@ def tussock(name,seed,blades,spread,seg,wide,seeds=0,herbs=0):
             u=i/seg; ww=w*(1.-u**2.2*.98)*(.75+.5*math.sin(min(1,u*2.2)*1.57)*.5); tw=fold*u; sx=-sa*math.cos(tw)+ca*math.sin(tw)*.5; sz=ca*math.cos(tw)+sa*math.sin(tw)*.5
             n=(-ca*math.cos(t)*.8,.55+.45*math.sin(t),-sa*math.cos(t)*.8)
             for s in((-1,1) if i<seg else (0,)):
-                V.append((x+ca*l*k+sx*ww*s,y*k,z+sa*l*k+sz*ww*s)); N.append((n[0]+sx*s*.35,n[1],n[2]+sz*s*.35)); B.append(tint)
+                W[len(V)]=(sx*ww*s,sz*ww*s); V.append((x+ca*l*k+sx*ww*s,y*k,z+sa*l*k+sz*ww*s)); N.append((n[0]+sx*s*.35,n[1],n[2]+sz*s*.35)); B.append(tint)
         for i in range(seg-1): q=b+i*2; F.extend([(q,q+1,q+2),(q+1,q+3,q+2)])
         q=b+(seg-1)*2; F.append((q,q+1,q+2)); return pts[-1],k
     for i in range(blades):
@@ -34,10 +34,10 @@ def tussock(name,seed,blades,spread,seg,wide,seeds=0,herbs=0):
         for u,s,y in((0,0,.02),(.45,-1,.15),(.45,1,.15),(.42,0,.12),(1,0,.13)): V.append((ox+ca*L*u-sa*w*s,y,oz+sa*L*u+ca*w*s)); N.append((-ca*.2-sa*s*.3,1,-sa*.2+ca*s*.3)); B.append(.05)
         F.extend([(b,b+1,b+3),(b,b+3,b+2),(b+1,b+4,b+3),(b+3,b+4,b+2)])
     N=np.array(N);N/=np.linalg.norm(N,axis=1)[:,None]
-    res[name]=dict(p=[round(float(c),4) for v in V for c in v],n=[round(float(c),3) for v in N for c in v],b=[round(b,2) for b in B],i=[int(c) for f in F for c in f]); print(name,'tris',len(F),'verts',len(V))
+    res[name]=dict(p=[round(float(c),4) for v in V for c in v],n=[round(float(c),3) for v in N for c in v],w=[round(float(c),4) for i in range(len(V)) for c in W.get(i,(0,0))],b=[round(b,2) for b in B],i=[int(c) for f in F for c in f]); print(name,'tris',len(F),'verts',len(V))
     me=bpy.data.meshes.new(name); me.from_pydata([P(*v) for v in V],[],F); return obj(me,mat('grass',0x7d9a34,.6),name)
 # *_l: the same clump with straight blades, for everything more than a few metres away
-O=[tussock('fescue',3,30,.24,2,.021),tussock('meadow',8,24,.30,2,.024,2,3),tussock('sward',12,13,.62,1,.030),tussock('fescue_l',3,22,.24,1,.028),tussock('meadow_l',8,18,.30,1,.032),tussock('far',21,5,.56,1,.040),tussock('verge',31,13,.30,2,.022,1),tussock('verge_l',33,12,.34,1,.030)]
+O=[tussock('turf',41,46,.95,2,.0125),tussock('turf_l',41,46,.95,1,.0145),tussock('meadow',8,24,.30,2,.024,2,3),tussock('meadow_l',8,18,.30,1,.032),tussock('verge',31,13,.30,2,.022,1),tussock('verge_l',33,12,.34,1,.030)]
 # ---------- boulders: a block split along random joints, weathered edges, pitted faces; unit size, about a third sits in the ground
 def boulder(name,seed,flat,cuts,tris):
     r=random.Random(seed); bm=bmesh.new(); bmesh.ops.create_icosphere(bm,subdivisions=5,radius=1.)

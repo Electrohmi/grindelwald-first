@@ -31,7 +31,8 @@
 - 걷기 조작: 스틱·방향키는 카메라가 보는 방향 기준(`main.js`의 walk 단계), 좌우 폭은 `roam()`. 앞으로 걸을 때만 카메라가 길을 따라 천천히 돎. 두 손가락·휠로 확대(`zoom()`). `tests/walk.cjs`로 검사
 - 현수교 케이블은 통로를 가로지르지 않는 난간 지점까지만 직선으로 연결. `tests/clear.cjs`가 케이블도 함께 검사
 - 산 세밀도: `Terrain.r`이 단계별 거리. 3단계부터는 `Q.ridge`(10 m, 20 m, 40 m 격자가 닿는 거리)를 따로 써서 먼 능선이 톱니처럼 깨지지 않음. 단계 사이는 2배 가까이 벌려야 이음매가 안 생김. 측량 구역 밖 산은 `tools/fetch_ring.py`, `ring.py`(Mapzen zoom 12, 100 m 격자)
-- 풀과 바위: `tools/nature.py`(Blender) → `models/nature.json`. `Grass`는 칸별로 정렬해 보이는 칸만 GPU에 넘기고, 포기마다 같은 값(높이·색·바람·그늘)은 매 프레임 작은 텍스처에 한 번만 계산(`bake`). 8.5 m 밖은 간단한 `*_l` 모양
+- 풀과 바위: `tools/nature.py`(Blender) → `models/nature.json`. 풀은 거리별로 이어짐: 가까이는 잎 포기, 9~84 m는 뭉치 그림(`tools/turf.py` → `data/t_turf.webp`), 그 밖은 땅 셰이더의 풀결(`world.js`의 `MEADOW`). 포기 크기는 자리와 카메라 거리로만 정해서 고개를 돌려도 변하지 않음. 느린 기기에서는 포기를 천천히 줄이고 남은 포기를 넓히며, 여유가 생기면 되돌림(`adapt`). 검사: `node tests/grass.cjs bike 1700`
+- 소: `tools/cow.py`(Blender) → `models/cow.json`, `web/js/cows.js`. 목·머리·꼬리·다리·종은 버텍스 셰이더에서 움직이고 털 무늬 네 가지는 셰이더가 칠함. 종은 진자로 흔들리고, 종소리는 실제 소 떼 녹음에서 잰 배음으로 합성(`audio.js`의 `ring`). 트로티바이크 코스 옆 무리 위치는 `BIKE`이고 실제 방목 위치는 아님. 검사: `node tests/cows.cjs`
 - 카트 발판: `peg_*`는 발목 위치, 판은 신발 밑창 각도(`SO`)로 놓임. 발은 `f.q`로 포크 회전을 따라감
 
 ### 색감·사람·바퀴 다듬기

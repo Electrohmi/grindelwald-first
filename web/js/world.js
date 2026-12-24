@@ -6,7 +6,7 @@ export const U={ // uniforms shared by every material
   uSun:{value:new V3(0,1,0)},uSunCol:{value:new THREE.Color(1,1,1)},uFogA:{value:new THREE.Color()},uFogB:{value:new THREE.Color()},
   uHaze:{value:1},uTime:{value:0},uShade:{value:null},uNoise:{value:null},uWind:{value:1},
   uCoreH:{value:null},uMidH:{value:null},uCoreN:{value:null},uMidN:{value:null},uMask:{value:null},uCoreC:{value:null},uMidC:{value:null},
-  uTreeR:{value:70},uTreeK:{value:1},uShR:{value:90},uPave:{value:null},uEye:{value:new V3()},uLN:{value:30}};
+  uTreeR:{value:70},uTreeK:{value:1},uShR:{value:90},uPave:{value:null},uEye:{value:new V3()},uLN:{value:30},uPx:{value:.001}};
 // bright, colourful picture: soft highlight roll-off that keeps hue, open shadows, livelier greens and blues
 THREE.ShaderChunk.tonemapping_pars_fragment=THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }',`vec3 CustomToneMapping(vec3 c){c*=toneMappingExposure;c=max(c,vec3(0.));
   float p=max(c.r,max(c.g,c.b));const float s=.70;if(p>s){float q=s+(1.-s)*(1.-exp(-(p-s)/(1.-s)*.62));vec3 n=c*q/p;float w=1.-1./(1.+.22*(p-q));c=mix(n,vec3(q),w);}
@@ -105,6 +105,14 @@ export const GC=`
 uniform mediump sampler2DArray uCoreC,uMidC;uniform sampler2D uMask;
 vec3 coreCol(vec2 p,float lod){vec2 u=clamp((p+vec2(2000.,3000.))/1000.,vec2(0.),vec2(3.9999,5.9999)),i=floor(u);return textureLod(uCoreC,vec3(u-i,i.y*4.+i.x),lod).rgb;}
 vec4 maskAt(vec2 p){return texture2D(uMask,(p+vec2(2000.,3000.)+1.25)/vec2(4002.5,6002.5));}`;
+/** What the meadows look like: one set of rules for the blades, the clump pictures and the bare ground, so that none of them shows where the next begins. Needs uNoise, uTime. */
+export const MEADOW=`
+// x height of the grass, y how fresh and dark, z how dry, w how many flowers
+vec4 zones(vec2 p,float h){vec4 a=texture2D(uNoise,p/211.),b=texture2D(uNoise,p/97.+.3);float cut=smoothstep(.56,.62,a.g*.7+b.g*.3),alp=smoothstep(1650.,1950.,h);
+ return vec4(mix(mix(.85,1.25,b.r),.70,max(cut,alp*.6)),clamp(a.b*1.1-.05-cut*.35,0.,1.),clamp(smoothstep(.48,.72,a.r*.6+b.b*.4)+cut*.25,0.,1.),smoothstep(.47,.66,a.a*.55+b.a*.45)*(1.-cut)*.95+.10);}
+vec3 meadow(vec3 photo,vec2 p,float h,vec4 z,vec4 n,float r){vec3 g=mix(mix(vec3(.125,.158,.026),vec3(.062,.115,.018),z.y),vec3(.178,.166,.045),z.z*.55);g*=.80+.42*n.g+.22*(r-.5);
+ g=mix(g,vec3(.185,.145,.042),.45*smoothstep(1780.,2150.,h));return mix(photo*1.1,g,.74);}
+float gust(vec2 p){return(texture2D(uNoise,p/38.-uTime*vec2(.055,.03)).g-.42)*1.6+.16*sin(uTime*3.7+p.x*1.3+p.y*.9);}`;
 /** Broken slate, as in the photos of the cliff: thin plates of uneven length, each with its own tone and a shadow under its edge. Hashed, so nothing repeats. */
 export const SLATE=`
 float h1(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
@@ -162,6 +170,7 @@ export class Terrain{
       fp:GH.split('uniform')[0]+`float grit(vec2 c){c=mod(c,4096.);vec3 q=fract(vec3(c.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 uniform mediump sampler2DArray uCoreC,uMidC;uniform sampler2D uMask,uPave,uCoreN,uMidN,tGravel,tGrass,tRock;
        ${SLATE}
+       ${MEADOW}
        vec3 nW;float gK=0.;
        // same texture, but every few metres it is taken from another place, so no tile is ever seen twice in a row
        vec3 vary(sampler2D t,vec2 u,float k){float q=k*9.,i=floor(q),f=smoothstep(.35,.65,q-i);vec2 a=fract(sin(vec2(3.1,7.7)*i)*431.7),b=fract(sin(vec2(3.1,7.7)*(i+1.))*431.7),x=dFdx(u),y=dFdy(u);return f<=0.?textureGrad(t,u+a,x,y).rgb:f>=1.?textureGrad(t,u+b,x,y).rgb:mix(textureGrad(t,u+a,x,y).rgb,textureGrad(t,u+b,x,y).rgb,f);}
@@ -182,11 +191,15 @@ uniform mediump sampler2DArray uCoreC,uMidC;uniform sampler2D uMask,uPave,uCoreN
        vec4 n4=texture2D(uNoise,p/173.);
        // macro variation so the photo never looks flat
        vec4 n1=texture2D(uNoise,p/63.),n2=vec4(.5);if(D<240.||ck>0.)n2=texture2D(uNoise,p/11.);
-       float nearK=smoothstep(220.,20.,D);
+       float nearK=smoothstep(420.,60.,D);
        col*=mix(1.,.74+.52*n1.r,nearK*.8);
-       if(green>.02&&nearK>0.){vec3 g=D<55.?vary(tGrass,p/2.7,n1.b):texture2D(tGrass,p/2.7).rgb,gb=texture2D(tGrass,p.yx/7.9).rgb;float l=mix(g.b,gb.b,.45)*2.;
-         vec3 lush=mix(vec3(.070,.122,.016),vec3(.128,.158,.026),n2.g*.6+n1.b*.5);col=mix(col,mix(col*l,lush*(.45+.75*l),.72),green*nearK);
-         nW.xz+=(g.rg-.5)*.7*nearK*green;}
+       if(green>.02&&D<1600.&&ck>0.){vec3 g=vec3(.5),gb=vec3(.5);float a0=smoothstep(110.,40.,D),a1=smoothstep(420.,120.,D),a2=smoothstep(1600.,500.,D);mat2 gr=mat2(.829,.559,-.559,.829);
+         if(a0>0.)g=vary(tGrass,p/2.7,n1.b);if(a1>0.)gb=texture2D(tGrass,gr*p/9.3).rgb;vec3 gc=texture2D(tGrass,p.yx/37.).rgb,gd=texture2D(tGrass,gr*p/131.).rgb;
+         float l=1.+(g.b-.5)*1.2*a0+(gb.b-.5)*1.7*a1+((gc.b-.5)*1.7+(gd.b-.5)*1.3)*a2;vec4 z=zones(p,vW.y);
+         vec3 m=meadow(col/1.28,p,vW.y,z,texture2D(uNoise,p/23.),.5)*1.12;float near=smoothstep(26.,5.,D);m*=mix(1.,.62,near);
+         float w=(texture2D(uNoise,p/38.-uTime*vec2(.055,.03)).g-.42)*1.6;l+=w*.20*smoothstep(20.,70.,D)*a1; // the same gusts that bend the blades run on over the ground
+         col=mix(col,m*max(l,.3),green*mix(.0,.86,nearK));col*=mix(1.,l,(1.-nearK)*a2*.7*green);
+         nW.xz+=green*((g.rg-.5)*.6*a0+(gb.rg-.5)*.6*a1+((gc.rg-.5)*.5+(gd.rg-.5)*.4)*a2);}
        if(rk>.02){vec2 rp=abs(nW.x)>abs(nW.z)?vec2(vW.z,vW.y):vec2(vW.x,vW.y);rp=mix(rp,p,step(.75,nW.y));
          vec3 a=texture2D(tRock,rp/190.).rgb,b=texture2D(tRock,rp/43.).rgb,c=vec3(.5);float mfar=smoothstep(9000.,1500.,D),mn=smoothstep(400.,40.,D);if(mn>0.)c=texture2D(tRock,rp/7.).rgb;
          float l=1.+rk*((a.b-.5)*1.1+(b.b-.5)*1.3*mfar+(c.b-.5)*1.5*mn);col*=max(l,.25);

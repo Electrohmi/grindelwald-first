@@ -57,8 +57,10 @@ export class Rider{
       this.loose['thumb_01_'+S.k]=[fw.clone(),sg(fw,th)*.38];this.loose['thumb_02_'+S.k]=[kn.clone(),e*.22];this.loose['thumb_03_'+S.k]=[kn.clone(),e*.18];
       for(const f of['index','middle','ring','pinky'])for(let i=1;i<4;i++)this.curl[`${f}_0${i}_${S.k}`]=[kn.clone(),e*[1.05,1.15,.7][i-1]];this.curl['thumb_01_'+S.k]=[fw.clone(),sg(fw,th)*.45];this.curl['thumb_02_'+S.k]=[kn.clone(),e*.3]}
     this.o={};this.pose('stand')}
+  /** arms alone, over whatever the body is doing */
+  reach(H){const rq=this.rq;this.side.forEach((S,i)=>{const h=H[i];this.limb('upperarm_'+S.k,'lowerarm_'+S.k,'hand_'+S.k,h.p,h.pole.clone().applyQuaternion(rq));this.orient(this.b['hand_'+S.k],rq.clone().multiply(basis(h.f,h.l)).multiply(S.hand0.clone().invert()).multiply(this.rest['hand_'+S.k].w))})}
   gear(h){this.helmet.visible=h;this.glove.material=h?this.gloveM:this.skin}
-  pose(n){this.kind=n;this.pack.visible=this.straps.visible=n==='stand'||n==='bike'}
+  pose(n){this.kind=n;this.pack.visible=n==='stand'||n==='bike';this.straps.visible=this.pack.visible||n==='para'}
   /** turn a bone about an axis given in the rest pose of the body; carries its parents' motion */
   bend(k,ax,an){const r=this.rest[k];q.setFromAxisAngle(ax,an);q2.copy(r.pw).invert();this.b[k].quaternion.premultiply(q3.copy(q2).multiply(q).multiply(r.pw))}
   /** two-bone IK in world space */

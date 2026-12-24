@@ -141,10 +141,10 @@ def roofs(b,m,th=.3,fascia=BEAM,flat=None,under=WOOD):
         mm=flat(p) if flat and n[1]>.995 else m;h=np.array([n[0],0,n[2]]);l=np.linalg.norm(h);dn=h/l if l>.03 else np.array([0,0,1.]);ac=np.array([dn[2],0,-dn[0]])
         face(mm,list(p),[(float(v@ac),-float(v@dn)/max(.3,n[1])) for v in p]);face(under,[v-Y*th for v in p[::-1]])
         for a,c in zip(p,np.roll(p,-1,0)):
-            e=(key(a),key(c));E[e]=(a,c)
-    for (i,j),(a,c) in E.items():
+            e=(key(a),key(c));E[e]=(a,c,mm if mm is TURF else fascia) # the meadow runs on over the edge of the roof that carries it
+    for (i,j),(a,c,edge) in E.items():
         if (j,i) in E or np.linalg.norm(a-c)<.05: continue
-        face(fascia,[a,a-Y*th,c-Y*th,c])
+        face(edge,[a,a-Y*th,c-Y*th,c])
 def lettering(s,size,w,u,y,m=WHITE,d=.12):
     o=text(s,size,0,0,0,m);o.data.transform(Matrix.Identity(4)) # text lies in the game x/y plane facing +z
     R=np.array([w.u,Y,w.n]);ctr=w.at(u,y,d)

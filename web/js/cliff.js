@@ -1,6 +1,7 @@
 // First Cliff Walk: surveyed route and deck heights; the rock face is a real 3D strip (it overhangs the walkway), made by tools/cliff.py.
 import * as THREE from 'three';
-import {W,V3,U,height,lam,GC,SLATE} from './world.js';
+import {W,V3,U,height,lam,SLATE} from './world.js';
+import {COL} from './roof.js';
 import {merge,tuft} from './veg.js';
 import {bar,box,paint,Track,v3,signpost,tint} from './build.js';
 const STEEL=0x868f95,RAIL=0xc9d0d3,ZINC=0xa7afb4;
@@ -111,13 +112,13 @@ function rock(scene,C,T3,mat,cut,sod){const b=atob(C.pos),u=new Uint8Array(b.len
   for(let i=0;i<n;i++){const k=i*3,x=pos[k],y=pos[k+1],z=pos[k+2],a=x*.5+z*.9,mc=old[k+1]*sg,ny=N2[k+1]*sg,big=vn(a/9+50,y/7+90),e=ss(.50,.66,ny*.42+Math.max(0,mc)*.40+(big-.5)*.62+(vn(a/1.6,y/.8+40)-.5)*.42+.045);gd[i]=e;
     if(e>.42&&mc<.90&&far[i]<700)sod.push([x+(hash(i,1)-.5)*.3,y,z+(hash(i,2)-.5)*.3,vn(a/5,y/4)])}
   g.setAttribute('aD',new THREE.BufferAttribute(ad,1));g.setAttribute('aS',new THREE.BufferAttribute(gd,1))}
-  if(!FACE)FACE=pos;const m=new THREE.Mesh(g,ROCK.m=mat||lam({side:2},{key:'cliff',uniforms:{tRock:{value:T3.rock},tGrass:{value:T3.grass}},vp:'attribute float aD,aS;varying float vD,vS;',vb:'vD=aD;vS=aS;',fp:GC+`uniform sampler2D tRock,tGrass;varying float vD,vS;vec3 nW;`+SLATE,
+  if(!FACE)FACE=pos;const m=new THREE.Mesh(g,ROCK.m=mat||lam({side:2},{key:'cliff',uniforms:{tRock:{value:T3.rock},tGrass:{value:T3.grass}},vp:'attribute float aD,aS;varying float vD,vS;',vb:'vD=aD;vS=aS;',fp:COL+`uniform sampler2D tRock,tGrass;varying float vD,vS;vec3 nW;`+SLATE,
     fc:`{nW=normalize(transpose(mat3(viewMatrix))*normalize(vNormal));if(!gl_FrontFacing)nW=-nW;vec2 p=vW.xz;
      vec3 fl=normalize(cross(dFdx(vW),dFdy(vW)));if(dot(fl,cameraPosition-vW)<0.)fl=-fl; // facets: the breaks stay sharp
      vec4 w1=texture2D(uNoise,vec2(p.x+p.y,vW.y*1.6)/61.),w2=texture2D(uNoise,vec2(p.x-p.y,vW.y*1.3)/14.),w3=texture2D(uNoise,vec2(p.x+p.y*.6,vW.y+p.y*.5)/4.3);
      float grit=texture2D(tRock,vec2(p.x*.6+p.y*.9,vW.y)/2.9).b;vec2 nn;vec3 r=slate(vW,p.x*.5+p.y*.9,w1,w2,grit,nn)*mix(1.18,.50,smoothstep(.25,1.15,vD));
      vec3 pc=coreCol(p,2.6);float wall=smoothstep(.94,.76,nW.y);vec2 gp=mix(p,vec2(p.x*.5+p.y*.9,vW.y),wall);float gt=texture2D(tGrass,gp/1.3).b*.6+texture2D(tGrass,gp.yx/4.1).b*.4;
-     gt=clamp(.5+(gt-.5)*2.4,.05,1.)*(.62+.76*w3.r);vec3 gr=mix(pc*1.05*gt*2.,mix(vec3(.060,.092,.016),vec3(.150,.125,.040),smoothstep(.3,.7,w2.b*.5+w3.g*.5))*(.35+1.5*gt),.7),moss=mix(vec3(.050,.066,.018),vec3(.150,.118,.050),smoothstep(.32,.62,w3.g*.6+w2.b*.4))*(.2+1.6*gt);gr=mix(gr,moss,wall);
+     gt=clamp(.5+(gt-.5)*2.4,.05,1.)*(.62+.76*w3.r);vec3 gr=mix(pc*1.05*gt*2.,mix(vec3(.060,.092,.016),vec3(.150,.125,.040),smoothstep(.3,.7,w2.b*.5+w3.g*.5))*(.35+1.5*gt),.7),moss=mix(vec3(.050,.066,.018),vec3(.150,.118,.050),smoothstep(.32,.62,w3.g*.6+w2.b*.4))*(.2+1.6*gt);gr=mix(roofCol(vW)*(.52+.96*gt),mix(gr,moss,wall),smoothstep(0.,.5,wall));
      float gk=max(smoothstep(.35,.62,vS+(w3.r-.5)*.9+(gt-.5)*1.5),1.-wall);diffuseColor.rgb=mix(r,gr,gk);
      nW=normalize(mix(nW,fl,.75*(1.-gk)));vec3 T=normalize(vec3(-nW.z,0.,nW.x)+1e-4);nW=normalize(nW+(T*nn.x+vec3(0.,1.,0.)*nn.y)*(1.-gk)+vec3(w3.b-.5,gt-.3,w3.a-.5)*.9*gk*wall);}`,
     fn:'normal=normalize((viewMatrix*vec4(nW,0.)).xyz);'}));m.castShadow=m.receiveShadow=true;scene.add(m);

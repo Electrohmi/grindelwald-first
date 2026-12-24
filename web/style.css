@@ -67,9 +67,15 @@ input[type=range]{width:100%;height:28px;accent-color:var(--y);margin:0}select{m
 @media(max-width:350px){#bj svg{display:none}}
 @media(max-width:360px){#ctl{gap:8px}#ctl button{width:68px;height:68px;font-size:12px}#ctl .pri{width:88px;height:88px}#stick{width:128px;height:128px}}
 @media(max-height:460px){#mb{width:96px;height:96px}.sp b{font-size:36px}#stick{width:124px;height:124px;bottom:calc(var(--b) + 8px)}#stick i{width:54px;height:54px}#ctl{bottom:calc(var(--b) + 8px)}#ctl .pri{width:88px;height:88px}#ctl button{width:72px;height:72px}#load h1{font-size:44px}#load .ch{width:38px;height:38px;margin-bottom:10px}#big{height:56dvh}#list button{aspect-ratio:2/1}}
+/* on arrival: a slim card at the lower edge, then only a tag under the dials */
+.low .card{position:relative;padding:14px 16px;border-radius:20px;background:rgba(18,24,28,.86)}.low .card h2{font-size:19px;padding-right:44px}.low .card p{margin:3px 0 12px;font-size:14.5px;line-height:1.4;padding-right:34px;word-break:keep-all}.low .card .row button{min-height:44px;font-size:15px}
+#rx{position:absolute;right:6px;top:6px;width:44px;height:44px;min-height:44px;padding:0;display:grid;place-items:center;background:none}
+#ds{display:none;position:fixed;left:var(--l);top:calc(var(--t) + 178px);pointer-events:auto;align-items:center;gap:4px;min-height:44px;padding:0 10px 0 16px;font-size:14px;border-radius:99px;background:rgba(18,24,28,.72)}#ds svg{width:18px;height:18px}
+@media(max-height:460px){#ds{top:calc(var(--t) + 160px)}}.min #ds{display:flex}.min .card{display:none}
+@media(min-width:900px),(max-height:460px){.sheet.low{place-items:end}.low .card{width:380px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 /* paused: only the view moves, so the driving controls step aside */
-#stick,#ctl{transition:opacity .25s}.paused #stick,.paused #ctl{opacity:0}body:has(#res:not([hidden])) :is(#ctl,#stick){opacity:0;pointer-events:none}body:has(#res:not([hidden])) #ctl button{pointer-events:none}.paused #hud #pad,.paused #hud #ctl button{pointer-events:none}
+#stick,#ctl{transition:opacity .25s}.paused #stick,.paused #ctl{opacity:0}body.end :is(#ctl,#stick){opacity:0;pointer-events:none}body.end #ctl button{pointer-events:none}.paused #hud #pad,.paused #hud #ctl button{pointer-events:none}
 /* rewind: the on-screen display of a video recorder */
 #hud #rw{left:50%;top:max(22%,150px);transform:translateX(-50%);display:flex;align-items:center;gap:12px;font:700 30px/1 ui-monospace,Menlo,Consolas,"Courier New",var(--sans);letter-spacing:.04em;white-space:nowrap;font-variant-numeric:tabular-nums;text-shadow:2px 0 rgba(255,40,70,.75),-2px 0 rgba(30,200,255,.75),0 2px 8px #0008;opacity:0;visibility:hidden}
 #rw svg{width:34px;height:34px;fill:currentColor;stroke:none;filter:drop-shadow(2px 0 rgba(255,40,70,.75)) drop-shadow(-2px 0 rgba(30,200,255,.75))}.rew #hud #rw{opacity:1;visibility:visible}

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import {GLTFLoader} from '../lib/loaders/GLTFLoader.js';
 import {V3,env} from './world.js';
+import {ROOF} from './roof.js';
 export const MODELS={};const shiny=[];
 const FILES=['hiker','cart','bike','cabin','pylon','station','flyer','glider','summit','glide_station','terminal'];
 export async function loadModels(prog){const L=new GLTFLoader().register(p=>{p.textureLoader=new THREE.TextureLoader(p.options.manager);return{name:'plain-images'}}); // no fetch of blob: addresses
@@ -10,7 +11,8 @@ export async function loadModels(prog){const L=new GLTFLoader().register(p=>{p.t
     g.scene.traverse(o=>{if(!o.isMesh)return;o.castShadow=o.receiveShadow=true;if(!seen.has(o.material))seen.set(o.material,dress(o.material));o.material=seen.get(o.material);if(o.material.transparent)o.castShadow=false});g.scene.updateMatrixWorld(true);MODELS[f]=g.scene}))}
 function dress(m){if(m.name==='seat')m.color.set(0xcdb981); // the carts at First have cream seats
   if(m.name==='hair'||m.name==='brow'){m.alphaTest=m.name==='brow'?.12:.45;m.transparent=false;m.side=THREE.DoubleSide;m.depthWrite=true}if(m.name==='glass'){m.transparent=true;m.depthWrite=false;m.side=THREE.DoubleSide;m.envMapIntensity=1.5}else m.envMapIntensity=m.metalness>.4?.95:.38;
-  if(m.name==='skin'||m.name==='suit'||m.name==='glove'||m.name.startsWith('pack'))m.envMapIntensity=.25;shiny.push(m);return env(m,{key:'glb'})}
+  if(m.name==='skin'||m.name==='suit'||m.name==='glove'||m.name.startsWith('pack'))m.envMapIntensity=.25;shiny.push(m);if(/^(turf|roofgravel|slate|sheet|pavers)$/.test(m.name))m.shadowSide=THREE.BackSide; // a roof drawn into the shadow map from above shades itself in stripes
+  return env(m,m.name==='turf'||m.name==='roofgravel'?ROOF:{key:'glb'})}
 /** reflections: a small blurred copy of the current sky, refreshed when the sun moves */
 let pm,old;export function reflect(R,sky){pm??=new THREE.PMREMGenerator(R);const s=new THREE.Scene(),t=R.toneMapping;R.toneMapping=THREE.NoToneMapping;const m=new THREE.Mesh(sky.mesh.geometry,sky.mesh.material);m.frustumCulled=false;s.add(m);const g=new THREE.Mesh(new THREE.CircleGeometry(600,24).rotateX(-Math.PI/2).translate(0,-30,0),new THREE.MeshBasicMaterial({color:0x46553a}));s.add(g);
   const rt=pm.fromScene(s,0,.5,2000);R.toneMapping=t;for(const x of shiny)x.envMap=rt.texture;old?.dispose();old=rt}

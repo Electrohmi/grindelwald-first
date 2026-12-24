@@ -13,7 +13,7 @@
 - 트로티바이크 코스는 Klusi 아래에서 Obere Gletscherstrasse → Dorfstrasse → 역 앞 경사로로 이어짐 (2022년 현장 기록 기준). `build.py`의 `ex`가 차도 구간의 추가 폭, `web/js/village.js`가 보도·횡단보도·노면 표시·대여점
 - `web/js/street.js`: 역 앞 Dorfstrasse의 상점, 호텔, 주차된 차, 가로등, 돌담 (위치는 swissimage 항공사진, 건물별 색은 `houses.js`의 `LOOK`). 포장 구역은 `build.py`의 `PX`
 - `tools/mainstreet.py`: Dorfstrasse 중심선(`STREET`과 같은 목록). `pave.py`가 중심선까지의 거리를 `pave.png` 초록 채널에 넣고, 셰이더가 끊김 없는 차도와 경계석을 그림. `tests/street.cjs`가 도로가 끊긴 곳과 차도에 놓인 물건을 검사
-- `tools/vehicles.py`, `cable.py`, `human.py` (공용 `bl.py`): Blender 5.3으로 카트·트로티바이크·곤돌라·철탑·역·플라이어·사람을 만들어 GLB로 내보내기. `gltfpack -kn -km` (곤돌라·철탑·역은 `-kv -noq` 추가)로 압축해 `web/models`에 둠
+- `tools/vehicles.py`, `cable.py`, `human.py` (공용 `bl.py`): Blender 5.3으로 카트·트로티바이크·곤돌라·철탑·역·플라이어·사람을 만들어 GLB로 내보내기. `gltfpack -kn -km` (곤돌라·철탑·역은 `-kv -noq` 추가, `summit.py`도 `-kn -km`)로 압축해 `web/models`에 둠
 - `tools/cliff.py`: 클리프 워크 노선과 암벽을 swissTLM3D 선형과 0.5 m 표면 모델에서 생성 (`data/cliff.json`). `tools/gait.py`: CMU 모션 캡처(07_01, 35_22)를 걷기·달리기 데이터로 변환 (`data/gait.json`)
 - `tools/summit.py`: 피르스트 정상 건물 (`models/summit.json`). 지붕과 벽은 swissBUILDINGS3D 3.0 실측 폴리곤, 테라스와 파라솔 위치는 10 cm 항공사진, 외장은 사진 참고. 곤돌라 역 외장은 추정. 원자료 `RAW/summit.pkl`, `RAW/dtm05/`(swissALTI3D 0.5 m)
 - `tools/pack.py`: GLB를 JSON으로 감싸기 (공개 링크 방문자는 `.glb`를 받지 못함)
@@ -62,6 +62,9 @@
 - 바흐알프 호수 산책로: 항공사진에서 자갈(밝고 색 없는 땅)을 골라 길 가운데 선과 폭을 만듦(`tools/lake.py` → `lake.json`의 `trail`, `lakem.png` 1.25 m 간격). 피르스트 쪽에서 출발해 대피소를 지나 북서쪽 굽잇길까지 711 m. 대피소 앞 벤치 둘은 항공사진 위치, 물가 벤치 셋은 길과 평행하게 놓은 것
 - 호수에서는 길에 묶이지 않고 자유롭게 걸음(`main.js`의 `wander()`, 막는 곳은 `places.js`의 `free()`: 물, 건물, 벤치, 약 46°보다 가파른 땅, 정밀 지형 바깥). 두 호수는 수면 높이가 달라(2,266.1 m, 2,258.4 m) 거울도 따로 그리고, 둘 다 보이면 한 프레임씩 번갈아 그림. 달리기는 어디서나 버튼(또는 Shift)을 누를 때만
 - 피르스트 뷰 전망대의 기둥 높이(2,185.3 m), 난간 끝(2,186.5 m), 발판 높이는 swissSURFACE3D 0.5 m에서 읽음
+- 피르스트 뷰는 계단 앞에서 시작하고(`FOOT`), 자동 걷기는 아이거가 정면인 서쪽 발판에서 멈춤(`STOP`, `gaze`). 그 뒤로는 끝 발판까지 직접 걸을 수 있음
+- 도착 안내창은 잠시 뒤, 또는 화면을 돌려 보는 순간 왼쪽 위 작은 표시로 접힘(`main.js`의 `card()`). 표시를 누르면 다시 열림
+- 평지붕(`web/js/roof.js`): 역과 식당 사이 통로 지붕은 항공사진에서 주변과 이어진 풀밭이라 풀밭 셰이더와 풀잎을 쓰고, 매표소 지붕은 사진 색을 그대로 씀
 - 앉기: 벤치 옆에서 `E` 키나 앉기 버튼, 움직이면 일어남
 - 검사: `node tests/places.cjs`
 - 호수를 둘러싼 산: `tools/near.py RAW web/data`가 swissALTI3D 2 m와 SWISSIMAGE를 내려받아 4.8 × 3.2 km를 `near.png`(2.5 m 높이)와 `n0`~`n4.webp`(0.8 m 사진)로 만듦. 사진 속 그늘은 밝혀서 게임의 그림자와 겹치지 않게 함. 지형 셰이더의 `crisp()`가 사진의 잔무늬를 살림

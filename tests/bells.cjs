@@ -1,7 +1,7 @@
 // Ride past the herd at 38 km/h and compare the bells with everything else that sounds. node tests/bells.cjs
 const {open}=require('./shot.cjs');(async()=>{const o=await open('q=low&dpr=1',{width:640,height:360});
 const r=await o.p.evaluate(async()=>{const ride=async vol=>{const G=window.G,{Sound}=await import('./js/audio.js'),{W}=await import('./js/world.js'),R=W.routes.bike,V=10.6,T=12,ev=[];let now=0;
-  const snd={ring:(...a)=>ev.push([now,a])};let near=1e9;for(let i=0;i<T*60;i++){now=i/60;const s=(330+V*now)/2,k=s|0,f=s-k;G.cam.position.set(R.x[k]+(R.x[k+1]-R.x[k])*f,R.y[k]+2,R.z[k]+(R.z[k+1]-R.z[k])*f);G.cam.lookAt(R.x[k+4],R.y[k+4]+1,R.z[k+4]);G.cam.updateMatrixWorld();G.herd.live(1/60,now,G.cam,snd);for(const c of G.herd.list)near=Math.min(near,c.p.distanceTo(G.cam.position))}
+  const snd={ring:(...a)=>ev.push([now,a])};let near=1e9;for(let i=0;i<T*60;i++){now=i/60;const s=(585+V*now)/2,k=s|0,f=s-k;G.cam.position.set(R.x[k]+(R.x[k+1]-R.x[k])*f,R.y[k]+2,R.z[k]+(R.z[k+1]-R.z[k])*f);G.cam.lookAt(R.x[k+4],R.y[k+4]+1,R.z[k+4]);G.cam.updateMatrixWorld();G.herd.live(1/60,now,G.cam,snd);for(const c of G.herd.list)near=Math.min(near,c.p.distanceTo(G.cam.position))}
   const run=async bells=>{const A=window.AudioContext,c=new OfflineAudioContext(2,44100*T,44100);c.resume??=()=>{};window.AudioContext=function(){return c};const s=new Sound();s.vol=vol;s.start();window.AudioContext=A;s.bird=()=>{};s.update(.016,{speed:V,rolling:.22});
     if(bells){const q=new Map();for(const[t,a]of ev){const k=Math.max(1,Math.round(t*20))/20;(q.get(k)||q.set(k,[]).get(k)).push(a)}for(const[t,L]of q)if(t<T-.1)c.suspend(t).then(()=>{L.forEach(a=>s.ring(...a));OfflineAudioContext.prototype.resume.call(c)})}
     return c.startRendering()};

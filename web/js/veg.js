@@ -94,11 +94,11 @@ const shape=(d,inst)=>{const g=inst?new THREE.InstancedBufferGeometry():new THRE
 const BW=256,step01=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)};
 export class Grass{
   /** field: {n: tussocks per square metre close by, hh: height, band:[appears from,to, gone from,to] in metres, thin: distance from which fewer stand, road: only so far from the lane} */
-  constructor(scene,Q,N,T){this.sets=[];this.k=this.want=1;this.q=Q.grass;const mk=(g,seed,{n:den,hh,band,thin=1e9,road=0,low=.25},key,extra)=>{
-      const r=mulberry(seed),s=band[3]*2+2,C=Math.max(8,Math.round(s/(road||s>90?4.5:2.2))),per=Math.max(1,Math.round(den*this.q*s*s/C/C)),n=per*C*C,W0=1/Math.sqrt(this.q); // sorted into C x C cells, so that only the cells in view are handed to the GPU
+  constructor(scene,Q,N,T){this.sets=[];this.k=this.want=1;this.q=Q.grass;const mk=(g,seed,{n:den,hh,band,thin=1e9,road=0,low=.25,span=band[3],soft=band[1]},key,extra)=>{
+      const r=mulberry(seed),s=span*2+2,C=Math.max(8,Math.round(s/(road||s>90?4.5:2.2))),per=Math.max(1,Math.round(den*this.q*s*s/C/C)),n=per*C*C,W0=1/Math.sqrt(this.q); // sorted into C x C cells, so that only the cells in view are handed to the GPU
       const a=new Float32Array(n*4);for(let c=0,i=0;c<C*C;c++)for(let q=0;q<per;q++){a[i++]=(c%C+r())/C;a[i++]=((c/C|0)+r())/C;a[i++]=(q+r())/per;a[i++]=r()} // z: rank in its cell, the last ones go first
       const live=new THREE.InstancedBufferAttribute(new Float32Array(n*4),4).setUsage(THREE.DynamicDrawUsage);g.setAttribute('aG',live);g.instanceCount=0;
-      const u={uC:{value:new THREE.Vector2()},uS:{value:s},uHH:{value:hh},uRoad:{value:road},uBand:{value:new THREE.Vector4(...band)},uThin:{value:new THREE.Vector4(thin,low,1,W0)},uPer:{value:per},uUp:{value:1}};
+      const u={uC:{value:new THREE.Vector2()},uS:{value:s},uHH:{value:hh},uRoad:{value:road},uBand:{value:new THREE.Vector4(...band)},uThin:{value:new THREE.Vector4(thin,low,1,W0)},uPer:{value:per},uUp:{value:1},uSoft:{value:soft}};
       // everything that is the same for a whole tussock (ground height, slope, colour, wind, shade) is worked out once per tussock into a small texture; the blades only read it
       const rt=new THREE.WebGLRenderTarget(BW,Math.ceil(n/BW),{count:3,type:THREE.HalfFloatType,minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter,depthBuffer:false,generateMipmaps:false});
       u.uB0={value:rt.textures[0]};u.uB1={value:rt.textures[1]};u.uB2={value:rt.textures[2]};
@@ -107,38 +107,38 @@ export class Grass{
        vertexShader:`in vec4 aG;uniform vec2 uC;uniform vec4 uBand,uThin;uniform float uS,uHH,uTime,uH,uRoad,uUp;uniform vec3 uSun;uniform sampler2D uNoise;flat out vec4 o0,o1,o2;`+GH+GC+TSH+MEADOW+`
        void main(){o0=o1=o2=vec4(0.);gl_PointSize=1.;gl_Position=vec4((vec2(gl_VertexID%${BW},gl_VertexID/${BW})+.5)/vec2(${BW}.,uH)*2.-1.,0.,1.);
         vec2 p=(fract(aG.xy-uC/uS)-.5)*uS+uC;float D=distance(p,uC);
-        // each tussock changes over at its own distance, and grows or shrinks while it does
+        // each tussock changes over at its own distance. Its height depends on the place alone: it fades in and out (b) by the width and contrast of its blades, so nothing grows as you ride up
         float j=aG.w,wa=(uBand.y-uBand.x)*.6,wb=(uBand.w-uBand.z)*.6,b=smoothstep(0.,wa+.001,D-uBand.x-j*wa*.66+(uBand.y>0.?0.:9.))*(1.-smoothstep(0.,wb,D-uBand.z-j*wb*.66));
         float T=clamp(uThin.x/max(D,.1),uThin.y,1.)*uThin.z,live=clamp((T*1.12-aG.z)/(.12*T),0.,1.);b*=live*uUp;
         if(b>.01&&coreK(p)>=1.){vec4 mk=maskAt(p);float rd=mk.r*15.94;vec3 c=coreCol(p,3.);float gr=smoothstep(-.004,.022,c.g-max(c.r*.96,c.b*1.12));vec4 ns=texture(uNoise,p/23.);
-         float k=step(aG.w*.7+.02,gr*(.82+.6*ns.b))*mix(1.,.62,smoothstep(.35,.75,mk.b))*smoothstep(2.0,2.7,rd+aG.w*.7)*smoothstep(1.4,2.2,mk.g*15.94+aG.w)*b;
+         float k=step(aG.w*.7+.02,gr*(.82+.6*ns.b))*mix(1.,.62,smoothstep(.35,.75,mk.b))*smoothstep(2.0,2.7,rd+aG.w*.7)*smoothstep(1.4,2.2,mk.g*15.94+aG.w);
          if(uRoad>0.)k*=smoothstep(uRoad,uRoad*.55,rd+ns.a*2.)*(.35+.65*smoothstep(.36,.56,ns.r*.5+texture(uNoise,p/7.).g*.5)); // rank grass nobody mows, in drifts along the lane
          if(k>.02){float h=hAt(p);vec4 z=zones(p,h);float s=uHH*(.62+.55*aG.w*aG.w+.55*ns.r)*k*mix(.62,1.,smoothstep(2.4,4.2,rd))*(uRoad>0.?1.:z.x),w=gust(p);
           vec3 g=meadow(c,p,h,z,ns,aG.w);
           float y=h-.03+.12*step(dot(p-vec2(36.,-1904.),p-vec2(36.,-1904.)),420.)+.26*step(dot(p-vec2(52.,-1735.),p-vec2(52.,-1735.)),1000.)-1000.;
-          o0=vec4(floor(y),fract(y),hAt(p+vec2(1.,0.))-h,hAt(p+vec2(0.,1.))-h);o1=vec4(g,s);o2=vec4(w,min(2.4,uThin.w/sqrt(T)),terrainShade(vec3(p.x,h,p.y)));if(z.w<fract(aG.w*37.7)&&uBand.y<-1.)o1.a=0.;}}}`.replaceAll('texture2D(','texture('),
+          o0=vec4(floor(y),fract(y),hAt(p+vec2(1.,0.))-h,hAt(p+vec2(0.,1.))-h);o1=vec4(g,s);o2=vec4(w,b,terrainShade(vec3(p.x,h,p.y)));if(z.w<fract(aG.w*37.7)&&uBand.y<-1.)o1.a=0.;}}}`.replaceAll('texture2D(','texture('),
        fragmentShader:'precision highp float;flat in vec4 o0,o1,o2;layout(location=0) out vec4 a;layout(location=1) out vec4 b;layout(location=2) out vec4 c;void main(){a=o0;b=o1;c=o2;}'});
       const bake=new THREE.Scene(),bp=new THREE.Points(bg,bm);bp.frustumCulled=false;bake.add(bp);
       const card=key==='card',flower=key==='flower';if(card)u.tCard={value:T.turf};
-      const m=lam({side:THREE.DoubleSide,...(card?{alphaTest:.42,alphaToCoverage:Q.msaa,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.ZeroFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor}:{})},{key:'grass-'+key,uniforms:u,sh:'vS',vp:`attribute vec4 aG;attribute float aB;attribute vec2 aW;uniform vec2 uC;uniform float uS,uWind,uPx,uPer;uniform highp sampler2D uB0,uB1,uB2;varying vec3 vG;varying float vT,vB;varying vec2 vS,vC;`,
-       vb:`{ivec2 id=ivec2(gl_InstanceID%${BW},gl_InstanceID/${BW});vec4 b1=texelFetch(uB1,id,0);transformed=vec3(0.,-1e5,0.);vG=vec3(.1);vT=0.;vB=aB;vS=vec2(1.);vC=vec2(0.);float s=b1.a;
-         if(s>0.){vec4 b0=texelFetch(uB0,id,0),b2=texelFetch(uB2,id,0);vec2 p=(fract(aG.xy-uC/uS)-.5)*uS+uC;float w=b2.x,wd=b2.y;vS=b2.zw;vec3 q=position,bn=normal;float t=min(q.y,1.3),turn=fract(aG.z*uPer);
+      const m=lam({side:THREE.DoubleSide,...(card?{alphaTest:.42,alphaToCoverage:Q.msaa,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.ZeroFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor}:{})},{key:'grass-'+key,uniforms:u,sh:'vS',vp:`attribute vec4 aG;attribute float aB;attribute vec2 aW;uniform vec2 uC;uniform float uS,uWind,uPx,uPer,uSoft;uniform vec4 uThin;varying float vF;uniform highp sampler2D uB0,uB1,uB2;varying vec3 vG;varying float vT,vB;varying vec2 vS,vC;`,
+       vb:`{ivec2 id=ivec2(gl_InstanceID%${BW},gl_InstanceID/${BW});vec4 b1=texelFetch(uB1,id,0);transformed=vec3(0.,-1e5,0.);vG=vec3(.1);vT=0.;vB=aB;vF=0.;vS=vec2(1.);vC=vec2(0.);float s=b1.a;
+         if(s>0.){vec4 b0=texelFetch(uB0,id,0),b2=texelFetch(uB2,id,0);vec2 p=(fract(aG.xy-uC/uS)-.5)*uS+uC;float w=b2.x,b=b2.y,D=distance(p,uC),wd=min(2.4,uThin.w/sqrt(clamp(uThin.x/max(D,.1),uThin.y,1.)*uThin.z));vF=${card?'b':'D<uSoft?1.:b'};vS=b2.zw;vec3 q=position,bn=normal;float t=min(q.y,1.3),turn=fract(aG.z*uPer);
           ${card?`vec2 to=normalize(p-uC);float a=(turn-.5)*2.3,ca=cos(a),sa=sin(a);to=mat2(ca,-sa,sa,ca)*to;vec2 sd=vec2(-to.y,to.x);vC=vec2((q.x+.5+floor(fract(aG.w*17.3)*4.))*.25,q.y);q.x*=fract(aG.w*91.7)<.5?-1.:1.;
           float sz=fract(aG.w*53.1);vec2 fl=sd*q.x*(1.25+.75*sz)*min(wd,1.4)+to*(q.z*.7+t*t*(.10+.35*sz));fl+=sd*t*t*(fract(aG.w*29.3)-.5)*.5;q.y*=.72+.56*fract(aG.w*71.9);fl+=vec2(.8,.55)*w*uWind*t*t*.40;q=vec3(fl.x,q.y*(1.-.15*abs(w)*t),fl.y);bn=vec3(-to.x,.3,-to.y)*.5;`
-          :`float a=turn*6.283;mat2 r=mat2(cos(a),-sin(a),sin(a),cos(a));bn.xz=r*bn.xz;float hw=length(aW)*s,px=distance(p,uC)*uPx;q.xz+=aW*(clamp(max(wd,px*.55/max(hw,1e-4)),1.,6.)-1.);q.xz=r*q.xz;
+          :`float a=turn*6.283;mat2 r=mat2(cos(a),-sin(a),sin(a),cos(a));bn.xz=r*bn.xz;float hw=length(aW)*s,px=distance(p,uC)*uPx;q.xz+=aW*(clamp(max(wd,px*.55/max(hw,1e-4)),1.,6.)*b-1.);q.xz=r*q.xz;
           q.xz+=vec2(.8,.55)*w*uWind*t*t*.55;q.y*=1.-.18*abs(w)*t;`}
           transformed=vec3(p.x,b0.x+1000.+b0.y,p.y)+q*s;transformed.y+=dot(q.xz*s,b0.zw);
           vG=b1.rgb;vT=t;objectNormal=normalize(vec3(-b0.z,1.,-b0.w)+bn*.24);${extra||''}}}`,
-       vm:'vNormal=normalize(normalMatrix*objectNormal);',fp:'varying vec3 vG;varying float vT,vB;varying vec2 vS,vC;uniform sampler2D tCard;',
-       fc:flower?'diffuseColor.rgb=vG;':card?'{vec4 t=texture2D(tCard,vC);vec2 tx=vC*vec2(1024.,128.);float lv=max(0.,.5*log2(max(dot(dFdx(tx),dFdx(tx)),dot(dFdy(tx),dFdy(tx)))));diffuseColor.a=t.a*(1.+lv*.22);float far=smoothstep(.3,2.6,lv);diffuseColor.rgb=mix(vG*mix(.50+.98*t.r,.98,.25+far*.55),vG.g*vec3(1.42,1.10,.42),t.g*.5)*mix(mix(.74,.97,far),1.08,min(1.,vT*1.4));}'
-        :'float bt=min(vT,1.);diffuseColor.rgb=mix(vG*mix(.80,1.16,fract(vB*5.3)),vG.g*vec3(1.42,1.10,.42),smoothstep(.62,.95,vB)*(.35+.4*bt))*mix(.42,1.30,bt);',fn:'normal=normalize(vNormal);',
-       fe:flower?'':'{vec3 vd=normalize(vW-cameraPosition);outgoingLight+=diffuseColor.rgb*uSunCol*tsh.r*min(vT,1.)*(.12+.6*pow(max(dot(vd,uSun),0.),4.));}'});
+       vm:'vNormal=normalize(normalMatrix*objectNormal);',fp:'varying vec3 vG;varying float vT,vB,vF;varying vec2 vS,vC;uniform sampler2D tCard;',
+       fc:flower?'diffuseColor.rgb=vG;':card?'{vec4 t=texture2D(tCard,vC);vec2 tx=vC*vec2(1024.,128.);float lv=max(0.,.5*log2(max(dot(dFdx(tx),dFdx(tx)),dot(dFdy(tx),dFdy(tx)))));diffuseColor.a=min(1.,t.a*(1.+lv*.22))*mix(.40,1.,vF);float far=smoothstep(.3,2.6,lv);diffuseColor.rgb=mix(vG*mix(.50+.98*t.r,.98,.25+far*.55),vG.g*vec3(1.42,1.10,.42),t.g*.5)*mix(mix(.74,.97,far),1.08,min(1.,vT*1.4));diffuseColor.rgb=mix(vG*.97,diffuseColor.rgb,.25+.75*vF);}'
+        :'float bt=min(vT,1.);diffuseColor.rgb=mix(vG*mix(.80,1.16,fract(vB*5.3)),vG.g*vec3(1.42,1.10,.42),smoothstep(.62,.95,vB)*(.35+.4*bt))*mix(.42,1.30,bt);diffuseColor.rgb=mix(vG*.97,diffuseColor.rgb,vF);',fn:'normal=normalize(vNormal);',
+       fe:flower?'':'{vec3 vd=normalize(vW-cameraPosition);outgoingLight+=diffuseColor.rgb*uSunCol*tsh.r*vF*min(vT,1.)*(.12+.6*pow(max(dot(vd,uSun),0.),4.));}'});
       const q=new THREE.Mesh(g,m);q.frustumCulled=false;q.receiveShadow=Q.grassShadow;if(card)q.renderOrder=6;scene.add(q);this.sets.push({key,m:q,u,s,C,per,a,live,pts,bg,bake,rt,band,thin,low,road})};
-    mk(shape(N.turf,1),1,{n:13,hh:.27,band:[0,0,5.5,8.5]},'near');mk(shape(N.turf_l,1),1,{n:13,hh:.27,band:[5.5,8.5,13,19],thin:9,low:.4},'near');
-    mk(shape(N.meadow,1),2,{n:1.6,hh:.36,band:[0,0,7,11]},'near');mk(shape(N.meadow_l,1),2,{n:1.6,hh:.36,band:[7,11,22,32],thin:14},'near');
+    mk(shape(N.turf,1),1,{n:13,hh:.27,band:[0,0,5.5,8.5],span:24,soft:1e9},'near');mk(shape(N.turf_l,1),1,{n:13,hh:.27,band:[5.5,8.5,11,24],thin:9,low:.4},'near');
+    mk(shape(N.meadow,1),2,{n:1.6,hh:.36,band:[0,0,7,11],span:36,soft:1e9},'near');mk(shape(N.meadow_l,1),2,{n:1.6,hh:.36,band:[7,11,15,36],thin:14},'near');
     {const g=new THREE.InstancedBufferGeometry(),p=[],n=[],ix=[];for(let j=0;j<2;j++)for(let i=0;i<3;i++){p.push(i/2-.5,j,i===1?-.22:0);n.push(0,1,0)}ix.push(0,1,3,1,4,3,1,2,4,2,5,4);g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(n,3));g.setAttribute('aB',new THREE.Float32BufferAttribute(new Float32Array(6),1));g.setAttribute('aW',new THREE.Float32BufferAttribute(new Float32Array(12),2));g.setIndex(ix);
-      mk(g,3,{n:8,hh:.34,band:[9,15,56,84],thin:14,low:.17},'card')}
-    mk(shape(N.verge,1),4,{n:11,hh:.72,band:[0,0,9,13],road:8.5},'near');mk(shape(N.verge_l,1),4,{n:11,hh:.72,band:[9,13,24,36],thin:14,road:8.5},'near');
+      mk(g,3,{n:8,hh:.34,band:[8,22,45,84],thin:14,low:.17,soft:0},'card')}
+    mk(shape(N.verge,1),4,{n:11,hh:.72,band:[0,0,9,13],road:8.5,span:44,soft:1e9},'near');mk(shape(N.verge_l,1),4,{n:11,hh:.72,band:[9,13,17,44],thin:14,road:8.5},'near');
     // flowers: five-petal discs, thick in some meadows and nearly absent in others
     const p=[],n=[],ix=[];for(let i=0;i<5;i++){const a=i*1.2566,b=p.length/3;for(const[r,o]of[[0,0],[.075,-.42],[.10,0],[.075,.42]]){p.push(Math.cos(a+o)*r,1+(r?.02:0),Math.sin(a+o)*r);n.push(0,1,0)}ix.push(b,b+2,b+1,b,b+3,b+2)}
     p.push(-.008,0,0,.008,0,0,0,1,0);n.push(0,1,0,0,1,0,0,1,0);const b=p.length/3-3;ix.push(b,b+1,b+2);const g=new THREE.InstancedBufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(n,3));g.setAttribute('aB',new THREE.Float32BufferAttribute(new Float32Array(p.length/3),1));g.setAttribute('aW',new THREE.Float32BufferAttribute(new Float32Array(p.length/3*2),2));g.setIndex(ix);

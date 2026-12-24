@@ -7,11 +7,10 @@ import {bench,inHut,lakeBenches,onBench} from './hut.js';
 import {bar,box,paint,tint,Track,v3,signpost} from './build.js';
 
 // ---- water: the outlines are the surveyed ones, drawn a few metres wider so that the bank itself cuts the edge
-const LV=2266.1;
 export class Lakes{
   constructor(R,scene,Q,terrain,sky){Object.assign(this,{R,scene,terrain,sky,k:Q.dpr>1.8?.75:.5});
-    this.u={tRef:{value:null},uTM:{value:new THREE.Matrix4()},uMir:{value:0},uZen:sky.u.uZen,uHor:sky.u.uHor};
-    const mat=m=>new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{...U,...this.u,uMir:m},
+    this.u={uZen:sky.u.uZen,uHor:sky.u.uHor};
+    const mat=m=>new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{...U,...this.u,...m},
       vertexShader:'varying vec3 vW;varying vec4 vR;uniform mat4 uTM;void main(){vW=position;vR=uTM*vec4(position,1.);gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}',
       fragmentShader:FOGF+`varying vec4 vR;uniform sampler2D tRef,uLakeN;uniform vec3 uZen,uHor;uniform float uMir;
       void main(){vec2 p=vW.xz;vec3 V=cameraPosition-vW;float D=length(V);V/=D;
@@ -33,24 +32,29 @@ export class Lakes{
        #include <tonemapping_fragment>
        #include <colorspace_fragment>
       }`});
-    this.m=W.lake.lakes.map((l,i)=>{const g=new THREE.ShapeGeometry(new THREE.Shape(l.p.map(([x,z])=>new THREE.Vector2(x,z)))),P=g.attributes.position;for(let k=0;k<P.count;k++)P.setXYZ(k,P.getX(k),l.y,P.getY(k));g.computeBoundingSphere();
-      const M=mat(i?{value:0}:this.u.uMir);M.side=THREE.DoubleSide;M.polygonOffset=true;M.polygonOffsetFactor=-2;M.polygonOffsetUnits=-4;const o=new THREE.Mesh(g,M);o.renderOrder=2;scene.add(o);return o});
-    this.cam=new THREE.PerspectiveCamera();this.fr=new THREE.Frustum();this.pm=new THREE.Matrix4();this.mid=this.m[0].geometry.boundingSphere}
-  /** draw the mountains as the water sees them; only while the lake is near and in view. show: what may appear in the mirror */
-  update(cam,fr,show){const c=cam.position,d=c.distanceTo(this.mid.center)-this.mid.radius,on=d<500&&c.y>LV+.2&&c.y<LV+260&&!!this.sky.sun.shadow.map&&fr.intersectsSphere(this.mid);this.on=on;this.u.uMir.value=on?1:0;if(!on)return;
-    const R=this.R,s=R.getDrawingBufferSize(new THREE.Vector2()),w=Math.round(s.x*this.k),h=Math.round(s.y*this.k);if(!this.rt)this.rt=new THREE.WebGLRenderTarget(w,h,{type:THREE.HalfFloatType});if(this.rt.width!==w||this.rt.height!==h)this.rt.setSize(w,h);this.u.tRef.value=this.rt.texture;
+    // each lake has a mirror of its own, at its own level
+    this.m=W.lake.lakes.map(l=>{const g=new THREE.ShapeGeometry(new THREE.Shape(l.p.map(([x,z])=>new THREE.Vector2(x,z)))),P=g.attributes.position;for(let k=0;k<P.count;k++)P.setXYZ(k,P.getX(k),l.y,P.getY(k));g.computeBoundingSphere();
+      const u={tRef:{value:null},uTM:{value:new THREE.Matrix4()},uMir:{value:0}},M=mat(u);M.side=THREE.DoubleSide;M.polygonOffset=true;M.polygonOffsetFactor=-2;M.polygonOffsetUnits=-4;const o=new THREE.Mesh(g,M);o.renderOrder=2;scene.add(o);return{o,u,y:l.y,ball:g.boundingSphere,at:-1}});this.n=0;
+    this.cam=new THREE.PerspectiveCamera();this.fr=new THREE.Frustum();this.pm=new THREE.Matrix4()}
+  /** draw the mountains as the water sees them; only while a lake is near and in view. With both in view they take turns, one a frame: the picture is laid on the water from where it was taken. show: what may appear in the mirror */
+  update(cam,fr,show){const c=cam.position,ok=!!this.sky.sun.shadow.map,see=this.m.filter(l=>ok&&c.distanceTo(l.ball.center)-l.ball.radius<500&&c.y>l.y+.2&&c.y<l.y+260&&fr.intersectsSphere(l.ball));this.on=see.length>0;this.n++;for(const l of this.m)if(!see.includes(l)){l.at=-1;l.u.uMir.value=0}
+    const fresh=see.filter(l=>l.at<0);for(const l of fresh.length?fresh:see.sort((a,b)=>a.at-b.at).slice(0,1)){l.at=this.n;l.u.uMir.value=1;this.draw(l,cam,show)}}
+  draw(l,cam,show){const c=cam.position,LV=l.y;
+    const R=this.R,s=R.getDrawingBufferSize(new THREE.Vector2()),w=Math.round(s.x*this.k),h=Math.round(s.y*this.k);if(!l.rt)l.rt=new THREE.WebGLRenderTarget(w,h,{type:THREE.HalfFloatType});if(l.rt.width!==w||l.rt.height!==h)l.rt.setSize(w,h);l.u.tRef.value=l.rt.texture;
     const m=this.cam,f=new V3(0,0,-1).applyQuaternion(cam.quaternion),u=new V3(0,1,0).applyQuaternion(cam.quaternion);m.position.set(c.x,2*LV-c.y,c.z);m.up.set(u.x,-u.y,u.z);m.lookAt(c.x+f.x,2*LV-c.y-f.y,c.z+f.z);m.near=cam.near;m.far=cam.far;m.updateMatrixWorld();m.projectionMatrix.copy(cam.projectionMatrix);
-    this.pm.multiplyMatrices(m.projectionMatrix,m.matrixWorldInverse);this.u.uTM.value.set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1).multiply(this.pm);this.fr.setFromProjectionMatrix(this.pm);this.terrain.update(m,this.fr);
+    this.pm.multiplyMatrices(m.projectionMatrix,m.matrixWorldInverse);l.u.uTM.value.set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1).multiply(this.pm);this.fr.setFromProjectionMatrix(this.pm);this.terrain.update(m,this.fr);
     // near plane = the water, so that nothing below it gets in the way
     const P=m.projectionMatrix,e=P.elements,pl=new THREE.Plane(new V3(0,1,0),-(LV-.12)).applyMatrix4(m.matrixWorldInverse),v=new THREE.Vector4(pl.normal.x,pl.normal.y,pl.normal.z,pl.constant),q=new THREE.Vector4((Math.sign(v.x)+e[8])/e[0],(Math.sign(v.y)+e[9])/e[5],-1,(1+e[10])/e[14]);v.multiplyScalar(2/v.dot(q));e[2]=v.x;e[6]=v.y;e[10]=v.z+1;e[14]=v.w;m.projectionMatrixInverse.copy(P).invert();
     const off=[];for(const o of this.scene.children)if(o.visible&&!o.isLight&&!show.includes(o)){o.visible=false;off.push(o)}
-    const sh=R.shadowMap.autoUpdate,t=R.getRenderTarget();R.shadowMap.autoUpdate=false;R.setRenderTarget(this.rt);R.clear();R.render(this.scene,m);R.setRenderTarget(t);R.shadowMap.autoUpdate=sh;for(const o of off)o.visible=true}}
+    const sh=R.shadowMap.autoUpdate,t=R.getRenderTarget();R.shadowMap.autoUpdate=false;R.setRenderTarget(l.rt);R.clear();R.render(this.scene,m);R.setRenderTarget(t);R.shadowMap.autoUpdate=sh;for(const o of off)o.visible=true}}
 
 /** the walk along the lake, on the real gravel path (tools/lake.py): from the First side past the stone hut, along the shore and up to the bend above the north-west end */
+const lakeSq=(x,z)=>x>-2850&&x<-1950&&z>-3300&&z<-2400;
 export function lakeWalk(){const T=new Track(W.lake.trail.map(([x,z])=>v3(x,ground(x,z),z))),q=new V3();let hut=0,m=1e9;T.s.forEach(s=>{T.at(s,q);const d=Math.hypot(q.x+2152,q.z+2748);if(d<m){m=d;hut=s}});
   lakeBenches(T);
-  // beside the hut one can walk down to the two old benches on the grass
-  return{T,hut,floor:ground,roam:s=>[-6,6+11*Math.max(0,Math.min(1,(34-Math.abs(s-hut-4))/10))],free:(x,z)=>shore(x,z)>.9&&!inHut(x,z,.35)&&!onBench(x,z)}}
+  // one may go anywhere on the finely surveyed square, but not into the water, a building or up a rock face
+  const B=W.houses.filter(h=>lakeSq(...h.o)&&Math.hypot(h.o[0]+2149.4,h.o[1]+2755.1)>8).map(h=>{const v=h.v,p=[];for(let i=0;i<v.length;i+=3)p.push([h.o[0]+v[i]/100,h.o[1]+v[i+1]/100]);return{x:h.o[0],z:h.o[1],r:Math.max(...p.map(([x,z])=>Math.hypot(x-h.o[0],z-h.o[1])))+.4}});
+  return{T,hut,open:true,floor:ground,inside:lakeSq,free:(x,z)=>lakeSq(x,z)&&shore(x,z)>.9&&!inHut(x,z,.35)&&!onBench(x,z)&&!B.some(b=>Math.hypot(x-b.x,z-b.z)<b.r)&&Math.hypot(ground(x+1,z)-ground(x-1,z),ground(x,z+1)-ground(x,z-1))<2.1}}
 
 // ---- First View (opened in 2023), after the operator's photos and the 10 cm aerial photo: a round concrete core with a crown of upright bars,
 // concrete steps up its north-east side, and seven pointed grating blades that lead down round it, from the north over the west to the south.

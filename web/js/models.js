@@ -45,6 +45,11 @@ const basis=(f,l)=>{const z=f.clone().normalize(),y=new V3().crossVectors(z,l).n
 const q4=new THREE.Quaternion(),q5=new THREE.Quaternion(),v0=new V3(),v1=new V3(),v2=new V3(),c0=new V3();
 /** orientation whose x axis is l and whose y axis is as close to u as possible */
 const basis2=(l,u)=>{const x=l.clone().normalize(),z=new V3().crossVectors(x,u).normalize(),y=new V3().crossVectors(z,x);return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,y,z))};
+/** the captured cycle with left and right evened out: the walker limped a little, and one foot of the runner floated */
+function even(G){const o={n:G.n},H=G.n/2;for(const w of['walk','run']){const A=G[w],B=o[w]={...A},mix=(a,b,s,unit)=>a.map((v,i)=>{const u=b[(i+H)%G.n],r=v.map((c,j)=>(c+u[j]*s[j])/2),l=unit?Math.hypot(...r):1;return r.map(c=>c/l)});
+  for(const k of['ank_','toe_','ua_','fa_'])for(const[p,q]of['lr','rl'])B[k+p]=mix(A[k+p],A[k+q],[-1,1,1],k!=='ank_');
+  B.hip=mix(A.hip,A.hip,[-1,1,1]);for(const k of['pu','cu'])B[k]=mix(A[k],A[k],[-1,1,1],1);for(const k of['pl','cl'])B[k]=mix(A[k],A[k],[1,-1,-1],1);
+  const f=Math.min(...B.ank_l.map(v=>v[1]),...B.ank_r.map(v=>v[1]));for(const k of['hip','ank_l','ank_r'])B[k]=B[k].map(v=>[v[0],v[1]-f,v[2]])}return o}
 export class Rider{
   constructor(){this.root=new THREE.Group();this.in=new THREE.Group();this.root.add(this.in);this.in.add(MODELS.hiker);this.root.updateMatrixWorld(true);this.b={};this.rest={};const g=MODELS.hiker;g.traverse(o=>{if(o.isBone)this.b[o.name]=o;if(o.isSkinnedMesh)o.frustumCulled=false});
     this.helmet=node(g,'helmet');this.hair=node(g,'hair');this.pack=node(g,'pack');this.straps=node(g,'straps');g.traverse(o=>{if(o.isMesh&&o.material.name==='glove')this.glove=o;if(o.isMesh&&o.material.name==='skin')this.skin=o.material});this.gloveM=this.glove.material;
@@ -67,16 +72,18 @@ export class Rider{
   limb(u,l,e,target,pole){const U=this.b[u],L=this.b[l],E=this.b[e];U.getWorldPosition(a);L.getWorldPosition(b);E.getWorldPosition(c);const la=a.distanceTo(b),lb=b.distanceTo(c);d1.copy(target).sub(a);const D=Math.min(d1.length(),(la+lb)*.9985);d1.normalize();const x=(la*la-lb*lb+D*D)/(2*D),h=Math.sqrt(Math.max(0,la*la-x*x));
     n.copy(pole).addScaledVector(d1,-pole.dot(d1)).normalize();t.copy(a).addScaledVector(d1,x).addScaledVector(n,h);this.aim(U,b.sub(a),d2.copy(t).sub(a));U.updateWorldMatrix(false,true);L.getWorldPosition(b);E.getWorldPosition(c);this.aim(L,c.sub(b),d2.copy(a).addScaledVector(d1,D).sub(b));L.updateWorldMatrix(false,true)}
   /** motion-capture gait: t = place in the cycle 0..1, u = walk 0 .. run 1, k = standing 0 .. moving 1 (over the pose already set) */
-  gait(G,t,u,k,slope=0){const R=this.rest,B=this.b,rq=this.rq,N=G.n,f=t*N,i0=Math.floor(f)%N,i1=(i0+1)%N,m=f-Math.floor(f),g=(n,o)=>{const A=G.walk[n],C=G.run[n];o.set(0,0,0);const w=(1-u);for(let j=0;j<3;j++)o.setComponent(j,(A[i0][j]*(1-m)+A[i1][j]*m)*w+(C[i0][j]*(1-m)+C[i1][j]*m)*u);return o};
+  gait(G,t,u,k,slope=0){G=this.cycle??=even(G);const R=this.rest,B=this.b,rq=this.rq,N=G.n,f=t*N,i0=Math.floor(f)%N,i1=(i0+1)%N,m=f-Math.floor(f),g=(n,o)=>{const A=G.walk[n],C=G.run[n];o.set(0,0,0);const w=(1-u);for(let j=0;j<3;j++)o.setComponent(j,(A[i0][j]*(1-m)+A[i1][j]*m)*w+(C[i0][j]*(1-m)+C[i1][j]*m)*u);return o};
     if(!this.gr){const p=n=>R[n].p,L=p('thigh_l').distanceTo(p('calf_l'))+p('calf_l').distanceTo(p('foot_l'));this.gr={L,mid:p('thigh_l').clone().add(p('thigh_r')).multiplyScalar(.5),c0:basis2(p('upperarm_l').clone().sub(p('upperarm_r')),p('neck_01').clone().sub(p('spine_01'))),lean:['walk','run'].map(n=>G[n].pu.reduce((s,v)=>s+v[2],0)/N),flat:['walk','run'].map(n=>{const a=['l','r'].flatMap(s=>G[n]['toe_'+s].filter((v,i)=>G[n]['ank_'+s][i][1]<.03).map(v=>v[1])).sort((a,b)=>a-b);return Math.asin(a[a.length>>1])})}}
     const gr=this.gr,L=gr.L;if(k<1){this.save??={};for(const n in B)(this.save[n]??=new THREE.Quaternion()).copy(B[n].quaternion);this.sp=(this.sp??new V3()).copy(this.in.position)}
     for(const n in B)if(!/^(index|middle|ring|pinky|thumb)/.test(n))B[n].quaternion.copy(R[n].q);
-    g('hip',v0);this.in.position.set(v0.x*L*.8-gr.mid.x,v0.y*L+.0-gr.mid.y+ANKLE,v0.z*L*.6-gr.mid.z);this.root.updateWorldMatrix(true,true);
+    g('hip',v0);this.in.position.set(v0.x*L*.8-gr.mid.x,v0.y*L+.006*(1-u)-.3*Math.min(.5,Math.abs(slope))-gr.mid.y+ANKLE,v0.z*L*.6-gr.mid.z);this.root.updateWorldMatrix(true,true);
     const turn=(n,Q)=>{this.orient(B[n],q4.copy(rq).multiply(Q).multiply(R[n].w))};
     g('pl',v0);g('pu',v1);v1.z-=gr.lean[0]*(1-u)+gr.lean[1]*u-.05*u;const qp=basis2(v0,v1),qc=basis2(g('cl',v0),g('cu',v1)).multiply(gr.c0.clone().invert());
     turn('pelvis',qp);['spine_01','spine_02','spine_03'].forEach((n,i)=>turn(n,qp.clone().slerp(qc,(i+1)/3)));const lk=qc.clone().slerp(q3.identity().clone(),.8);turn('neck_01',qc.clone().slerp(lk,.55));turn('head',lk);
     for(const S of this.side){const s=S.k,x=S.s;
-      g('ank_'+s,v0);const hz=v0.z*L;const p=v2.set(v0.x*L*.72+x*.018,v0.y*L+ANKLE+slope*hz,hz);this.root.localToWorld(p);g('knee_'+s,v1);v1.x*=.45;v1.x+=x*.06;v1.z=Math.max(.2,v1.z);this.limb('thigh_'+s,'calf_'+s,'foot_'+s,p,v1.applyQuaternion(rq));
+      g('ank_'+s,v0);const hz=v0.z*L;const p=v2.set(v0.x*L*.72+x*.018,v0.y*L+ANKLE+slope*hz,hz);this.root.localToWorld(p);
+      // the knee is a hinge: it bends over the toes. (The capture gives no direction for it while the leg is straight, and there it used to swing out sideways.) A leg almost at full stretch eases into it instead of snapping
+      v1.set(x*.08,0,1);B['thigh_'+s].getWorldPosition(a);c.copy(p).sub(a);const D=c.length(),e=L*.012,D0=L-e;if(D>D0)p.copy(a).addScaledVector(c,(D0+e*(1-Math.exp((D0-D)/e)))/D);this.limb('thigh_'+s,'calf_'+s,'foot_'+s,p,v1.applyQuaternion(rq));
       g('toe_'+s,v1);const pit=-(Math.asin(Math.max(-1,Math.min(1,v1.y/v1.length())))-(gr.flat[0]*(1-u)+gr.flat[1]*u))-Math.atan(slope);q.setFromAxisAngle(X,pit);this.orient(B['foot_'+s],q4.copy(rq).multiply(q5.setFromAxisAngle(Y,x*.06)).multiply(q).multiply(R['foot_'+s].w));
       const low=Math.max(0,1-v0.y/.24);if(B['ball_'+s]&&pit>0)this.bend('ball_'+s,X,-Math.min(.85,pit)*low);
       for(const[n,c,e]of[['upperarm','lowerarm','ua_'],['lowerarm','hand','fa_']]){g(e+s,v1);v1.x+=x*(n==='upperarm'?.13-.02*u:.03);if(n==='lowerarm')v1.x-=x*.10*u;const U_=B[n+'_'+s];U_.getWorldPosition(a);B[c+'_'+s].getWorldPosition(b);this.aim(U_,b.sub(a),c0.copy(v1).applyQuaternion(rq));U_.updateWorldMatrix(false,true)}}

@@ -123,21 +123,21 @@ export class Grass{
       const m=lam({side:THREE.DoubleSide,...(card?{alphaTest:.42,alphaToCoverage:Q.msaa,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.ZeroFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor}:{})},{key:'grass-'+key,uniforms:u,sh:'vS',vp:`attribute vec4 aG;attribute float aB;attribute vec2 aW;uniform vec2 uC;uniform float uS,uWind,uPx,uPer;uniform highp sampler2D uB0,uB1,uB2;varying vec3 vG;varying float vT,vB;varying vec2 vS,vC;`,
        vb:`{ivec2 id=ivec2(gl_InstanceID%${BW},gl_InstanceID/${BW});vec4 b1=texelFetch(uB1,id,0);transformed=vec3(0.,-1e5,0.);vG=vec3(.1);vT=0.;vB=aB;vS=vec2(1.);vC=vec2(0.);float s=b1.a;
          if(s>0.){vec4 b0=texelFetch(uB0,id,0),b2=texelFetch(uB2,id,0);vec2 p=(fract(aG.xy-uC/uS)-.5)*uS+uC;float w=b2.x,wd=b2.y;vS=b2.zw;vec3 q=position,bn=normal;float t=min(q.y,1.3),turn=fract(aG.z*uPer);
-          ${card?`vec2 to=normalize(p-uC);float a=(turn-.5)*1.1,ca=cos(a),sa=sin(a);to=mat2(ca,-sa,sa,ca)*to;vec2 sd=vec2(-to.y,to.x);vC=vec2((q.x+.5+floor(fract(aG.w*17.3)*4.))*.25,q.y);q.x*=fract(aG.w*91.7)<.5?-1.:1.;
-          vec2 fl=sd*q.x*2.9*wd+to*(q.z+t*t*.30);fl+=vec2(.8,.55)*w*uWind*t*t*.40;q=vec3(fl.x,q.y*(1.-.15*abs(w)*t),fl.y);bn=vec3(-to.x,.3,-to.y)*.5;`
+          ${card?`vec2 to=normalize(p-uC);float a=(turn-.5)*2.3,ca=cos(a),sa=sin(a);to=mat2(ca,-sa,sa,ca)*to;vec2 sd=vec2(-to.y,to.x);vC=vec2((q.x+.5+floor(fract(aG.w*17.3)*4.))*.25,q.y);q.x*=fract(aG.w*91.7)<.5?-1.:1.;
+          float sz=fract(aG.w*53.1);vec2 fl=sd*q.x*(1.25+.75*sz)*min(wd,1.4)+to*(q.z*.7+t*t*(.10+.35*sz));fl+=sd*t*t*(fract(aG.w*29.3)-.5)*.5;q.y*=.72+.56*fract(aG.w*71.9);fl+=vec2(.8,.55)*w*uWind*t*t*.40;q=vec3(fl.x,q.y*(1.-.15*abs(w)*t),fl.y);bn=vec3(-to.x,.3,-to.y)*.5;`
           :`float a=turn*6.283;mat2 r=mat2(cos(a),-sin(a),sin(a),cos(a));bn.xz=r*bn.xz;float hw=length(aW)*s,px=distance(p,uC)*uPx;q.xz+=aW*(clamp(max(wd,px*.55/max(hw,1e-4)),1.,6.)-1.);q.xz=r*q.xz;
           q.xz+=vec2(.8,.55)*w*uWind*t*t*.55;q.y*=1.-.18*abs(w)*t;`}
           transformed=vec3(p.x,b0.x+1000.+b0.y,p.y)+q*s;transformed.y+=dot(q.xz*s,b0.zw);
           vG=b1.rgb;vT=t;objectNormal=normalize(vec3(-b0.z,1.,-b0.w)+bn*.24);${extra||''}}}`,
        vm:'vNormal=normalize(normalMatrix*objectNormal);',fp:'varying vec3 vG;varying float vT,vB;varying vec2 vS,vC;uniform sampler2D tCard;',
-       fc:flower?'diffuseColor.rgb=vG;':card?'{vec4 t=texture2D(tCard,vC);vec2 tx=vC*vec2(1024.,128.);float lv=max(0.,.5*log2(max(dot(dFdx(tx),dFdx(tx)),dot(dFdy(tx),dFdy(tx)))));diffuseColor.a=t.a*(1.+lv*.22);float far=smoothstep(.3,2.6,lv);diffuseColor.rgb=mix(vG*mix(.42+1.1*t.r,.96,far*.45),vG.g*vec3(1.42,1.10,.42),t.g*.5)*mix(mix(.50,.70,far),1.10,min(1.,vT*1.5));}'
+       fc:flower?'diffuseColor.rgb=vG;':card?'{vec4 t=texture2D(tCard,vC);vec2 tx=vC*vec2(1024.,128.);float lv=max(0.,.5*log2(max(dot(dFdx(tx),dFdx(tx)),dot(dFdy(tx),dFdy(tx)))));diffuseColor.a=t.a*(1.+lv*.22);float far=smoothstep(.3,2.6,lv);diffuseColor.rgb=mix(vG*mix(.50+.98*t.r,.98,.25+far*.55),vG.g*vec3(1.42,1.10,.42),t.g*.5)*mix(mix(.74,.97,far),1.08,min(1.,vT*1.4));}'
         :'float bt=min(vT,1.);diffuseColor.rgb=mix(vG*mix(.80,1.16,fract(vB*5.3)),vG.g*vec3(1.42,1.10,.42),smoothstep(.62,.95,vB)*(.35+.4*bt))*mix(.42,1.30,bt);',fn:'normal=normalize(vNormal);',
        fe:flower?'':'{vec3 vd=normalize(vW-cameraPosition);outgoingLight+=diffuseColor.rgb*uSunCol*tsh.r*min(vT,1.)*(.12+.6*pow(max(dot(vd,uSun),0.),4.));}'});
       const q=new THREE.Mesh(g,m);q.frustumCulled=false;q.receiveShadow=Q.grassShadow;if(card)q.renderOrder=6;scene.add(q);this.sets.push({key,m:q,u,s,C,per,a,live,pts,bg,bake,rt,band,thin,low,road})};
     mk(shape(N.turf,1),1,{n:13,hh:.27,band:[0,0,5.5,8.5]},'near');mk(shape(N.turf_l,1),1,{n:13,hh:.27,band:[5.5,8.5,13,19],thin:9,low:.4},'near');
     mk(shape(N.meadow,1),2,{n:1.6,hh:.36,band:[0,0,7,11]},'near');mk(shape(N.meadow_l,1),2,{n:1.6,hh:.36,band:[7,11,22,32],thin:14},'near');
     {const g=new THREE.InstancedBufferGeometry(),p=[],n=[],ix=[];for(let j=0;j<2;j++)for(let i=0;i<3;i++){p.push(i/2-.5,j,i===1?-.22:0);n.push(0,1,0)}ix.push(0,1,3,1,4,3,1,2,4,2,5,4);g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(n,3));g.setAttribute('aB',new THREE.Float32BufferAttribute(new Float32Array(6),1));g.setAttribute('aW',new THREE.Float32BufferAttribute(new Float32Array(12),2));g.setIndex(ix);
-      mk(g,3,{n:4.2,hh:.36,band:[9,15,58,84],thin:15,low:.2},'card')}
+      mk(g,3,{n:8,hh:.34,band:[9,15,56,84],thin:14,low:.17},'card')}
     mk(shape(N.verge,1),4,{n:11,hh:.72,band:[0,0,9,13],road:8.5},'near');mk(shape(N.verge_l,1),4,{n:11,hh:.72,band:[9,13,24,36],thin:14,road:8.5},'near');
     // flowers: five-petal discs, thick in some meadows and nearly absent in others
     const p=[],n=[],ix=[];for(let i=0;i<5;i++){const a=i*1.2566,b=p.length/3;for(const[r,o]of[[0,0],[.075,-.42],[.10,0],[.075,.42]]){p.push(Math.cos(a+o)*r,1+(r?.02:0),Math.sin(a+o)*r);n.push(0,1,0)}ix.push(b,b+2,b+1,b,b+3,b+2)}

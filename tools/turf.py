@@ -9,7 +9,7 @@ dl,dd,dc=[ImageDraw.Draw(i) for i in(lum,dry,cov)];W=sz[0]/4;H=sz[1]
 for c in range(4):
     r=random.Random(c*7+3);n=250+c*20;B=[]
     for i in range(n):
-        back=i/n;x=r.gauss(.5,.21) if r.random()<.55 else r.uniform(.07,.93);e=1-abs(x-.5)*1.25;B.append((x,(r.uniform(.35,.80)+.16*(r.random()**4))*(.55+.45*e),r.gauss(0,.16),r.uniform(.0040,.0078),r.uniform(95,200)*(.62+.38*back),r.random()**2.2,back))
+        back=i/n;x=r.gauss(.5,.21) if r.random()<.55 else r.uniform(.07,.93);e=max(0,1-(abs(x-.5)*2.05)**2.2);B.append((x,(r.uniform(.30,.82)+.16*(r.random()**4))*(.16+.84*e),r.gauss(0,.16),r.uniform(.0040,.0078),r.uniform(95,200)*(.62+.38*back),r.random()**2.2,back))
     for x,t,le,wd,l,q,back in B:
         P=[];K=9
         for k in range(K+1):

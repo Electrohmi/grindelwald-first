@@ -65,7 +65,7 @@ export class Cows{
       const w=c.mode===2?1:0;c.amp+=(w*.17-c.amp)*(1-Math.exp(-dt*4));if(c.amp>.01){c.step+=dt*4.4;const a=Math.atan2(Math.sin(c.go-c.yaw),Math.cos(c.go-c.yaw));c.yaw+=THREE.MathUtils.clamp(a,-1,1)*dt*.55;const v=c.amp*1.9*dt;const x=c.x+Math.sin(c.yaw)*v,z=c.z+Math.cos(c.yaw)*v;if(ok(x,z)&&Math.hypot(x-c.hx,z-c.hz)<2.3){c.x=x;c.z=z}this.seat(c);if(r()<dt*2.4)kick+=(r()-.5)*4}
       c.tail=Math.sin(time*1.7+c.ta)*.10+Math.pow(Math.max(0,Math.sin(time*.43+c.ta)),12)*Math.sin(time*6)*.55;
       const W0=c.bell?6.6:5.5,b0=c.bv;c.bv+=(-W0*W0*Math.sin(c.bs)-c.bv*1.7)*dt+kick+(c.g-g0)*-3;c.bs+=c.bv*dt;c.bs=THREE.MathUtils.clamp(c.bs,-.85,.85);
-      if(b0*c.bv<0&&Math.abs(c.bs)>.17&&snd&&d<85){const v=.15*Math.min(1,Math.abs(c.bs)*2.2)/(1+Math.pow(d/8,1.45));snd.ring(c.bell,v,THREE.MathUtils.clamp(this.rt.dot(this.sc.copy(c.p).sub(e))/(d+3),-1,1)*.85,c.rate)}}}
+      if(b0*c.bv<0&&Math.abs(c.bs)>.17&&snd&&d<95){const v=1.2*Math.min(1,Math.abs(c.bs)*2.4)/(1+Math.pow(d/15,1.35));snd.ring(c.bell,v,THREE.MathUtils.clamp(this.rt.dot(this.sc.copy(c.p).sub(e))/(d+3),-1,1)*.85,c.rate)}}}
   update(cam,fr){const n=[0,0],e=cam.position;for(const c of this.list){const d=c.p.distanceTo(e);if(d>REACH)continue;this.S.center.copy(c.p).y+=.8;if(d>70&&!fr.intersectsSphere(this.S))continue;const l=d<NEAR?0:1,i=n[l]++,L=this.lod[l];
       this.M.compose(c.p,this.q.setFromAxisAngle(this.up,c.yaw),this.sc.setScalar(c.size));L.m.setMatrixAt(i,this.M);L.A[0].setXYZW(i,c.g,c.look,c.tail,c.bs);L.A[1].setXYZW(i,c.coat,c.seed,c.step,c.amp);L.A[2].setXYZW(i,c.sx,c.sz,c.chin,c.bell?.78:1.08)}
     this.lod.forEach((L,k)=>{L.m.count=n[k];L.m.visible=n[k]>0;if(n[k]){L.m.instanceMatrix.needsUpdate=true;for(const a of L.A)a.needsUpdate=true}})}

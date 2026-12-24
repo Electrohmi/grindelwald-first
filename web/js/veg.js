@@ -18,6 +18,7 @@ function broad(seed,cards){const r=mulberry(seed),p=[],n=[],u=[],c=[],ix=[],H=[[
 const trunk=(r0,r1,h)=>{const g=new THREE.CylinderGeometry(r1,r0,h,7,1,true).translate(0,h/2-.01,0);return g};
 
 // two forms of one tree fade into each other through complementary dithers, so nothing ever switches in one frame
+const THIN=.45; // how many of its branchlets a tree still has when the pictures take over
 const DITHER='fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))';
 const SWAY=`{float hh=position.y;vec4 w0=instanceMatrix*vec4(0.,0.,0.,1.);float ph=dot(w0.xz,vec2(.13,.17));float a=uWind*hh*hh*(.012*sin(uTime*1.3+ph)+.006*sin(uTime*3.1+ph*2.+position.x*9.));transformed.x+=a;transformed.z+=a*.6;
   float fl=length(position.xz);transformed.y+=uWind*fl*.05*sin(uTime*2.3+ph+position.x*14.+position.z*11.);}`;
@@ -36,41 +37,63 @@ export class Trees{
         if(over(kind,1)){kind=1;wd=[1,.85,.7].find(w=>!over(1,w));if(!wd)continue}}
       c.push([x,y-.12,z,h,kind+rnd()*.98,wd]);n++}
     this.count=n;P.d=null;
-    const tw=T.fir,lf=T.leaf,leafM=(map,key,part)=>lam({map,alphaTest:.30,side:THREE.DoubleSide,vertexColors:true},{key:key+(part??''),vp:'uniform float uTime,uWind,uTreeR,uLN;varying float vFar,vLod;',vb:SWAY+`{vec4 o=instanceMatrix*vec4(0.,0.,0.,1.);float d=distance(o.xz,cameraPosition.xz);vFar=smoothstep(uTreeR*.80,uTreeR,d);vLod=smoothstep(uLN*.84,uLN*1.16,d);${part===0?'if(vLod>=1.)transformed*=0.;':part===2?'if(vLod<=0.)transformed*=0.;':''}if(vFar>=1.)transformed*=0.;}`,
-      fp:'varying float vFar,vLod;',
-      fc:`{float dz=${DITHER};if(dz<vFar)discard;${part===0?'if(dz<vLod)discard;':part===2?'if(dz>=vLod)discard;':''}}`+'{float cd=distance(vW,cameraPosition);if(cd<5.&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>smoothstep(1.6,5.,cd))discard;}', // foliage never blocks the lens
+    // Three stages, and none of them can be seen to begin: every branchlet, then ever fewer of them (each one wider) as the tree gets further away, then pictures of that thinned tree taken from all round
+    const tw=T.fir,lf=T.leaf,leafM=(map,key,part)=>lam({map,alphaTest:.34,side:THREE.DoubleSide,vertexColors:true},{key:key+(part??''),vp:'attribute vec4 aC;uniform float uTime,uWind,uTreeR,uLN;varying float vFar;',vb:`{vec4 o=instanceMatrix*vec4(0.,0.,0.,1.);float d=distance(o.xz,cameraPosition.xz);${part!=null?`float f=mix(1.,${THIN},smoothstep(6.,uLN,d));transformed=aC.xyz+(transformed-aC.xyz)*clamp((f*1.12-aC.w)/.12,0.,1.)*pow(f,-.46);`:''}
+        vFar=smoothstep(uTreeR*.78,uTreeR,d);if(vFar>=1.${part===0?'||d>=uLN':part===2?'||d<uLN':''})transformed*=0.;}`+SWAY,
+      fp:'varying float vFar;',
+      fc:`{if(${DITHER}<vFar)discard;vec2 dx=fwidth(vMapUv)*1024.;diffuseColor.a*=1.+.30*max(0.,log2(max(dx.x,dx.y)));}`+'{float cd=distance(vW,cameraPosition);if(cd<5.&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>smoothstep(1.6,5.,cd))discard;}', // foliage never blocks the lens
       fn:'normal=normalize(vNormal);', // foliage: soft wrapped light, no two-sided flip
       fe:'{vec3 vd=normalize(vW-cameraPosition);outgoingLight+=diffuseColor.rgb*uSunCol*tsh.r*(.10+.34*pow(max(dot(vd,uSun),0.),3.));}'});
-    const bark=lam({map:T.bark,color:0xffffff},{key:'bark',vp:'uniform float uTreeR;varying float vFar;',vb:'{vec4 o=instanceMatrix*vec4(0.,0.,0.,1.);vFar=smoothstep(uTreeR*.80,uTreeR,distance(o.xz,cameraPosition.xz));if(vFar>=1.)transformed*=0.;}',fp:'varying float vFar;',fc:`if(${DITHER}<vFar)discard;`+"diffuseColor.rgb=diffuseColor.rgb*1.15*vec3(1.05,.92,.80)+vec3(.010,.008,.006);"}),fr=Q.branches;
-    const G=n=>MODELS['tree_'+n];const sm=leafM(tw,'spruce',0),sf=leafM(tw,'spruce',2);
-    this.kinds=[[G('full_near'),trunk(.0135,.002,.95),sm,G('full_mid')],[G('tall_near'),trunk(.0145,.002,.95),sm,G('tall_mid')],[broad(5,Math.round(fr*1.7)),trunk(.024,.012,.6),leafM(lf,'broad')],[G('slim_near'),trunk(.0125,.002,.95),sm,G('slim_mid')]];
-    this.max=900;U.uLN.value=Math.min(Q.treeR*.5,Q.nearLod);U.uTreeK.value=Q.treeK;this.to={R:Q.treeR,K:Q.treeK};this.im=this.kinds.map(([g,t,m,mid])=>[g,t,...(mid?[mid]:[])].map((gg,i)=>{const q=new THREE.InstancedMesh(gg,i===1?bark:i===2?sf:m,this.max);q.frustumCulled=false;q.receiveShadow=true;q.count=0;q.instanceMatrix.setUsage(THREE.DynamicDrawUsage);if(i!==1)q.setColorAt(0,new THREE.Color(1,1,1));scene.add(q);return q}));
+    const bark=lam({map:T.bark,color:0xffffff},{key:'bark',vp:'uniform float uTreeR;varying float vFar;',vb:'{vec4 o=instanceMatrix*vec4(0.,0.,0.,1.);vFar=smoothstep(uTreeR*.78,uTreeR,distance(o.xz,cameraPosition.xz));if(vFar>=1.)transformed*=0.;}',fp:'varying float vFar;',fc:`if(${DITHER}<vFar)discard;`+"diffuseColor.rgb=diffuseColor.rgb*1.15*vec3(1.05,.92,.80)+vec3(.010,.008,.006);"}),fr=Q.branches;
+    // the thinned tree shares the points of the full one and simply stops earlier
+    const few=g=>{const q=new THREE.BufferGeometry();for(const k in g.attributes)q.setAttribute(k,g.attributes[k]);q.setIndex(new THREE.BufferAttribute(g.index.array.subarray(0,Math.ceil(g.index.count/6*THIN*1.12)*6),1));return q};
+    const sm=leafM(tw,'spruce',0),sf=leafM(tw,'spruce',2),G=n=>[MODELS['tree_'+n],few(MODELS['tree_'+n])],[a,b,d]=['full','tall','slim'].map(G),br=broad(5,Math.round(fr*1.7));
+    br.setAttribute('aC',new THREE.BufferAttribute(new Float32Array(br.attributes.position.count*4),4));
+    this.kinds=[[a[0],trunk(.0135,.002,.95),sm,a[1]],[b[0],trunk(.0145,.002,.95),sm,b[1]],[br,trunk(.024,.012,.6),leafM(lf,'broad')],[d[0],trunk(.0125,.002,.95),sm,d[1]]];
+    this.max=900;U.uLN.value=Math.min(Q.treeR*.6,Q.nearLod);U.uTreeK.value=Q.treeK;this.to={R:Q.treeR,K:Q.treeK};this.im=this.kinds.map(([g,t,m,mid])=>[g,t,...(mid?[mid]:[])].map((gg,i)=>{const q=new THREE.InstancedMesh(gg,i===1?bark:i===2?sf:m,this.max);q.frustumCulled=false;q.receiveShadow=true;q.count=0;q.instanceMatrix.setUsage(THREE.DynamicDrawUsage);if(i!==1)q.setColorAt(0,new THREE.Color(1,1,1));scene.add(q);return q}));
     U.uTreeR.value=Q.treeR;this.impostor(R,scene);this.last=new V3(1e9,0,0)}
-  impostor(R,scene){// pictures for the distance: eight, so that a wood is not three trees over and over. kind, turned by
-    const CELL=[[0,0],[0,1.1],[0,2.3],[1,.4],[1,1.9],[2,0],[3,.7],[3,2.6]],AT=[[0,3],[3,2],[5,1],[6,2]],NC=CELL.length;
-    const w=128*(this.Q.photo>768?2:1),rt=new THREE.WebGLRenderTarget(w*NC,w*2,{generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter,samples:4});rt.texture.anisotropy=4;
-    const s=new THREE.Scene(),cam=new THREE.OrthographicCamera(-.36,.36,1.02,-.02,-2,2);
-    CELL.forEach(([kd,yaw],i)=>{const[g,t,m]=this.kinds[kd];for(const[gg,mm]of[[g,new THREE.MeshBasicMaterial({map:m.map,alphaTest:.25,vertexColors:true,side:2})],[t,new THREE.MeshBasicMaterial({color:0x3a3026})]]){const q=new THREE.Mesh(gg,mm);q.position.set(i*10,0,0);q.rotation.y=yaw;s.add(q)}});
-    const oc=R.getClearColor(new THREE.Color()),oa=R.getClearAlpha(),tm=R.toneMapping;R.toneMapping=THREE.NoToneMapping;R.setClearColor(0x1c2a10,0);R.setRenderTarget(rt);R.clear();rt.scissorTest=true;const ac=R.autoClear;R.autoClear=false;
-    for(let i=0;i<NC;i++){cam.left=i*10-.36;cam.right=i*10+.36;cam.updateProjectionMatrix();rt.viewport.set(i*w,0,w,w*2);rt.scissor.set(i*w,0,w,w*2);R.setRenderTarget(rt);R.render(s,cam)}
-    R.setRenderTarget(null);R.autoClear=ac;R.setClearColor(oc,oa);R.toneMapping=tm;
+  /** Pictures for the distance: each kind from sixteen sides, level and from 40 degrees above. A tree stands in them turned exactly as its model does, so that coming nearer never makes another tree of it */
+  impostor(R,scene){
+    const AZ=16,EL=[5,40].map(d=>d*Math.PI/180),K=4,w=this.Q.photo>768?192:160,h=w*2,HW=[.29,.29,.40,.29],LO=[-.05,-.24],SP=1.10,rt=new THREE.WebGLRenderTarget(w*AZ,h*K*2,{generateMipmaps:false,minFilter:THREE.LinearMipmapLinearFilter,depthBuffer:false}),one=new THREE.WebGLRenderTarget(w,h,{samples:4});rt.texture.anisotropy=2; // taken one by one in a small smoothed target: a smoothed sheet of this size would need 100 MB on a phone
+    // a picture holds brightness and the direction of the surface (x, z; y is always up), so the sun lights it like the model
+    const pic=map=>new THREE.ShaderMaterial({side:THREE.DoubleSide,vertexColors:!!map,uniforms:{m:{value:map}},vertexShader:'varying vec2 u;varying vec3 n;varying float c;void main(){u=uv;n=normal;'+(map?'c=color.r;':'c=.03;')+'gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader:'uniform sampler2D m;varying vec2 u;varying vec3 n;varying float c;void main(){float g=c;'+(map?'vec4 t=texture2D(m,u);if(t.a<.25)discard;g*=t.g;':'')+'vec3 q=normalize(n);gl_FragColor=vec4(sqrt(g),q.x*.5+.5,q.z*.5+.5,1.);}'});
+    const copy=new THREE.Scene(),flat=new THREE.OrthographicCamera(-1,1,1,-1,-1,1);copy.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({depthTest:false,depthWrite:false,blending:THREE.NoBlending,uniforms:{t:{value:one.texture}},vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=vec4(position,1.);}',fragmentShader:'uniform sampler2D t;varying vec2 u;void main(){gl_FragColor=texture2D(t,u);}'})));
+    const cam=new THREE.OrthographicCamera(-1,1,1,-1,-3,3);
+    const sets=this.kinds.map(([g,t,m,mid],k)=>{const s=new THREE.Scene();if(mid){const p=mid.attributes.position,c=mid.attributes.aC,n=Math.max(...[mid.index.array.at(-3)])+4,q=new Float32Array(p.count*3);for(let i=0;i<n;i++){const f=Math.max(0,Math.min(1,(THIN*1.12-c.getW(i))/.12))*THIN**-.46;for(let a=0;a<3;a++)q[i*3+a]=c.getComponent(i,a)+(p.getComponent(i,a)-c.getComponent(i,a))*f}g=mid.clone();g.setAttribute('position',new THREE.BufferAttribute(q,3))}
+      s.add(new THREE.Mesh(g,pic(m.map)),new THREE.Mesh(t,pic(null)));return s});
+    const oc=R.getClearColor(new THREE.Color()),oa=R.getClearAlpha(),tm=R.toneMapping;R.toneMapping=THREE.NoToneMapping;R.setClearColor(0,0);
+    for(let k=0;k<K;k++)for(let e=0;e<2;e++)for(let a=0;a<AZ;a++){const f=a/AZ*2*Math.PI,E=EL[e],D=new V3(Math.sin(f)*Math.cos(E),Math.sin(E),Math.cos(f)*Math.cos(E));cam.left=-HW[k];cam.right=HW[k];cam.bottom=LO[e];cam.top=LO[e]+SP;cam.updateProjectionMatrix();cam.position.copy(D);cam.up.set(0,1,0);cam.lookAt(0,0,0);
+      const x=a*w,y=(k*2+e)*h;R.setRenderTarget(one);R.clear();R.render(sets[k],cam);rt.viewport.set(x,y,w,h);if(k===K-1&&e&&a===AZ-1)rt.texture.generateMipmaps=true;R.setRenderTarget(rt);R.autoClear=false;R.render(copy,flat);R.autoClear=true}rt.viewport.set(0,0,rt.width,rt.height);one.dispose();
+    R.setRenderTarget(null);R.setClearColor(oc,oa);R.toneMapping=tm;
     // shadows: the tree's own outline on three crossed cards. The same caster at every distance, so shadows never switch, and a tiny part of the cost of drawing every twig into the shadow map
-    this.sh=this.im.map((a,k)=>{const cards=[0,1,2].map(i=>{const c=new THREE.PlaneGeometry(.72,1.04).translate(0,.50,0),u=c.attributes.uv;for(let j=0;j<4;j++)u.setX(j,(AT[k][0]+u.getX(j)*.99+.005)/NC);return c.rotateY(i*Math.PI/3)}),m=new THREE.MeshBasicMaterial({map:rt.texture,alphaTest:.33,side:THREE.DoubleSide}),dm=new THREE.MeshDepthMaterial({side:THREE.DoubleSide});
+    this.sh=this.im.map((a,k)=>{const cards=[0,1,2].map(i=>{const c=new THREE.PlaneGeometry(HW[k]*2,SP).translate(0,LO[0]+SP/2,0),u=c.attributes.uv;for(let j=0;j<4;j++)u.setXY(j,(u.getX(j)*.99+.005)/AZ,(k*2+u.getY(j)*.99+.005)/(K*2));return c.rotateY(i*Math.PI/3)}),m=new THREE.MeshBasicMaterial({map:rt.texture,alphaTest:.33,side:THREE.DoubleSide}),dm=new THREE.MeshDepthMaterial({side:THREE.DoubleSide});
       m.onBeforeCompile=q=>{q.vertexShader=q.vertexShader.replace('#include <project_vertex>','transformed*=0.;\n#include <project_vertex>')};
       dm.onBeforeCompile=q=>{q.uniforms.uEye=U.uEye;q.uniforms.uShR=U.uShR;q.vertexShader='uniform vec3 uEye;uniform float uShR;\n'+q.vertexShader.replace('#include <project_vertex>','if(distance((instanceMatrix*vec4(0.,0.,0.,1.)).xz,uEye.xz)>uShR+26.)transformed*=0.;\n#include <project_vertex>')};
       const q=new THREE.InstancedMesh(mergeGeometries(cards),m,this.max);q.instanceMatrix=a[1].instanceMatrix;q.customDepthMaterial=dm;q.frustumCulled=false;q.castShadow=true;q.count=0;scene.add(q);return q});
     const g=new THREE.PlaneGeometry(1,1).translate(0,.5,0);
-    const mat=lam({side:THREE.FrontSide,alphaTest:.02},{key:'imp',uniforms:{tI:{value:rt.texture}},
-      vp:'attribute vec4 aT;attribute float aV;attribute vec2 aR;uniform float uTreeR,uTreeK;varying vec3 vI;varying float vS,vNear;',
-      vb:`{vec2 d=cameraPosition.xz-aT.xz;float L=length(d);d/=max(L,.01);vec2 r=vec2(d.y,-d.x);float s=aT.w;float kd=floor(aV),rn=fract(aV);
-        vNear=smoothstep(uTreeR*.80,uTreeR,L);float keep=uTreeK*(1.-.38*smoothstep(900.,2100.,L))*(1.-.42*smoothstep(2200.,4200.,L));s*=smoothstep(0.,.14,keep*1.14-aR.x);if(vNear<=0.)s=0.;float w=s*.72*(.92+.16*rn)*aR.y;
-        transformed=aT.xyz+vec3(r.x*position.x*w,(position.y*1.04-.02)*s,r.y*position.x*w);
-        float side=rn>.5?position.x:-position.x;kd=(kd<.5?0.:kd<1.5?3.:kd<2.5?5.:6.)+floor(fract(rn*37.)*(kd<.5?3.:kd>1.5&&kd<2.5?1.:2.));vI=vec3((kd+side+.5)/${NC}.,position.y,rn);vS=position.x;}`,
-      fp:'uniform sampler2D tI;varying vec3 vI;varying float vS,vNear;',
-      fc:`{if(${DITHER}>=vNear)discard;vec4 t=texture2D(tI,vI.xy);vec2 dx=fwidth(vI.xy)*vec2(${w*NC}.,${w*2}.);float lod=max(0.,log2(max(dx.x,dx.y)));float al=t.a*(1.+lod*.22);
-        if(al<.45)discard;al=1.;diffuseColor=vec4(t.rgb*mix(1.,.80,smoothstep(300.,2500.,distance(vW,cameraPosition)))*mix(vec3(.58,.86,.74),vec3(.88,1.10,.88),vI.z),al);}`,
-      fn:`{vec3 c=normalize(cameraPosition-vW);c.y=0.;c=normalize(c+1e-4);vec3 r=vec3(c.z,0.,-c.x);float fk=smoothstep(200.,1500.,distance(vW,cameraPosition));vec3 n=normalize(mix(c*.55+r*vS*1.9+vec3(0.,.62,0.),c*.3+r*vS*.6+vec3(0.,.8,0.),fk));tsh.g*=mix(1.,.62,fk);normal=normalize((viewMatrix*vec4(n,0.)).xyz);}`,
-      fe:'{vec3 vd=normalize(vW-cameraPosition);outgoingLight+=diffuseColor.rgb*uSunCol*tsh.r*(.10+.30*pow(max(dot(vd,uSun),0.),3.));}'});
+    const mat=lam({side:THREE.DoubleSide,alphaTest:.02,alphaToCoverage:true},{key:'imp',uniforms:{tI:{value:rt.texture}},
+      vp:'attribute vec4 aT;attribute float aV;attribute vec2 aR;uniform float uTreeR,uTreeK;varying vec2 vP;varying float vS,vNear,vI;flat varying vec4 vA;flat varying vec4 vK;flat varying float vB;',
+      vb:`{vec3 td=cameraPosition-aT.xyz-vec3(0.,aT.w*.45,0.);float L=length(td.xz);vec2 d=td.xz/max(L,.01),r=vec2(d.y,-d.x);float kd=floor(aV),rn=fract(aV),e=clamp(atan(td.y,L),0.,1.05),hw=kd==2.?.40:.29;
+        // near by, every tree there is stands; far away fewer, and they come in over hundreds of metres
+        float keep=mix(1.,uTreeK,smoothstep(260.,1000.,L))*(1.-.38*smoothstep(900.,2100.,L))*(1.-.42*smoothstep(2200.,4200.,L)),s=aT.w*smoothstep(0.,.14,keep*1.14-aR.x);vNear=smoothstep(uTreeR*.78,uTreeR,L);if(vNear<=0.)s=0.;
+        float wd=(.92+.16*rn)*aR.y,ce=cos(e),se=sin(e);vP=vec2((position.x*2.)*hw*(kd==2.?1.:mix(1.,.34+.5*se,position.y)),mix(-.05-.24*se,1.06*ce+.16*se,position.y));vS=vP.x/hw*.5; // a spruce needs no empty corners at the top: they cost as much as the tree
+        transformed=aT.xyz+(vec3(r.x,0.,r.y)*vP.x*wd+vec3(-d.x*se,ce,-d.y*se)*vP.y)*s;
+        float az=(atan(d.x,d.y)-rn*40.)/6.2831853*16.;az=mod(az,16.);vB=.25*(1.-smoothstep(110.,300.,L));vA=vec4(floor(az),fract(az),e,smoothstep(.39-.7*vB-.001,.39+.7*vB+.001,e));vK=vec4(kd,kd<.5?.20:kd<1.5?.15:kd<2.5?.27:.15,kd<.5?.085:kd<1.5?.27:kd<2.5?.2:.095,hw);vI=rn;}`,
+      fp:`uniform sampler2D tI;vec3 pN;varying vec2 vP;varying float vS,vNear,vI;flat varying vec4 vA;flat varying vec4 vK;flat varying float vB;
+       // one picture, looked up where the front of the crown would be if the tree had been seen from there: so neighbouring pictures lie on each other
+       vec4 seen(float a,float turn,float row,float e0){float ce=cos(vA.z),se=sin(vA.z),h=vP.y/ce,z=0.;for(int i=0;i<2;i++){float R=vK.y*pow(clamp((1.-h)/(1.-vK.z),0.,1.),.84)*step(vK.z-.08,h);z=sqrt(max(0.,R*R-vP.x*vP.x))*.8;h=(vP.y+z*se)/ce;}
+         float x=vP.x*cos(turn)+z*sin(turn),zz=z*cos(turn)-vP.x*sin(turn),y=h*cos(e0)-zz*sin(e0);vec2 q=vec2(x/vK.w*.5+.5,(y-(row<.5?-.05:-.24))/1.10);if(min(q.x,q.y)<.004||max(q.x,q.y)>.996)return vec4(0.);
+         vec2 k=vec2(1./16.,1./8.),dx=vec2(dFdx(vP.x)/vK.w*.5,dFdx(vP.y)/1.1),dy=vec2(dFdy(vP.x)/vK.w*.5,dFdy(vP.y)/1.1);return textureGrad(tI,(vec2(mod(a,16.),vK.x*2.+row)+q)*k,dx*k,dy*k);}
+       // far away the change from one picture to the next gets shorter, until one look-up does
+       vec4 ring(float row,float e0){float s=.3926991;if(vB<=0.){float o=step(.5,vA.y);return seen(vA.x+o,(vA.y-o)*s,row,e0);}float f=smoothstep(.5-vB,.5+vB,vA.y);vec4 a=seen(vA.x,vA.y*s,row,e0),b=seen(vA.x+1.,(vA.y-1.)*s,row,e0);return mix(a,b,f);}`,
+      fc:`{if(${DITHER}>=vNear)discard;vec2 dx=fwidth(vP)*${(w/.58).toFixed(1)};vec4 t=vA.w<.98?ring(0.,${EL[0].toFixed(5)}):vec4(0.);if(vA.w>.02){vec4 u=ring(1.,${EL[1].toFixed(5)});t=vA.w<.98?mix(t,u,vA.w):u;}
+        float al=t.a*(1.+max(0.,log2(max(dx.x,dx.y)))*.24);if(al<.34)discard;al=clamp((al-.5)/max(fwidth(al),.05)+.5,0.,1.);if(al<=.0)discard;
+        t.rgb/=max(t.a,.01); // stored multiplied by their cover, so no dark or light rim comes from the empty part
+        vec2 q=t.gb*2.-1.;float a=vI*40.,g=t.r*t.r;pN=vec3(q.x*cos(a)+q.y*sin(a),sqrt(max(.02,1.-dot(q,q))),q.y*cos(a)-q.x*sin(a));
+        diffuseColor=vec4(g*mix(vec3(1.3,1.,.72),vK.x<2.?vec3(.73,1.,.21):vK.x<2.5?vec3(.56,1.,.15):vec3(.73,1.,.21),smoothstep(.015,.05,g))*mix(.74,.80,smoothstep(300.,2500.,distance(vW,cameraPosition)))*mix(vec3(.58,.86,.74),vec3(.88,1.10,.88),vI),al);}`,
+      fn:`{vec3 c=normalize(cameraPosition-vW);c.y=0.;c=normalize(c+1e-4);vec3 r=vec3(c.z,0.,-c.x);float fk=smoothstep(200.,1500.,distance(vW,cameraPosition));vec3 n=normalize(mix(c*.55+r*vS*1.9+vec3(0.,.62,0.),c*.3+r*vS*.6+vec3(0.,.8,0.),fk));n=normalize(mix(pN,n,smoothstep(120.,700.,distance(vW,cameraPosition))));tsh.g*=mix(1.,.62,fk);normal=normalize((viewMatrix*vec4(n,0.)).xyz);}`,
+      fe:'{vec3 vd=normalize(vW-cameraPosition);outgoingLight+=diffuseColor.rgb*uSunCol*tsh.r*(.10+.34*pow(max(dot(vd,uSun),0.),3.));}'});
     this.far=[];const cells=new Map();for(const c of this.cells.values())for(const t of c){const k=Math.floor(t[0]/500)+','+Math.floor(t[2]/500);let a=cells.get(k);if(!a)cells.set(k,a=[]);a.push(t)}
     const rnd=mulberry(9);for(const a of cells.values()){for(let i=a.length-1;i>0;i--){const j=rnd()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}
       const ig=new THREE.InstancedBufferGeometry();ig.index=g.index;ig.attributes={...g.attributes};const p=new Float32Array(a.length*4),v=new Float32Array(a.length),rk=new Float32Array(a.length*2);let lo=1e9,hi=0,x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;
@@ -78,10 +101,10 @@ export class Trees{
       ig.setAttribute('aT',new THREE.InstancedBufferAttribute(p,4));ig.setAttribute('aV',new THREE.InstancedBufferAttribute(v,1));ig.setAttribute('aR',new THREE.InstancedBufferAttribute(rk,2));ig.instanceCount=a.length;
       const c=new V3((x0+x1)/2,(lo+hi)/2,(z0+z1)/2);ig.boundingSphere=new THREE.Sphere(c,Math.hypot(x1-x0,hi-lo,z1-z0)/2+10);const m=new THREE.Mesh(ig,mat);m.userData={n:a.length,c,r:Math.hypot(x1-x0,z1-z0)/2};scene.add(m);this.far.push(m)}}
   update(cam,fr,force){const p=cam.position;U.uEye.value.copy(p);
-    for(const m of this.far){const u=m.userData,L=Math.max(0,Math.hypot(u.c.x-p.x,u.c.z-p.z)-u.r),ss=(a,b)=>{const t=Math.max(0,Math.min(1,(L-a)/(b-a)));return t*t*(3-2*t)};m.geometry.instanceCount=Math.min(u.n,Math.ceil(u.n*1.14*U.uTreeK.value*(1-.38*ss(900,2100))*(1-.42*ss(2200,4200))))}
+    for(const m of this.far){const u=m.userData,L=Math.max(0,Math.hypot(u.c.x-p.x,u.c.z-p.z)-u.r),ss=(a,b)=>{const t=Math.max(0,Math.min(1,(L-a)/(b-a)));return t*t*(3-2*t)};m.geometry.instanceCount=Math.min(u.n,Math.ceil(u.n*1.14*(1+(U.uTreeK.value-1)*ss(260,1000))*(1-.38*ss(900,2100))*(1-.42*ss(2200,4200))))}
     U.uTreeR.value+=(this.to.R-U.uTreeR.value)*.01;U.uTreeK.value+=(this.to.K-U.uTreeK.value)*.01;
     if(!force&&p.distanceToSquared(this.last)<9)return;this.last.copy(p);const R=U.uTreeR.value*1.3+4,n=[0,0,0,0],nn=[0,0,0,0],nm=[0,0,0,0],i0=Math.floor((p.x-R)/250),i1=Math.floor((p.x+R)/250),j0=Math.floor((p.z-R)/250),j1=Math.floor((p.z+R)/250);
-    const LA=(U.uLN.value*1.16+3.5)**2,LB=Math.max(0,U.uLN.value*.84-3.5)**2,M=new THREE.Matrix4(),q=new THREE.Quaternion(),up=new V3(0,1,0),o=new V3(),s=new V3(),col=new THREE.Color();
+    const LA=(U.uLN.value+3.5)**2,LB=Math.max(0,U.uLN.value-3.5)**2,M=new THREE.Matrix4(),q=new THREE.Quaternion(),up=new V3(0,1,0),o=new V3(),s=new V3(),col=new THREE.Color();
     for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){const c=this.cells.get((i+64)*256+j+64);if(!c)continue;for(const t of c){const dx=t[0]-p.x,dz=t[2]-p.z;if(dx*dx+dz*dz>=R*R)continue;const k=t[4]|0,rn=t[4]-k;if(n[k]>=this.max)continue;const D2=dx*dx+dz*dz;
       const w=t[3]*(.92+.16*rn);M.compose(o.set(t[0],t[1],t[2]),q.setFromAxisAngle(up,rn*40),s.set(w*t[5],t[3],w*t[5]));col.setRGB(.58+.30*rn,.86+.24*rn,.74+.14*rn);for(const f of k!==2?[0,2]:[0]){if(k!==2&&(f?D2<LB:D2>LA))continue;const im=this.im[k][f],j=f?nm[k]++:nn[k]++;im.setMatrixAt(j,M);im.setColorAt(j,col)}this.im[k][1].setMatrixAt(n[k]++,M)}}
     this.im.forEach((a,k)=>{a[0].count=nn[k];a[1].count=this.sh[k].count=n[k];if(a[2])a[2].count=nm[k];for(const m of a){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true}})}}

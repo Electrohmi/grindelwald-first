@@ -14,7 +14,7 @@
 - `tools/summit.py`: 피르스트 정상 건물 (`models/summit.json`). 지붕과 벽은 swissBUILDINGS3D 3.0 실측 폴리곤, 테라스와 파라솔 위치는 10 cm 항공사진, 외장은 사진 참고. 곤돌라 역 외장은 추정. 원자료 `RAW/summit.pkl`, `RAW/dtm05/`(swissALTI3D 0.5 m)
 - `tools/pack.py`: GLB를 JSON으로 감싸기 (공개 링크 방문자는 `.glb`를 받지 못함)
 - `tests/fit.cjs fence|road|rider|steer`: 울타리·나뭇가지 간격, 손발 접촉, 조종 자동 검사. `close.cjs`: 근접 촬영
-- `tests/shot.cjs` 장면 촬영, `play.cjs <활동> [perf]` 전 구간 자동 주행과 100 m별 부하, `cost.cjs` 항목별 부하, `ui.cjs` 조작 테스트, `play.cjs <활동> pilot` 자동 주행 옵션, `pop.cjs <활동> <거리>` 나무 튐 검사
+- `tests/shot.cjs` 장면 촬영, `play.cjs <활동> [perf]` 전 구간 자동 주행과 100 m별 부하, `cost.cjs` 항목별 부하, `ui.cjs` 조작 테스트, `play.cjs <활동> pilot` 자동 주행 옵션, `pop.cjs <활동> <거리>` 나무 튐 검사, `trees.cjs <low|high>` 3D 나무와 그림이 바뀔 때 윤곽·밝기 일치
 
 출처: © swisstopo (swissALTI3D, swissSURFACE3D, SWISSIMAGE, swissTLM3D, swissBUILDINGS3D 3.0, VECTOR25), Mapzen Terrain Tiles / EU-DEM, Poly Haven (질감, fir_tree_01 가지, CC0), MakeHuman/MPFB (사람과 옷, CC0), CMU Graphics Lab Motion Capture Database, 소: ["Cow"](https://sketchfab.com/3d-models/cow-99d333e3b4e4470a8d7d38436489c001) by Josué Boisvert, 질감 보완 Thunder, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (크기·자세·꼬리·색을 바꾸고 목줄과 종을 더함)
 - 조작: 왼쪽 아래 영역(`#pad`)에서 처음 닿은 곳이 중립인 플로팅 스틱(`key.ax`, `key.ay`; 탈것은 불감대와 완만한 곡선), 오른쪽 동작 버튼. `ui.cjs out.jpg 3`이 스틱·지도 검사. `data/th_*.webp`는 여정 메뉴용 게임 화면
@@ -49,7 +49,7 @@
 - 카트·트로티바이크 길에는 통나무 울타리가 없음. 카트 급커브의 주황색 안전망, 보르트 아래 초지의 가는 말뚝과 전기선만 있음(위치는 추정)
 - `tests/houses.cjs`: 파묻힌 집, 뜬 벽, 길을 막는 벽과 처마 검사. 언덕 쪽 처마가 땅 높이에 가까운 건물 34채는 허용(두 코스에서 모두 66 m 이상 떨어져 있고 측량값 그대로)
 - 공기와 구름: 먼 산의 푸른 안개는 `haze()`(300 m 안쪽은 거의 영향 없음) (`world.js`). 먼 바위의 눈은 경사와 고도, 북쪽 비탈 여부로 정함
-- 가문비나무: `tools/bough.py TEXTURE_DIR web/data/t_fir.webp`로 스캔한 잔가지를 큰 가지 그림으로 합치고, `tools/tree.py web/models/tree.json`이 세 가지 모양(각각 가까운 것, 중간 거리)을 만듦. gltfpack은 쓰지 않음. 먼 나무 그림 8장은 시작할 때 `Trees.impostor()`가 찍음
+- 가문비나무: `tools/bough.py TEXTURE_DIR web/data/t_fir.webp`로 스캔한 잔가지를 곁가지 그림 8칸으로 합치고, `tools/tree.py web/models/tree.json`이 곁가지 약 640~940장으로 세 가지 모양을 만듦(무작위 순서라 앞부분만 그려도 같은 나무). 멀어질수록 곁가지 수를 줄이며 넓히고, 그다음은 `Trees.impostor()`가 시작할 때 같은 나무를 16방향 × 2높이로 찍은 그림(밝기 + 면 방향)이 같은 각도로 이어받음. 260 m 안의 나무는 화질과 관계없이 모두 서 있음
 
 ## 걸어서 가는 곳
 - 바흐알프 호수: `tools/lake.py RAW web/data`가 swissALTI3D 2.5 m 격자와 항공사진으로 `lake.png`, `lakem.png`, `c_lake.webp`, `lake.json`을 만듦(수면 2,266.1 m와 2,258.4 m는 측량값, 물속 깊이는 추정). 물은 `places.js`의 `Lakes`가 거울 카메라로 산과 하늘을 비추고, 호수 가까이에 있을 때만 그림

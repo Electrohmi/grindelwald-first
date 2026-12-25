@@ -37,6 +37,7 @@ if __name__=='__main__' and len(sys.argv)>3:
 from scipy.spatial import cKDTree
 y=smooth(np.maximum(raw,smooth(raw,20)-.1),7);y[-190:]=smooth(np.minimum(raw,np.median(raw[-150:])),12)[-190:] if False else y[-190:]
 y[2546:2598]=np.interp(np.arange(2546,2598),[2546,2598],y[[2546,2598]]) # on the bridge over Spillstattstrasse the survey sees the road below
+y[2700:]=y[2700] # the tracks end level; beyond the buffers the survey sees the square
 y[2452:2498]=np.interp(np.arange(2452,2498),[2452,2498],y[[2452,2498]]) # and a hollow of 30 cm before it, which a railway would not have
 # ---------- what the surface model (with trees, masts) knows
 DS=np.zeros_like(H)

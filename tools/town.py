@@ -57,7 +57,24 @@ def side(p):
     t=np.gradient(p,axis=0);t/=np.hypot(*t.T)[:,None]+1e-9;return np.stack([-t[:,1],t[:,0]],1)
 # the middle of the carriageway and its width, measured across the drawn road (tools/ground.py): the line of the survey wanders by up to a metre
 G2=np.load(RAW+'/ground2.npz');GH=G2['G'];X0,Z0=-3950,1330;LANE=np.unpackbits(np.load(RAW+'/ground.npz')['fine']).reshape(6,1152*4,2944*4)[0].astype(bool)
-ground=lambda x,z:nd.map_coordinates(GH,[(np.asarray(z)-Z0)/2,(np.asarray(x)-X0)/2],order=1,mode='nearest')
+OF=G2['off'];FL=nd.binary_dilation(np.abs(OF).sum(-1)>0,iterations=3)
+def tri(x,z): # beside a wall the points of the grid have been moved: as wallAt() in world.js
+    I,J=int((x-X0)//2),int((z-Z0)//2);q=lambda j,i:(X0+i*2+OF[j,i,0],Z0+j*2+OF[j,i,1],GH[j,i])
+    for r in range(3):
+        for j in range(J-r,J+r+1):
+            for i in range(I-r,I+r+1):
+                if max(abs(i-I),abs(j-J))!=r or not(0<=j<GH.shape[0]-1 and 0<=i<GH.shape[1]-1): continue
+                for t in(((j,i),(j+1,i),(j,i+1)),((j,i+1),(j+1,i),(j+1,i+1))):
+                    a,b,c=(q(*v) for v in t);e1,f1,e2,f2=b[0]-a[0],b[1]-a[1],c[0]-a[0],c[1]-a[1];d=e1*f2-e2*f1
+                    if abs(d)<1e-6: continue
+                    u=((x-a[0])*f2-e2*(z-a[1]))/d;v=(e1*(z-a[1])-(x-a[0])*f1)/d
+                    if u>=-1e-4 and v>=-1e-4 and u+v<=1.0001: return a[2]+(b[2]-a[2])*u+(c[2]-a[2])*v
+    return GH[J,I]
+def ground(x,z):
+    x,z=np.asarray(x,float),np.asarray(z,float);y=np.array(nd.map_coordinates(GH,[(z-Z0)/2,(x-X0)/2],order=1,mode='nearest'));f=y.reshape(-1)
+    for n,(a,b) in enumerate(zip(x.ravel(),z.ravel())):
+        if 0<=(b-Z0)/2<GH.shape[0] and 0<=(a-X0)/2<GH.shape[1] and FL[int((b-Z0)/2),int((a-X0)/2)]: f[n]=tri(a,b)
+    return f.reshape(y.shape)
 lane=lambda x,z:LANE[np.clip(((np.asarray(z)-Z0)*4).astype(int),0,4607),np.clip(((np.asarray(x)-X0)*4).astype(int),0,11775)]
 C0=np.array([-2512.4,1995.8]);u=np.arange(0,9,.25)
 for i,r in enumerate(roads):

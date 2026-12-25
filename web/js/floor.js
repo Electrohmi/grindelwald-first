@@ -4,7 +4,7 @@ import {W,V3,U,RB,height,land,lam,MEADOW,mulberry} from './world.js';
 import {merge,cull} from './veg.js';
 import {bar,v3,paint,tint} from './build.js';
 const S=128,NX=RB.w*2/S,NZ=RB.h*2/S;
-const MAP=`uniform sampler2D uLandA,uLandB,uLandC,uFloorN,tGrass;
+const MAP=`varying vec3 vC,vF;varying float vO;uniform sampler2D uLandA,uLandB,uLandC,uFloorN,tGrass;
 float hs(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float cov(float d,float w){return smoothstep(-w,w,d);}
 /** a wall of rough blocks in courses: tone, and how deep in the joint */
@@ -13,6 +13,9 @@ const DRAW=`
 vec2 p=vW.xz,luv=(p-vec2(-3950.,1330.))/vec2(2944.,1152.);float D=distance(vW,cameraPosition);
 vec4 A=(texture2D(uLandA,luv)*255.-128.)/31.75,B=(texture2D(uLandB,luv)*255.-128.)/31.75; // metres from the edge of: road, pavement, anything paved | water, railway, wood
 vec2 nn=texture2D(uFloorN,(p-vec2(-3951.,1329.))/vec2(2944.,1152.)).rg*2.-1.;vec3 nW=normalize(vec3(nn.x,sqrt(max(.02,1.-dot(nn,nn))),nn.y));
+// beside a wall the face itself tells how steep it is
+vec3 gn=normalize(cross(dFdx(vC),dFdy(vC)));gn*=gn.y<0.?-1.:1.;nW=normalize(mix(nW,gn,max(step(.0005,vO),smoothstep(.03,.09,abs(gn.y-nW.y)))));
+float st0=1.-nW.y;if(vO>.0005&&gn.y<.75){vec2 q=vF.xy+gn.xz*.02;q/=max(length(q),1e-3);nW=normalize(vec3(q.x,.10,q.y));} // lit evenly along its length
 float px=max(length(fwidth(p))*.5,.025),closeK=smoothstep(520.,90.,D),n0=texture2D(uNoise,p/41.).r;vec4 n1=texture2D(uNoise,p/7.3),n2=texture2D(uNoise,p/1.37);
 float fine=smoothstep(46.,6.,D);
 // meadows: their own colour from place to place, then grass
@@ -25,7 +28,7 @@ float wo=cov(B.b+(n1.g-.5)*2.4,.9);col=mix(col,mix(vec3(.050,.062,.022),vec3(.08
 float shoulder=smoothstep(-.75,-.05,A.b+(n2.r-.5)*.7)*(1.-cov(A.b,px));col=mix(col,vec3(.17,.155,.115)*(.7+.6*n2.g),shoulder*.55*smoothstep(260.,60.,D));
 float bank=smoothstep(-2.6,-.7,B.r+(n1.b-.5)*2.2);vec3 peb=mix(vec3(.17,.17,.16),vec3(.40,.39,.36),texture2D(uNoise,p/.71).r)*(.55+.9*n2.b);col=mix(col,peb,bank);
 // steep and beside a road: a wall of blocks. Steep and somewhere else: earth shows through
-float paved=A.b,st=1.-nW.y;float wk=smoothstep(.22,.32,st+(n1.r-.5)*.04)*smoothstep(-3.9,-2.6,paved)*(1.-bank),flat_=1.-smoothstep(.10,.18,st);wk=max(wk,(1.-flat_)*cov(A.b+.8,.3)*(1.-bank));
+float paved=A.b,st=st0;float wk=smoothstep(.22,.32,st+(n1.r-.5)*.04)*smoothstep(-3.9,-2.6,paved)*(1.-bank),flat_=1.-smoothstep(.10,.18,st);wk=max(wk,(1.-flat_)*cov(A.b+.8,.3)*(1.-bank));
 if(wk>0.){float ta=floor(atan(nW.x,-nW.z)*2.5465+.5)*.3927;vec2 t=vec2(cos(ta),sin(ta));vec2 w=wall(dot(p,t),vW.y,fwidth(vW.y)/.34);col=mix(col,mix(vec3(.17,.165,.155),vec3(.36,.35,.325),w.x)*(.35+.65*w.y)*(.8+.4*n1.g),wk);}
 col=mix(col,col*vec3(.95,.86,.70),smoothstep(.22,.42,st)*(1.-wk)*.5);
 float hardK=0.;
@@ -46,7 +49,7 @@ diffuseColor.rgb=col;`;
 export class Floor{
   constructor(scene,T,small){this.r=small?[190,430,1100]:[300,640,1500];this.lod=[];
     const mat=this.mat=lam({},{key:'floor',uniforms:{tGrass:{value:T.grass}},snow:'smoothstep(.40,.70,wn.y+(texture2D(uNoise,vW.xz/37.).g-.5)*.34)*(1.-.62*ro)*(1.-.35*max(ya,pa))*(1.-bank*.6)',
-      vp:'uniform highp sampler2D uFloorH;attribute vec2 aAt;',vb:'{vec2 w=position.xz+aAt;ivec2 i=clamp(ivec2((w-vec2(-3950.,1330.))*.5+.5),ivec2(0),ivec2(1471,575));transformed=vec3(w.x,texelFetch(uFloorH,i,0).r-position.y,w.y);}',
+      vp:'uniform highp sampler2D uFloorH;uniform highp sampler2D uFloorD;attribute vec2 aAt;varying vec3 vC,vF;varying float vO;',vb:'{vec2 w=position.xz+aAt;ivec2 i=clamp(ivec2((w-vec2(-3950.,1330.))*.5+.5),ivec2(0),ivec2(1471,575));vec3 e=texelFetch(uFloorD,i,0).rgb*255.;vec2 o=(e.rg-128.)/42.;float a=(e.b-1.)*.0251327;vF=e.b>.5?vec3(cos(a),sin(a),1.):vec3(0.);vO=dot(o,o);transformed=vec3(w.x+o.x,texelFetch(uFloorH,i,0).r-position.y,w.y+o.y);vC=transformed-cameraPosition;}',
       fp:MAP+MEADOW,fc:DRAW,fn:'normal=normalize((viewMatrix*vec4(nW,0.)).xyz);'});
     for(const n of[64,32,16,8]){const p=[],ix=[],m=n+1,s=S/n;for(let j=0;j<m;j++)for(let i=0;i<m;i++)p.push(i*s,0,j*s);for(let j=0;j<n;j++)for(let i=0;i<n;i++){const a=j*m+i;ix.push(a,a+m,a+1,a+1,a+m,a+m+1)}
       // a skirt closes the seams between squares of different fineness

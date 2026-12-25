@@ -104,11 +104,12 @@ G=nd.map_coordinates(Hs,np.mgrid[0:H//2,0:W//2]*4.-.5,order=1,mode='nearest');zz
 R=json.load(open(OUT+'/rail.json'));town=json.load(open(OUT+'/town.json'));rx,rz,ry=(np.array(R[k]) for k in'xzy');tr=cKDTree(np.c_[rx,rz]);d,i=tr.query(np.c_[xx.ravel(),zz.ravel()],distance_upper_bound=60);i=np.minimum(i,len(rx)-1);d=d.reshape(xx.shape);s=i.reshape(xx.shape)
 a,b=np.maximum(np.arange(len(rx))-2,0),np.minimum(np.arange(len(rx))+2,len(rx)-1);nx,nz=-(rz[b]-rz[a]),rx[b]-rx[a];l=np.hypot(nx,nz);nx/=l;nz/=l
 o=(xx-rx[s])*nx[s]+(zz-rz[s])*nz[s];ok=np.isfinite(d)&(s>0)&(s<len(rx)-1);y=ry[s]-.03
+ok0,o0,y0=ok,o,y
 lo=np.where((s>2500)&(s<2700),-7,-3.1);hi=np.where((s>34)&(s<262),6.8,3.1);bed=ok&(o>=lo)&(o<=hi)&(s<R['line']+6);G=np.where(bed,np.minimum(y-.08,np.maximum(G,y-np.where(np.abs(o)<2.6,.12,.45))),G)
 for e in(-1,1): # and the slope beside it begins behind the ballast
     q=np.where(e<0,-lo,hi);m=ok&(s<R['line']+6)&(o*e>q)&(o*e<q+1.6);G[m]=np.minimum(G[m],(y+.15+(o*e-q)*.8)[m])
 # a wall beside a road stands behind its edge, or the 2 m grid would lean it out over the asphalt: the ground a metre and a half inside sets the level
-rin=nd.binary_erosion(road,iterations=4);q=np.where(rin[::4,::4],nd.map_coordinates(Hs,np.mgrid[0:H,0:W]*2.,order=1,mode='nearest'),1e5).astype('f4');lv=nd.minimum_filter(q,footprint=np.hypot(*np.mgrid[-2:3,-2:3])<2.3)[::2,::2];m=~rin[::8,::8]&(G>lv+.35);G[m]=lv[m]+.12;print('walls set back',int(m.sum()))
+rin=nd.binary_erosion(road,iterations=4);q=np.where(rin[::4,::4],nd.map_coordinates(Hs,np.mgrid[0:H,0:W]*2.,order=1,mode='nearest'),1e5).astype('f4');lv=nd.minimum_filter(q,footprint=np.hypot(*np.mgrid[-2:3,-2:3])<2.3)[::2,::2];m=~rin[::8,::8]&(G>lv+.35);SET=m;G[m]=lv[m]+.12;print('walls set back',int(m.sum()))
 # Spillstattstrasse passes beneath: there the ground is the road
 U=np.array([[-1611.6,2063.4,1030.5],[-1606.2,2067.1,1030.1],[-1601.7,2071.9,1029.5],[-1598.3,2076.9,1029],[-1594.9,2084.4,1028.2],[-1594,2088,1027.9],[-1594.3,2092.2,1027.5],[-1595.6,2099.6,1026.7],[-1597,2104.7,1026.1],[-1599.6,2111.5,1025.4]])
 def along(P,x,z):
@@ -124,8 +125,8 @@ for q in town['roads']: # no slope on a street: level across, where the survey's
         if w.any(): e,yy_,_=along(p,xx[w],zz[w]);v=G[w];G[w]=np.where(e<q['w']/2+.3,np.minimum(v,yy_+.10),v)
 w=(abs(xx+1600)<30)&(abs(zz-2088)<36);e,uy,_=along(U,xx[w],zz[w]);v=G[w];z=(s[w]>2540)&(s[w]<2606)&ok[w];v=np.where(z&((e<4.6)|(e<6.6)&(abs(o[w]+2)<5.5)),uy-.02,v);v=np.where(~z&(e<4.2),uy-.02,v);G[w]=v
 # below the platforms, which are models of their own
-for a,b,p,q in((1322,1470,1.2,8.2),(2596,2640,1.2,6),(2640,2731,1.2,18.4),(2598,2692,-12.6,-5),(2692,2731,-15.4,-1.2)):
-    m=ok&(s>a)&(s<b)&(o>=p)&(o<=q);G[m]=np.minimum(G[m],ry[s[m]]+.30)
+for a,b,p,q in((1322,1470,1.2,8.2),(2596,2640,1.2,6),(2640,2731,1.2,18.4),(2598,2692,-12.6,-5),(2692,2729,-10.8,-1.2)):
+    m=ok&(s>a)&(s<b)&(o>=p)&(o<=q);G[m]=np.minimum(G[m],ry[s[m]]+.25)
 wb=np.array(town['wab']).reshape(-1,3);ww=(xx>wb[:,0].min()-6)&(xx<wb[:,0].max()+6)&(zz>wb[:,1].min()-6)&(zz<wb[:,1].max()+6);e,wy,at=along(wb,xx[ww],zz[ww]);v=G[ww];ba,bb=town['bridge'];z=(e<2.9)&((at<ba-1)|(at>bb+1));G[ww]=np.where(z,np.minimum(v,wy-.10),v)
 # ---------- the river and its brooks: a line down the middle with width and level of the water. The survey saw the water's face: the bed goes below it
 import scipy.sparse as sp;from scipy.sparse.csgraph import dijkstra
@@ -155,6 +156,32 @@ RV.sort(key=lambda r:-len(r)*np.mean(r[3::4]))
 for i in range(1,len(RV)):
     if RV[i] and np.hypot(RV[i][0]-RV[0][-4],RV[i][1]-RV[0][-3])<34 and np.mean(RV[i][3::4])>6: RV[0]+=RV[i];RV[i]=None
 RV=[r for r in RV if r];json.dump(dict(rivers=RV),open(RAW+'/rivers.json','w'))
+# the lane behind the platforms of Grindelwald runs level with them
+k=np.clip((20+o0)/6,0,1)*np.clip((s-2590)/8,0,1)*np.clip((2745-s)/14,0,1)*np.clip((-o0-4)/2,0,1);m=ok0&(k>0)&(G-ry[s]<1.2)&~np.isclose(G,ry[s]+.25);G[m]-=(k*np.clip(G-ry[s]-.36,0,.3))[m]
+# ---------- walls. Points either side of one are moved onto its line, so that it stands upright and runs smoothly instead of in steps of 2 m
+Ts=nd.gaussian_filter(T,.8);disk=np.hypot(*np.mgrid[-3:4,-3:4])<3.3;mx=nd.maximum_filter(Ts,footprint=disk);mn=nd.minimum_filter(Ts,footprint=disk);gz_,gx_=np.gradient(Ts,.5);steep=nd.maximum_filter(np.hypot(gx_,gz_),3)
+near=lambda m,r:cv2.distanceTransform((~m).astype('u1'),cv2.DIST_L2,5)*.5<r
+small=lambda m:m[1::2,1::2]
+zone=(steep>1.15)&(mx-mn>1.15)&near(small(road|pave|rail)|yard,3.5)&~near(small(water),3.2);l,n=nd.label(nd.binary_dilation(zone,iterations=2));ar=np.bincount(l.ravel());ar[0]=0;zone&=(ar>120)[l]
+hi=Ts>nd.gaussian_filter((mx+mn)/2,2);hi=nd.gaussian_filter(hi.astype('f4'),1.6)>.5;D=(cv2.distanceTransform(hi.astype('u1'),cv2.DIST_L2,5)-cv2.distanceTransform((~hi).astype('u1'),cv2.DIST_L2,5))*.5;D=nd.gaussian_filter(D,1.5);dz_,dx_=np.gradient(D,.5);l=np.hypot(dx_,dz_)+1e-6;dx_/=l;dz_/=l
+P=lambda F,x,z:nd.map_coordinates(F,[(z-Z0)*2-.5,(x-X0)*2-.5],order=1,mode='nearest')
+dv=P(D,xx,zz);ux=P(dx_,xx,zz);uz=P(dz_,xx,zz);l=np.hypot(ux,uz)+1e-6;ux/=l;uz/=l;lx,lz=xx-ux*dv,zz-uz*dv;zf=nd.gaussian_filter(zone.astype('f4'),1)
+free_=(P(zf,lx,lz)>.35)&(np.abs(dv)<5)&~(ok0&(np.abs((lx-rx[s])*nx[s]+(lz-rz[s])*nz[s])<np.where((s>1896)&(s<1916),6,1.6)))&~((abs(xx+1600)<34)&(abs(zz-2088)<40))
+need=np.full((H*2,W*2),-9.,'f4');deep_=need.copy() # and beside a street it stands at the edge: metres that a point lies inside one
+for w_ in sorted({q['w'] for q in town['roads'] if q['c']<12}):
+    c=np.zeros((H*2,W*2),'u1')
+    for q in town['roads']:
+        if q['c']<12 and q['w']==w_: cv2.polylines(c,[((np.array(q['p']).reshape(-1,3)[:,:2]-[X0,Z0])*2).round().astype('i4')],False,1,1)
+    c=cv2.distanceTransform(1-c,cv2.DIST_L2,5)*.5;need=np.maximum(need,w_/2+.4-c);deep_=np.maximum(deep_,1.0-c)
+sh=np.clip(P(need,lx,lz),0,2.6)*np.where(P(need,lx-ux*.6,lz-uz*.6)>P(need,lx+ux*.6,lz+uz*.6),1,-1)
+free_&=P(deep_,lx,lz)<0 # but never across it
+free_&=np.abs(dv-sh)<2.7;M=np.zeros(G.shape,bool);h_=dv>sh
+for a,b in(((slice(None),slice(None,-1)),(slice(None),slice(1,None))),((slice(None,-1),slice(None)),(slice(1,None),slice(None))),((slice(None,-1),slice(1,None)),(slice(1,None),slice(None,-1)))):
+    c=(h_[a]!=h_[b])&free_[a]&free_[b];M[a]|=c;M[b]|=c
+sg=np.where(h_,1,-1);q=sh+sg*.10;px,pz=lx+ux*q,lz+uz*q;q=np.where(h_,np.maximum(sh,0)+1.2,np.minimum(sh,0)-1.2);level=P(Ts,lx+ux*q,lz+uz*q);low=M&~h_;G=np.where(M&h_,level,G);G[low]=np.minimum(G[low],level[low])
+m=nd.binary_dilation(M,iterations=2)&~M&h_&SET&(P(need,xx,zz)<0);G[m]=np.maximum(G[m],P(Ts,xx,zz)[m]) # what was set back stands again behind its wall
+m=ok0&(s<R['line']+6)&(np.abs(np.where(M,(px-rx[s])*nx[s]+(pz-rz[s])*nz[s],o0))<3.1);G[m]=np.minimum(G[m],y0[m]-.08)
+off=np.stack([np.where(M,px-xx,0),np.where(M,pz-zz,0),0*xx],-1);a_=np.where(M,np.round((np.arctan2(-uz,-ux)/2/np.pi%1)*250)+1,0);print('wall points',int(M.sum()),'moved at most',np.abs(off).max().round(2));q=np.clip(np.round(128+off*42),1,255);q[...,2]=a_;Image.fromarray(q.astype('u1')).save(OUT+'/valley_d.webp',lossless=True,quality=100,method=6,exact=True)
 u=np.round(G*32).astype(np.int64);d=u.copy();d[:,1:]-=u[:,:-1];e=d.copy();e[1:]-=d[:-1];z=np.where(e>=0,2*e,-2*e-1)&0xffff;z[0,0]=u[0,0];a=np.zeros(u.shape+(3,),'u1');a[...,0]=z>>8;a[...,1]=z&255;Image.fromarray(a).save(OUT+'/valley_h.png',optimize=True)
-np.savez(RAW+'/ground2.npz',yard=yard,G=G)
+np.savez(RAW+'/ground2.npz',yard=yard,G=G,off=np.round(off[...,:2],3))
 print({f:os.path.getsize(f'{OUT}/{f}')//1000 for f in os.listdir(OUT) if f.startswith('valley')})

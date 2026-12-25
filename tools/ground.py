@@ -166,7 +166,7 @@ zone=(steep>1.15)&(mx-mn>1.15)&near(small(road|pave|rail)|yard,3.5)&~near(small(
 hi=Ts>nd.gaussian_filter((mx+mn)/2,2);hi=nd.gaussian_filter(hi.astype('f4'),1.6)>.5;D=(cv2.distanceTransform(hi.astype('u1'),cv2.DIST_L2,5)-cv2.distanceTransform((~hi).astype('u1'),cv2.DIST_L2,5))*.5;D=nd.gaussian_filter(D,1.5);dz_,dx_=np.gradient(D,.5);l=np.hypot(dx_,dz_)+1e-6;dx_/=l;dz_/=l
 P=lambda F,x,z:nd.map_coordinates(F,[(z-Z0)*2-.5,(x-X0)*2-.5],order=1,mode='nearest')
 dv=P(D,xx,zz);ux=P(dx_,xx,zz);uz=P(dz_,xx,zz);l=np.hypot(ux,uz)+1e-6;ux/=l;uz/=l;lx,lz=xx-ux*dv,zz-uz*dv;zf=nd.gaussian_filter(zone.astype('f4'),1)
-free_=(P(zf,lx,lz)>.35)&(np.abs(dv)<5)&~(ok0&(np.abs((lx-rx[s])*nx[s]+(lz-rz[s])*nz[s])<np.where((s>1896)&(s<1916),6,1.6)))&~((abs(xx+1600)<34)&(abs(zz-2088)<40))
+free_=(P(zf,lx,lz)>.35)&(np.abs(dv)<5)&~(ok0&(np.abs((lx-rx[s])*nx[s]+(lz-rz[s])*nz[s])<np.where((s>1896)&(s<1916),6,1.6)))&~((abs(xx+1600)<34)&(abs(zz-2088)<40))&~((abs(xx+1580)<24)&(abs(zz-1960)<24)) # not at the underpass, nor under the big house by the brook
 need=np.full((H*2,W*2),-9.,'f4');deep_=need.copy() # and beside a street it stands at the edge: metres that a point lies inside one
 for w_ in sorted({q['w'] for q in town['roads'] if q['c']<12}):
     c=np.zeros((H*2,W*2),'u1')

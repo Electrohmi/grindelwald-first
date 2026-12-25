@@ -15,6 +15,7 @@ import {Wing,sites,begin,fly,target,lay,screened} from './para.js';
 import {Snowfall,SKIES} from './weather.js';
 import {keyboard,CAP} from './keys.js';
 import {Air} from './air.js';
+import {Coach} from './coach.js';
 import {back,tight,revive} from './revive.js';
 import {shelter,buildBenches,benches,nearBench} from './hut.js';
 const tape=new Tape(),vhs=new Vhs();
@@ -77,7 +78,7 @@ function start(mode){air?.hide();const spot=SPOT[mode]?mode:null,short=spot==='s
   if(mode==='para'){wing.root.visible=true;wing.body.add(hiker.root);hiker.root.position.set(0,-.94,0);hiker.pose('para');st.f=begin(trees.cells);st.pd=1}
   if(mode==='walk'){scene.add(hiker.root);hiker.pose('stand')}
   if(mode==='gondola'){myCabin.visible=true;myCabin.add(hiker.root);hiker.root.position.set(.42,-4.35,-.62);hiker.pose('bench');st.s=6;st.view=1}else if(st.view===1&&mode!=='gondola'&&!st.userView)st.view=0;
-  controls();buildMap();shadowRange();if(ready)step(1/60,true)}
+  controls();buildMap();shadowRange();coach.start();if(ready)step(1/60,true)}
 function finish(){if(st.done)return;st.done=true;snd.chime();const a=act(),b=store.get('best',{}),race=st.mode==='cart'||st.mode==='bike'||st.mode==='flyer',old=b[st.mode];let rec=false;if(race&&!st.cut&&(!old||st.t<old)){b[st.mode]=st.t;rec=true;store.set('best',b)}
   const lz=st.mode==='para'?paraEnd():null;const vis=store.get('seen',{});vis[cur()]=1;store.set('seen',vis);const nx=st.spot==='view'?'lake':ORDER[ORDER.indexOf(st.mode)+1];
   $('#res h2').textContent=lz?lz[0]:nx?`${a.to} 도착`:'그린델발트로 돌아왔어요';$('#resb').textContent=lz?lz[1]:race?`${fmt(st.t)}, 최고 ${Math.round(st.max*3.6)} km/h${rec?(old?`. 이전 기록보다 ${(old-st.t).toFixed(1)}초 빨라요`:'. 첫 기록이에요'):st.cut?'. 중간부터 달려서 기록에는 남지 않아요':`. 최고 기록은 ${fmt(old)}`}`:st.mode==='glider'?`놓이는 순간부터 최고 ${Math.round(st.max*3.6)} km/h까지 날았어요`:st.spot==='view'?'정면에 솟은 봉우리가 아이거, 왼쪽으로 돌아보면 베터호른이에요':st.mode==='walk'?'정면 오른쪽에 솟은 봉우리가 아이거예요':'해발 2,166 m, 그린델발트보다 1,100 m 높은 곳이에요';
@@ -315,7 +316,7 @@ const BTN={cart:[['rew','되감기',I.rew],['brake','브레이크',I.brake]],bik
 function controls(){const c=$('#ctl');c.innerHTML=BTN[st.mode].map(([k,t,i],n,a)=>`<button data-k="${k}" class="${n===a.length-1?'pri':''}"><svg viewBox="0 0 24 24" aria-hidden="true">${i}</svg><kbd>${CAP(st.mode,k)}</kbd><span>${t}</span></button>`).join('');stick.end();$('#stick').hidden=$('#pad').hidden=st.mode==='gondola';$('#au').hidden=!['cart','bike','walk','para'].includes(st.mode);$('#stick').classList.toggle('all',st.mode==='walk');
   c.querySelectorAll('button').forEach(b=>{const k=b.dataset.k;if(k==='sit'){b.onclick=()=>{sit();b.blur()};b.style.display='none';return}if(k==='warp'){b.onclick=()=>{st.warp=st.warp>1?1:4;b.lastChild.textContent=st.warp>1?'원래 속도':'4배 빨리';b.classList.toggle('on',st.warp>1)};return}
     const s=v=>e=>{e.preventDefault();key[k]=v;b.classList.toggle('on',!!v);if(v)try{b.setPointerCapture(e.pointerId)}catch{}};b.onpointerdown=s(1);b.onpointerup=b.onpointercancel=b.onlostpointercapture=s(0);b.oncontextmenu=e=>e.preventDefault()})}
-/** left thumb: a floating stick. Wherever the thumb lands in the lower left is the neutral point, and only the way it moves from there counts.
+/** left thumb: a floating stick. Wherever the thumb lands on it or close by is the neutral point (above and to the right of that a finger looks around), and only the way it moves from there counts.
  *  Small movements stay small (dead zone and curve); past the rim the stick is pulled along, so turning back answers at once. */
 const stick=(()=>{const el=$('#stick'),pad=$('#pad'),k=el.querySelector('i');let id=null,cx=0,cy=0,hx=0,hy=0;const lent=new Set();
   const o={on:false,t0:0,far:0,show(x,y){const r=el.clientWidth*.5;k.style.transform=`translate(${(x*r).toFixed(1)}px,${(y*r).toFixed(1)}px)`},end(){id=null;o.on=false;key.ax=key.ay=0;el.classList.remove('on');el.style.translate='';o.show(0,0)},
@@ -326,15 +327,17 @@ const stick=(()=>{const el=$('#stick'),pad=$('#pad'),k=el.querySelector('i');let
     const L=dx<0?Math.max(38,Math.min(R,cx-6)):R;let x=dx/L,y=dy/R;if(w){const m=Math.hypot(x,y);if(m>1){x/=m;y/=m}key.ax=-x}else{x=Math.max(-1,Math.min(1,x));y=0;key.ax=-Math.sign(x)*Math.pow(Math.max(0,Math.abs(x)-.08)/.92,1.7)}
     key.ay=-y;el.style.translate=`${cx-hx}px ${cy-hy}px`;o.show(x,y)};
   pad.addEventListener('pointerdown',e=>{try{pad.setPointerCapture(e.pointerId)}catch{}const b=(el.style.translate='',el.getBoundingClientRect());hx=b.left+b.width/2;hy=b.top+b.height/2;
-    if(id!==null||eyes.fresh()||(e.pointerType==='mouse'&&Math.hypot(e.clientX-hx,e.clientY-hy)>b.width*.6)){lent.add(e.pointerId);eyes.down(e);return}
+    if(id!==null||eyes.fresh()||Math.hypot(Math.max(0,e.clientX-hx),Math.min(0,e.clientY-hy))>b.width/2+(e.pointerType==='mouse'?14:24)){lent.add(e.pointerId);eyes.down(e);return}
     id=e.pointerId;cx=e.clientX;cy=e.clientY;o.on=true;o.far=0;o.t0=performance.now();el.classList.add('on');mv(e)});
   pad.addEventListener('pointermove',mv);for(const n of['pointerup','pointercancel','lostpointercapture'])pad.addEventListener(n,e=>{if(lent.delete(e.pointerId))eyes.up(e);else if(e.pointerId===id)o.end()});pad.addEventListener('contextmenu',e=>e.preventDefault());return o})();
+const coach=new Coach({cam,st,key,store,touch,tick:()=>snd.tick(1250,.09,.10),say:toast});$('#cl').onclick=()=>{$('#bl').click();coach.again()};
 let again=0;const tap=id=>()=>{const b=$(id);if(b&&!b.hidden)b.click()},play=f=>()=>{if(!st.paused)f()};
-const tips=()=>{if(!store.get('keys',false)){store.set('keys',true);toast('WASD로 움직이고, Shift는 빠르게, Space는 멈춤이에요. H를 누르면 전체 키가 나와요')}};
+const tips=()=>{if(!store.get('keys',false)&&!coach.list.length){store.set('keys',true);toast('WASD로 움직이고, Shift는 빠르게, Space는 멈춤이에요. H를 누르면 전체 키가 나와요')}};
 const kb=keyboard(key,()=>st.mode,{
   space(){if(st.mode!=='walk'||!auto||st.sit||st.done||st.paused)return;st.halt=!st.halt;toast(st.halt?'멈췄어요. 스페이스를 다시 누르면 이어서 걸어요':'다시 걸어요')},
   shift(){if(st.mode==='gondola')$('#ctl [data-k=warp]')?.click()},KeyC:play(view),KeyE:play(sit),KeyF:tap('#au'),KeyM:menu,KeyP:tap('#bp'),KeyH(){$('#bl').click();if(!$('#set').hidden)$('.keys').scrollIntoView({block:'end'})},up:tips,down:tips,left:tips,right:tips,
   KeyR(){const t=performance.now();if(t-again<2500){again=0;go(cur())}else{again=t;toast('R을 한 번 더 누르면 처음부터 다시 시작해요')}},
+  Enter(){coach.skip()},
   Escape(){$('#set').hidden?$('#bp').click():$('#bl').click()}},
   e=>{if(!$('#mapw').hidden){if(e.code==='Escape')$('#mx').click();return true}if(!$('#menu').hidden){if((e.code==='Escape'||e.code==='KeyM')&&st.mode)$('#x').click();return true}if(air?.on){air.key(e);return true}return!st.mode||!$('#load').hidden});
 addEventListener('blur',()=>{stick.end();for(const k in key)key[k]=0});
@@ -379,8 +382,9 @@ function frame(t){requestAnimationFrame(frame);const real=Math.max(0,(t-last)/10
   if(!ready||document.hidden||window.__manual)return;count(t);if(!warmed){const a=performance.now();warm();rate.warm=performance.now()-a}clock.t+=dt;sky.step();if(envT>0&&!sky.tiles&&sky.dm.uniforms.k.value>=1){envT=0;reflect(R,sky)}
   adapt(dt);
   if(air?.on){air.update(Math.min(.3,real));herd.live(dt,clock.t,cam);snd.update(dt,{})}
-  else if(st.mode&&!st.paused){const n=Math.max(1,Math.ceil(dt/.017));for(let i=0;i<n;i++)step(dt/n);camera(dt);hud(dt);herd.live(dt,clock.t,cam,snd);field.live(clock.t,cam.position);snd.update(dt,{rew:st.rew&&!st.rewHead?tape.rate:0,speed:Math.abs(st.v),rolling:st.mode==='cart'||st.mode==='bike'?(st.mode==='cart'?1:.55)*(paved(pos.x,pos.z)?.4:1):0,brake:st.brk&&(st.mode==='cart'||st.mode==='bike')?1:0,cable:st.mode==='gondola'?1:st.mode==='flyer'||st.mode==='glider'?.8:0,quiet:st.mode==='gondola'&&st.view===1?1:0})}
+  else if(st.mode&&!st.paused){const n=Math.max(1,Math.ceil(dt/.017));for(let i=0;i<n;i++)step(dt/n);camera(dt);coach.update(dt);hud(dt);herd.live(dt,clock.t,cam,snd);field.live(clock.t,cam.position);snd.update(dt,{rew:st.rew&&!st.rewHead?tape.rate:0,speed:Math.abs(st.v),rolling:st.mode==='cart'||st.mode==='bike'?(st.mode==='cart'?1:.55)*(paved(pos.x,pos.z)?.4:1):0,brake:st.brk&&(st.mode==='cart'||st.mode==='bike')?1:0,cable:st.mode==='gondola'?1:st.mode==='flyer'||st.mode==='glider'?.8:0,quiet:st.mode==='gondola'&&st.view===1?1:0})}
   else if(st.mode){if($('#menu').hidden&&$('#mapw').hidden){st.free=0;camera(dt)}} // paused: the world stands still, the view can still be turned and zoomed
+  if(air?.on||st.paused||!st.mode)coach.rest();
   render(dt)}
 // keep it smooth without touching resolution: thin out grass, then distant trees and shadow refresh
 const ad={t:0,n:0,lv:0,g:1,ok:0,cap:1};function adapt(dt){if(!st.mode||st.paused||st.rew||vhs.k){ad.t=ad.n=0;return}ad.t+=dt;ad.n++;if(ad.t<1.5)return;const fps=ad.n/ad.t;ad.t=ad.n=0;if(fps<48){if(ad.ok<0)ad.cap=ad.g*.9;ad.ok=0;ad.g=Math.max(.3,Math.min(.75,.33/Q.grass),ad.g*.8);grass.density(ad.g)}else if(fps>56&&++ad.ok>=4&&ad.g<ad.cap){ad.g=Math.min(ad.cap,ad.g*1.12);ad.ok=-3;grass.density(ad.g)}else if(ad.ok<0&&++ad.ok===0)ad.ok=1;
@@ -402,10 +406,12 @@ async function boot(){try{
   await new Promise(r=>setTimeout(r,10));trees=new Trees(R,scene,Q,T);grass=new Grass(scene,Q,NAT,T);
   hiker=new Rider();mirror.push(hiker.root);cart=new Cart();bike=new Bike();harness=new Harness();eagle=new Eagle();wing=new Wing();scene.add(wing.root);scene.add(eagle.root);myCabin=new THREE.Group();myCabin.add(cabin());scene.add(cart.root,bike.root,harness.root,myCabin);[cart,bike,harness,eagle,wing].forEach(o=>o.root.visible=false);myCabin.visible=false;
   flakes=new Snowfall(scene,{low:2600,mid:4500,high:7000}[qName]||(small?2600:touch?4500:7000));weather(wx,true);setHour(P.has('h')?+P.get('h'):hour,true);scene.add(hiker.root);hiker.pose('stand');pos.copy(walkT.at(walkT.len-1,tmp));
+  // the three fellow riders of the glider are made from the rider: here, not in the moment one sets off
+  {const r=hiker.root,at=r.parent,v=r.visible;r.visible=true;eagle.body.add(r);hiker.gear(true);hiker.pose('fly');eagle.crew(hiker,i=>prone(i,0),0);r.removeFromParent();at?.add(r);r.position.set(0,0,0);r.rotation.set(0,0,0);r.visible=v}
   air=new Air({cam,info,lines:{gondola:cable.line,walk:walkT,short:walkT.short,view:spots.view.T,lake:spots.lake.T,flyer:zip.T,glider:glide.T,cart:roads.cart.T,bike:roads.bike.T,para:field.T},badge,sound:()=>snd.start(),can:()=>!!st.mode,back:land,enter:k=>go(k)});ready=true;
   $('#bar i').style.transform='scaleX(1)';$('#load p').textContent='';$('#bar').hidden=true;$('#load').style.removeProperty('--d');document.body.classList.add('ready');if(back?.m&&info(back.m))resume(back);else aloft(true);
   $('#go').onclick=()=>{snd.start();go(ORDER[0])};$('#mair').onclick=()=>aloft(false);
   const h=window.claude?.hot;h?.snapshot?.(()=>({m:cur(),s:st.s,t:st.t}));const re=d=>{if(!back&&d?.m&&info(d.m))resume(d)};h?.ready?h.ready(re):re(h?.data);
-  window.G={warm,rate,myCabin,air,aloft,weather,flakes,wing,field,target,MV,sit,gravel,benches,spots,lakes,shore,herd,rider,guard,FENCE,cart,bike,harness,roadDist,reflect:()=>reflect(R,sky),st,key,cam,step,camera,render,start,R,scene,roads,cable,zip:()=>zip,glide:()=>glide,eagle,setAuto:v=>auto=v,walk:()=>walkT,Rider,ANKLE,setHour,sky,clock,U,trees,terrain,grass,pos,height,W,hiker,hud,setAssist:v=>assist=v}}
+  window.G={warm,coach,rate,myCabin,air,aloft,weather,flakes,wing,field,target,MV,sit,gravel,benches,spots,lakes,shore,herd,rider,guard,FENCE,cart,bike,harness,roadDist,reflect:()=>reflect(R,sky),st,key,cam,step,camera,render,start,R,scene,roads,cable,zip:()=>zip,glide:()=>glide,eagle,setAuto:v=>auto=v,walk:()=>walkT,Rider,ANKLE,setHour,sky,clock,U,trees,terrain,grass,pos,height,W,hiker,hud,setAssist:v=>assist=v}}
   catch(e){console.error(e);fail('불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.')}}
 requestAnimationFrame(frame);boot();

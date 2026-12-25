@@ -27,7 +27,7 @@ h1,h2,p{margin:0}em{font-style:italic;font-weight:500}.row{display:flex;gap:10px
 
 #hud{position:fixed;inset:0;pointer-events:none}
 #hud:before,#hud:after{content:"";position:absolute;left:0;right:0;height:190px}#hud:before{top:0;background:linear-gradient(rgba(8,18,26,.42),transparent)}#hud:after{bottom:0;background:linear-gradient(transparent,rgba(8,18,26,.34))}
-#hud>*{position:absolute;z-index:1}#hud button,#hud aside,#pad{pointer-events:auto}#hud #pad{left:0;bottom:0;width:44%;height:60%;z-index:0;touch-action:none}
+#hud>*{position:absolute;z-index:1}#hud button,#hud aside,#pad{pointer-events:auto}#hud #pad{left:0;bottom:0;width:max(44%,calc(var(--l) + 182px));height:60%;z-index:0;touch-action:none}
 #hud header{left:var(--l);top:var(--t);display:grid;grid-template-columns:auto 1fr;column-gap:11px;align-items:center;text-shadow:0 1px 10px rgba(0,12,24,.55)}
 #hud header .ch{grid-row:1/3;width:42px;height:42px}#hud h2{font:600 25px/1.05 var(--serif);letter-spacing:-.015em;white-space:nowrap}#rt{font-size:14px;line-height:1.25;opacity:.92}
 #hud nav{right:var(--rt);top:var(--t);display:flex;gap:8px}#hud nav button{width:46px;padding:0;display:grid;place-items:center}#hud nav .tx{width:auto;display:flex;align-items:center;gap:7px;padding:0 18px 0 14px}#hud nav [aria-expanded=true]{background:#fff;color:var(--k)}#bp[aria-pressed=true],#au[aria-pressed=true]{background:var(--y);color:var(--k)}#hud nav #au{padding:0 16px 0 14px}#hud nav [hidden]{display:none}#hud nav .tx{white-space:nowrap}#au i{width:9px;height:9px;border-radius:50%;box-shadow:inset 0 0 0 2px currentColor;opacity:.75}#au[aria-pressed=true] i{background:currentColor;opacity:1}
@@ -120,3 +120,18 @@ kbd{font:600 12px/1 inherit;font-family:inherit;color:#fff;background:rgba(12,18
 @media(min-width:561px) and (max-height:900px){#list{gap:10px}#list button{aspect-ratio:auto;height:clamp(92px,16.1dvh,150px);padding:11px 13px}#list button:first-child{aspect-ratio:auto;height:clamp(104px,19dvh,176px)}#list b{font-size:16.5px}#list span{font-size:12.5px}#menu small{font-size:11.5px;line-height:1.4}}
 @media(max-width:350px){#mair span{display:none}.hd #mair{padding:0 12px}#list span,#list b{letter-spacing:-.05em}}
 #fps{margin-left:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+/* the first ride teaches itself: one card, a ring round the button it speaks of, an arrow to the summit one is looking for */
+#coach{position:fixed;left:50%;top:max(24%,190px);transform:translateX(-50%);z-index:2;width:min(88vw,430px);display:grid;grid-template-columns:auto 1fr auto;gap:6px 14px;align-items:center;background:rgba(18,24,28,.88);border-radius:22px;padding:14px 12px 14px 16px;pointer-events:none;overflow:hidden;word-break:keep-all}
+#coach:after{content:"";position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--y);transform:scaleX(var(--p,0));transform-origin:0 0}
+#ci{width:34px;height:34px;color:var(--y);stroke-width:1.8}#coach p{margin:0;display:grid;gap:4px}#coach b{font-size:16.5px;line-height:1.3}#cd{font-size:14px;line-height:1.35;opacity:.86}#cd:empty{display:none}
+#cb{grid-column:3;display:flex;gap:6px}#cb button{pointer-events:auto;min-height:40px;padding:0 13px;font-size:13px;background:rgba(255,255,255,.12);display:flex;align-items:center;gap:7px;white-space:nowrap}#cb #cs{background:none;opacity:.8}#cb kbd{display:none;font:600 11px/1 var(--sans);opacity:.7}#coach p{grid-column:2/4}#cp{grid-column:1/3;display:flex;gap:6px;margin-left:48px}#cp i{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.3)}#cp .on{background:var(--y)}#cp .at{background:#fff}
+#cl{width:100%;font-size:15px;background:rgba(255,255,255,.09)}
+.hint{animation:hint 1.3s ease-in-out infinite}@keyframes hint{0%,100%{outline:3px solid var(--y);outline-offset:3px}50%{outline:3px solid rgba(255,217,79,.35);outline-offset:9px}}#stick.hint{opacity:1}
+#aim{position:fixed;left:0;top:0;width:0;height:0;z-index:2;pointer-events:none}#aim svg{position:absolute;left:-26px;top:-26px;width:52px;height:52px;padding:11px;border-radius:50%;background:var(--y);color:var(--k);stroke-width:2.8;animation:aim 1s ease-in-out infinite}#aim b{position:absolute;top:32px;right:-24px;white-space:nowrap;font-size:14px;background:rgba(18,24,28,.84);border-radius:12px;padding:5px 10px}
+#aim.l svg{scale:-1 1}#aim.l b{right:auto;left:-24px}#aim.in svg{background:none;box-shadow:inset 0 0 0 3px var(--y);color:transparent;animation:none}#aim.in b{right:auto;left:0;transform:translateX(-50%)}@keyframes aim{50%{translate:5px 0}}#aim.l svg{animation-name:aiml}@keyframes aiml{50%{translate:-5px 0}}
+.coach #toast,.coach #hud #rw{margin-top:118px}
+@media(max-width:720px) and (orientation:portrait){#coach{top:calc(var(--t) + 236px);padding:14px 14px 12px 16px}.coach #toast,.coach #hud #rw{margin-top:134px}}
+@media(min-width:901px) and (min-height:461px){#coach{top:auto;bottom:calc(var(--b) + 40px)}.coach #toast,.coach #hud #rw{margin-top:0}}
+@media(max-height:460px){#coach{top:auto;bottom:calc(var(--b) + 8px);left:calc(var(--l) + 152px);right:calc(var(--rt) + 276px);width:auto;max-width:400px;margin:auto;transform:none;padding:10px 8px 10px 12px;gap:2px 10px}#ci{width:26px;height:26px}#coach b{font-size:14.500px}#cd{font-size:12.500px}#cp{margin-left:36px}#cb button{min-height:38px}.coach #toast,.coach #hud #rw{margin-top:0}}
+@media(prefers-reduced-motion:reduce){.hint,#aim svg{animation:none!important}.hint{outline:3px solid var(--y);outline-offset:4px}}
+@media(hover:hover) and (pointer:fine){#cb kbd{display:block}}

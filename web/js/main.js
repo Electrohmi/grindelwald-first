@@ -373,9 +373,10 @@ let warmed=false;function warm(){warmed=true;R.compile(scene,cam);if(lakes){cons
   const kinds=new Map(),was=[];
   scene.traverse(o=>{if(!o.isMesh||!o.castShadow)return;const g=o.geometry.attributes;for(const m of[o.material].flat()){const k=[o.customDepthMaterial?.uuid,m.shadowSide??m.side,m.alphaTest>0,!!m.map,!!m.alphaMap,m.vertexColors,o.isInstancedMesh,!!o.instanceColor,o.isSkinnedMesh,!!o.geometry.morphAttributes.position,!!g.uv,!!g.normal].join();if(!kinds.has(k))kinds.set(k,o)}});
   for(const o of kinds.values()){was.push([o,'frustumCulled',o.frustumCulled]);o.frustumCulled=false;for(let q=o;q;q=q.parent)if(!q.visible){was.push([q,'visible',false]);q.visible=true}}
-  R.shadowMap.needsUpdate=true;R.render(scene,cam);for(const[o,k,v]of was.reverse())o[k]=v;R.shadowMap.needsUpdate=true}
+  R.shadowMap.needsUpdate=true;R.render(scene,cam);for(const[o,k,v]of was.reverse())o[k]=v;R.shadowMap.needsUpdate=true
+  for(const p of R.info.programs)p.getUniforms()} // a browser may put off the end of the work until a shader is first asked about
 function frame(t){requestAnimationFrame(frame);const real=Math.max(0,(t-last)/1000||0),dt=Math.min(.05,real);last=t; // a browser can hand out a time before the last one: never run backwards
-  if(!ready||document.hidden||window.__manual)return;count(t);if(!warmed)warm();clock.t+=dt;sky.step();if(envT>0&&!sky.tiles&&sky.dm.uniforms.k.value>=1){envT=0;reflect(R,sky)}
+  if(!ready||document.hidden||window.__manual)return;count(t);if(!warmed){const a=performance.now();warm();rate.warm=performance.now()-a}clock.t+=dt;sky.step();if(envT>0&&!sky.tiles&&sky.dm.uniforms.k.value>=1){envT=0;reflect(R,sky)}
   adapt(dt);
   if(air?.on){air.update(Math.min(.3,real));herd.live(dt,clock.t,cam);snd.update(dt,{})}
   else if(st.mode&&!st.paused){const n=Math.max(1,Math.ceil(dt/.017));for(let i=0;i<n;i++)step(dt/n);camera(dt);hud(dt);herd.live(dt,clock.t,cam,snd);field.live(clock.t,cam.position);snd.update(dt,{rew:st.rew&&!st.rewHead?tape.rate:0,speed:Math.abs(st.v),rolling:st.mode==='cart'||st.mode==='bike'?(st.mode==='cart'?1:.55)*(paved(pos.x,pos.z)?.4:1):0,brake:st.brk&&(st.mode==='cart'||st.mode==='bike')?1:0,cable:st.mode==='gondola'?1:st.mode==='flyer'||st.mode==='glider'?.8:0,quiet:st.mode==='gondola'&&st.view===1?1:0})}
@@ -405,6 +406,6 @@ async function boot(){try{
   $('#bar i').style.transform='scaleX(1)';$('#load p').textContent='';$('#bar').hidden=true;$('#load').style.removeProperty('--d');document.body.classList.add('ready');if(back?.m&&info(back.m))resume(back);else aloft(true);
   $('#go').onclick=()=>{snd.start();go(ORDER[0])};$('#mair').onclick=()=>aloft(false);
   const h=window.claude?.hot;h?.snapshot?.(()=>({m:cur(),s:st.s,t:st.t}));const re=d=>{if(!back&&d?.m&&info(d.m))resume(d)};h?.ready?h.ready(re):re(h?.data);
-  window.G={warm,myCabin,air,aloft,weather,flakes,wing,field,target,MV,sit,gravel,benches,spots,lakes,shore,herd,rider,guard,FENCE,cart,bike,harness,roadDist,reflect:()=>reflect(R,sky),st,key,cam,step,camera,render,start,R,scene,roads,cable,zip:()=>zip,glide:()=>glide,eagle,setAuto:v=>auto=v,walk:()=>walkT,Rider,ANKLE,setHour,sky,clock,U,trees,terrain,grass,pos,height,W,hiker,hud,setAssist:v=>assist=v}}
+  window.G={warm,rate,myCabin,air,aloft,weather,flakes,wing,field,target,MV,sit,gravel,benches,spots,lakes,shore,herd,rider,guard,FENCE,cart,bike,harness,roadDist,reflect:()=>reflect(R,sky),st,key,cam,step,camera,render,start,R,scene,roads,cable,zip:()=>zip,glide:()=>glide,eagle,setAuto:v=>auto=v,walk:()=>walkT,Rider,ANKLE,setHour,sky,clock,U,trees,terrain,grass,pos,height,W,hiker,hud,setAssist:v=>assist=v}}
   catch(e){console.error(e);fail('불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.')}}
 requestAnimationFrame(frame);boot();

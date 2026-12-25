@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import {mergeGeometries} from '../lib/utils/BufferGeometryUtils.js';
 import {MODELS} from './models.js';
-import {U,W,V3,height,roadDist,built,mulberry,env,lam,GH,GC,blit,TSH,MEADOW} from './world.js';
+import {U,W,V3,height,railAt,roadDist,built,mulberry,env,lam,GH,GC,blit,TSH,MEADOW} from './world.js';
 export function merge(gs){let n=0,m=0;for(const g of gs){n+=g.attributes.position.count;m+=g.index?g.index.count:g.attributes.position.count}
   const o=new THREE.BufferGeometry(),ix=new(n>65535?Uint32Array:Uint16Array)(m),names=Object.keys(gs[0].attributes);let v=0,k=0;
   for(const a of names){const s=gs[0].attributes[a].itemSize,arr=new Float32Array(n*s);let q=0;for(const g of gs){arr.set(g.attributes[a].array,q);q+=g.attributes[a].array.length}o.setAttribute(a,new THREE.BufferAttribute(arr,s))}
@@ -28,7 +28,7 @@ export class Trees{
     const G0=new Map();for(const n of['cart','bike']){const R=W.routes[n];for(let i=0;i<R.x.length;i++){const k=Math.floor(R.x[i]/24)+','+Math.floor(R.z[i]/24);let a=G0.get(k);if(!a)G0.set(k,a=[]);a.push([R.x[i],R.z[i],R.y[i]])}}
     const route=(x,z)=>{let b=99,y=-1e4;const i=Math.floor(x/24),j=Math.floor(z/24);for(let a=-1;a<2;a++)for(let c=-1;c<2;c++)for(const q of G0.get((i+a)+','+(j+c))||[]){const d=Math.hypot(q[0]-x,q[1]-z);if(d<14)y=Math.max(y,q[2]);if(d<b)b=d}return[b,y]};
     this.cells=new Map();const rnd=mulberry(3);let n=0;
-    for(let i=0;i<N;i++){const h=rd(2,i)/100;if(!h)continue;const x=-3000+rd(0,i)/10,z=-3000+rd(1,i)/8,k=(Math.floor(x/250)+64)*256+Math.floor(z/250)+64;if(Math.hypot(x-40,z+1790)<130)continue; // cliff edges and railings read as trees up here
+    const RT=W.rail.trees,NR=RT.length/3;for(let i=0;i<N+NR;i++){const e=i-N,h=e<0?rd(2,i)/100:RT[e*3+2]/10;if(!h)continue;const x=e<0?-3000+rd(0,i)/10:RT[e*3]/10,z=e<0?-3000+rd(1,i)/8:RT[e*3+1]/10,ra=railAt(x,z);if(ra&&(Math.abs(ra[1])<5.2||ra[0]>2592&&ra[0]<2738&&ra[1]>-14&&ra[1]<17.5||ra[0]>1322&&ra[0]<1470&&ra[1]>0&&ra[1]<8.5))continue;const k=(Math.floor(x/250)+64)*256+Math.floor(z/250)+64;if(Math.hypot(x-40,z+1790)<130)continue; // cliff edges and railings read as trees up here
       let c=this.cells.get(k);if(!c)this.cells.set(k,c=[]);
       const y=height(x,z),v=y<1330&&rnd()<(y<1130?.42:.2)&&h<24?2:i%7<3?0:i%7<5?1:3;let kind=v,wd=1;const near=roadDist(x,z);
       // beside a track: no crown over the riders' heads, no trunk on the verge
@@ -195,4 +195,4 @@ export function rocks(scene,T,N){const r=mulberry(21),kinds=[0,1,2,3,4].map(k=>s
   L.forEach((a,k)=>{const by=new Map();for(const t of a){const c=Math.floor(t[0]/300)+','+Math.floor(t[1]/300);by.has(c)?by.get(c).push(t):by.set(c,[t])}
     for(const c of by.values()){const im=new THREE.InstancedMesh(kinds[k],m,c.length);c.forEach(([x,z,s],i)=>{const h=height(x,z),d=Math.max(.6,s);tl.set((height(x-d,z)-height(x+d,z))/(2*d),1.25,(height(x,z-d)-height(x,z+d))/(2*d)).normalize();M.compose(new V3(x,h+.04*s,z),q2.setFromUnitVectors(up,tl).multiply(q.setFromEuler(e.set(r()*.25,r()*6.3,r()*.25))),new V3(s*(.9+r()*.5),s*(.8+r()*.3),s));im.setMatrixAt(i,M)});im.castShadow=im.receiveShadow=true;im.computeBoundingSphere();im.userData.range=260;scene.add(im);cull.push(im)}})}
 export const cull=[]; // small props switched off beyond their range
-export function cullProps(p){for(const m of cull){const s=m.boundingSphere||m.geometry.boundingSphere;m.visible=s.center.distanceTo(p)-s.radius<m.userData.range}}
+export function cullProps(p){for(const m of cull){const s=m.userData.at||m.boundingSphere||m.geometry.boundingSphere;m.visible=s.center.distanceTo(p)-s.radius<m.userData.range}}

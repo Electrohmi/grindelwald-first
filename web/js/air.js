@@ -6,7 +6,7 @@ const V=(x,y,z)=>new THREE.Vector3(x,y,z),$=s=>document.querySelector(s),mix=(a,
 // where the pictures data/eiger_*.webp were taken from (tools/sunrise.cjs), and how the page crops them (object-position)
 const DAWN={p:V(-2300,2000,1500),t:V(-3300,2800,7000),fov:42},CROP=[.52,.3];
 // place: name, x, z, what begins there, camera from there. In the order in which the labels claim their room
-const PLACES=[['그린델발트',-802,2070,['gondola'],[420,400,-900]],['보르트',-33,-298,['bike'],[360,330,-760]],['피르스트',90,-1800,['walk','short','view','flyer','para'],[430,190,-600]],
+const PLACES=[['그린델발트',-802,2070,['gondola','train'],[420,400,-900]],['보르트',-33,-298,['bike'],[360,330,-760]],['피르스트',90,-1800,['walk','short','view','flyer','para'],[430,190,-600]],
   ['슈렉펠트',880,-1613,['cart','glider'],[430,230,-620]],['바흐알프 호수',-1996,-2709,['lake'],[-1010,330,-410]]];
 export class Air{
   /** o: cam, info(k), lines {k: Track}, badge(k), enter(k), back(), sound() */

@@ -31,7 +31,7 @@ function atlas(){const[c,g]=cv(CELL*CW,CELL*CH),r=mulberry(31),at=(i,f)=>{g.save
   at(8,()=>flowers(0,0,256,256,900));
   return ctex(c,0)}
 // houses whose real look is known: t timber, r roof, w wall style (4: plaster all the way up), s shutters
-const DKW=[.075,.042,.026],GRY=[.125,.120,.110],ORG=[.40,.150,.062],LOOK={'-844,2155':{t:DKW,r:GRY,w:1,all:1},'-830,2146':{w:2,white:1,s:2,r:GRY},'-816,2137':{t:DKW,r:GRY},'-766,2147':{r:ORG,w:2,white:1},'-739,2146':{t:DKW,r:GRY},'-773,2202':{t:DKW,r:GRY,s:3,w:1,all:1},'-834,2221':{t:DKW,r:GRY,s:3,w:1,all:1}};
+const DKW=[.075,.042,.026],GRY=[.125,.120,.110],ORG=[.40,.150,.062],LOOK={'-1568,2095':{t:[.17,.18,.185],r:[.24,.26,.275],w:1,all:1},'-1552,2103':{t:[.17,.18,.185],r:[.24,.26,.275],w:1,all:1},'-844,2155':{t:DKW,r:GRY,w:1,all:1},'-830,2146':{w:2,white:1,s:2,r:GRY},'-816,2137':{t:DKW,r:GRY},'-766,2147':{r:ORG,w:2,white:1},'-739,2146':{t:DKW,r:GRY},'-773,2202':{t:DKW,r:GRY,s:3,w:1,all:1},'-834,2221':{t:DKW,r:GRY,s:3,w:1,all:1}};
 export function houses(scene,skip){
   const near=(x,z)=>skip.some(s=>Math.hypot(x-s.x,z-s.z)<s.r);
   const mat=lam({side:2},{key:'houses',uniforms:{tWood:{value:wood()},tTiles:{value:tiles()},tAtlas:{value:atlas()}},

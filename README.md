@@ -13,6 +13,7 @@
 - 트로티바이크 코스는 Klusi 아래에서 Obere Gletscherstrasse → Dorfstrasse → 역 앞 경사로로 이어짐 (2022년 현장 기록 기준). `build.py`의 `ex`가 차도 구간의 추가 폭, `web/js/village.js`가 보도·횡단보도·노면 표시·대여점
 - `web/js/street.js`: 역 앞 Dorfstrasse의 상점, 호텔, 주차된 차, 가로등, 돌담 (위치는 swissimage 항공사진, 건물별 색은 `houses.js`의 `LOOK`). 포장 구역은 `build.py`의 `PX`
 - 곤돌라 역: `build.js`의 `cableway`가 네 역 안에서 케이블을 수평·직선으로 두고, 노선이 꺾이는 역은 반지름 9 m 곡선 레일로 잇는다. `tests/station.cjs`가 캐빈이 역 구조물이나 땅에 닿는지, 바닥 높이와 기울기를 검사(양 끝 회전 바퀴 포함). 케이블은 닫힌 고리(`ring`)라 캐빈이 두 끝 역에서 바퀴를 따라 돌고, `pace`가 역 안 속도를 정한다. 정상역에서 내려 광장까지 걷는 마무리는 `main.js`의 `alight`, 검사는 `tests/alight.cjs`
+- 산악 열차 (슈벤디 → 그린델발트 2.6 km, Berner Oberland-Bahn): `rail.js`가 선로·자갈·톱니 레일·전차선·역 셋을 놓고 `train.js`가 세 량짜리 열차를 대차 위에서 굽혀 움직인다. 선형은 swissTLM3D와 연방 철도망, 높이는 swissALTI3D 0.5 m, 선로 주변 바닥은 10 cm 항공사진 (`tools/rail.py` → `data/rail.json`, `rail*.webp`). 열차는 `tools/train.py`, 그린델발트역 건물과 둘레 호텔은 `tools/gstation.py` (벽·지붕은 swissBUILDINGS3D, 외장은 사진 참고). 열차 모델은 탈 때 받는다. `tests/train.cjs`가 정차 위치, 가감속, 문, 선로를 침범한 건물·나무·땅을 검사
 - `node tests/corridor.cjs cart|bike`: every half metre of a course, does a building, awning, rock, sign, tree or the ground reach into the space a rider can use?
 - `node tests/clock.cjs`: a browser may hand out a frame time that lies before the last one; is the camera still behind the rider?
 - `node tests/late.cjs`: is every shader prepared behind the loading picture, or does a ride meet one for the first time on the way?

@@ -24,7 +24,7 @@ export class Coach{
       run:{i:'press',at:b('run'),t:T?'걸으면서 달리기도 눌러 보세요':'W와 Shift를 함께 눌러 보세요',d:()=>'누르고 있는 동안 달려요',need:.8,do:dt=>k.run&&(k.ay>.25||k.go||s.v>.5)?dt:0},
       tuck:{i:'press',at:b('tuck'),t:T?'웅크리기를 꾹 눌러 보세요':'스페이스를 꾹 눌러 보세요',d:()=>'몸을 웅크리면 더 빨라져요',need:.6,do:held('tuck')},
       arms:{i:'press',at:b('tuck'),t:T?'팔 벌리기를 꾹 눌러 보세요':'스페이스를 꾹 눌러 보세요',d:()=>'독수리처럼 두 팔을 활짝 펴요',need:.6,do:held('tuck')}};
-    this.plan={gondola:['look','zoom','view','warp','trip'],walk:['walk','look','run','auto'],cart:['steer','brake','look','rew','auto'],bike:['steer','kick','brake','rew','look','auto'],flyer:['tuck','look'],glider:['look','arms'],para:['steer','look','brake','auto']};
+    this.plan={train:['look','view','warp','trip'],gondola:['look','zoom','view','warp','trip'],walk:['walk','look','run','auto'],cart:['steer','brake','look','rew','auto'],bike:['steer','kick','brake','rew','look','auto'],flyer:['tuck','look'],glider:['look','arms'],para:['steer','look','brake','auto']};
     $('#cn').onclick=()=>this.skip();$('#cs').onclick=()=>{this.known.off=1;this.save();this.stop();this.say('설정에서 언제든 다시 배울 수 있어요')}}
   get known(){return this.k??=this.store.get('learnt',{})}
   save(){this.store.set('learnt',this.known)}
@@ -35,7 +35,7 @@ export class Coach{
   skip(){if(!this.shown||!this.cur)return;if(!this.ok){this.known[this.list[this.n]]=1;this.save()}this.ok=0;this.aim.hidden=true;this.n++;this.next(true)}
   hide(){if(!this.shown)return;this.shown=false;this.el.hidden=this.aim.hidden=true;document.body.classList.remove('coach');this.mark(null)}
   mark(q){document.querySelectorAll('.hint').forEach(e=>e.classList.remove('hint'));if(q)$(q)?.classList.add('hint')}
-  ready(){const s=this.st;return s.mode==='gondola'?s.s>70:s.mode==='para'?s.f?.k===1:true}
+  ready(){const s=this.st;return s.mode==='gondola'?s.s>70:s.mode==='train'?s.v>4:s.mode==='para'?s.f?.k===1:true}
   show(){const n=this.list[this.n],c=this.cur=this.S[n];this.got=this.idle=0;this.ok=0;c.go?.();this.draw(c);this.shown=true;this.el.hidden=false;document.body.classList.add('coach');$('#toast').classList.remove('on')}
   draw(c){this.el.classList.toggle('ok',!!this.ok);$('#ci').innerHTML=I[this.ok?'ok':c.i];$('#ct').textContent=this.ok?'좋아요':c.t;$('#cd').textContent=this.ok?'':c.d();$('#cp').innerHTML=this.list.map((_,i)=>`<i class="${i<this.n?'on':i===this.n?'at':''}"></i>`).join('');this.mark(this.ok?null:c.at)}
   /** once a frame while a ride is on; the ride goes on meanwhile */

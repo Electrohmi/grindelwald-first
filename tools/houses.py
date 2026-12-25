@@ -123,7 +123,7 @@ if np.isnan(DT).any():
 if __name__=='__main__':
     with Pool(4) as p:
         raw=sum(p.map(read,sorted(glob.glob(RAW+'/b3d/*.zip'),key=lambda f:-os.path.getsize(f)),1),[])
-        raw=[r for r in raw if -3000<r[2]['R'][0][0][0]<3000 and -2990<r[2]['R'][0][0][1]<4800];print('read',len(raw))
+        raw=[r for r in raw if (-3000<r[2]['R'][0][0][0]<3000 and -2990<r[2]['R'][0][0][1]<4800) or (-3950<r[2]['R'][0][0][0]<=-3000 and 1200<r[2]['R'][0][0][1]<2000)];print('read',len(raw))
     with Pool(4) as p: res=[r for r in p.map(one,list(enumerate(raw)),32) if r]
     from shapely.strtree import STRtree # parts of one building share their materials
     fp=[box(*(lambda p:(p[:,0].min(),p[:,1].min(),p[:,0].max(),p[:,1].max()))(np.array(r[2]))).buffer(0) if len(r[2])<3 else unary_union([Polygon(r[2][i:i+3]).buffer(0) for i in range(0,len(r[2]),3)]) for r in res];tr=STRtree(fp);G_=list(range(len(res)))

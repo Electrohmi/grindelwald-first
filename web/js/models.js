@@ -3,18 +3,22 @@ import * as THREE from 'three';
 import {GLTFLoader} from '../lib/loaders/GLTFLoader.js';
 import {V3,env} from './world.js';
 import {ROOF} from './roof.js';
-export const MODELS={};const shiny=[];
+export const MODELS={};const shiny=[];let old;
 const FILES=['hiker','cart','bike','cabin','pylon','station','flyer','glider','summit','glide_station','terminal'];
 export async function loadModels(prog){const L=new GLTFLoader().register(p=>{p.textureLoader=new THREE.TextureLoader(p.options.manager);return{name:'plain-images'}}); // no fetch of blob: addresses
   const trees=fetch('models/tree.json').then(r=>{if(!r.ok)throw new Error('tree');return r.json()}).then(j=>{for(const k in j)MODELS['tree_'+k]=spruce(j[k])});
-  await Promise.all(FILES.map(async f=>{const r=await fetch(`models/${f}.json`);if(!r.ok)throw new Error(f);const t=atob((await r.json()).glb),u=new Uint8Array(t.length);for(let i=0;i<t.length;i++)u[i]=t.charCodeAt(i);const b=u.buffer;prog&&prog({bytes:b.byteLength});const g=await L.parseAsync(b,'');const seen=new Map();
-    g.scene.traverse(o=>{if(!o.isMesh)return;o.castShadow=o.receiveShadow=true;if(!seen.has(o.material))seen.set(o.material,dress(o.material,f));o.material=seen.get(o.material);if(o.material.transparent)o.castShadow=false});g.scene.updateMatrixWorld(true);MODELS[f]=g.scene}))}
-const DRY=/^(hiker|cart|bike|cabin|flyer|glider)$/;function dress(m,f){if(m.name==='seat')m.color.set(0xcdb981); // the carts at First have cream seats
+  await Promise.all(FILES.map(f=>one(L,f,prog)))}
+/** a model that is not needed from the start */
+const late={};export const later=f=>late[f]??=one(new GLTFLoader().register(p=>{p.textureLoader=new THREE.TextureLoader(p.options.manager);return{name:'plain-images'}}),f).catch(e=>{delete late[f];throw e});
+async function one(L,f,prog){const r=await fetch(`models/${f}.json`);if(!r.ok)throw new Error(f);const t=atob((await r.json()).glb),u=new Uint8Array(t.length);for(let i=0;i<t.length;i++)u[i]=t.charCodeAt(i);const b=u.buffer;prog&&prog({bytes:b.byteLength});const g=await L.parseAsync(b,'');const seen=new Map();
+    g.scene.traverse(o=>{if(!o.isMesh)return;o.castShadow=o.receiveShadow=true;if(!seen.has(o.material))seen.set(o.material,dress(o.material,f));o.material=seen.get(o.material);if(o.material.transparent)o.castShadow=false});g.scene.updateMatrixWorld(true);return MODELS[f]=g.scene}
+const DRY=/^(hiker|cart|bike|cabin|flyer|glider|train)$/;function dress(m,f){if(old)m.envMap=old.texture;if(m.name==='seat')m.color.set(0xcdb981); // the carts at First have cream seats
   if(m.name==='hair'||m.name==='brow'){m.alphaTest=m.name==='brow'?.12:.45;m.transparent=false;m.side=THREE.DoubleSide;m.depthWrite=true}if(m.name==='glass'){m.transparent=true;m.depthWrite=false;m.side=THREE.DoubleSide;m.envMapIntensity=1.5}else m.envMapIntensity=m.metalness>.4?.95:.38;
+  if(m.name.startsWith('tint')){m.envMapIntensity=1.2;m.side=THREE.FrontSide;m.transparent=true;m.depthWrite=false}if(f==='train'&&(m.name==='lamp'||m.name==='led'||m.name==='screen')){m.emissive.copy(m.color);m.emissiveIntensity=m.name==='led'?1.4:.7}if(f==='train'&&(m.name==='lining'||m.name==='ceiling')){m.emissive.copy(m.color);m.emissiveIntensity=.10}
   if(m.name==='skin'||m.name==='suit'||m.name==='glove'||m.name.startsWith('pack'))m.envMapIntensity=.25;shiny.push(m);if(/^(turf|roofgravel|slate|sheet|pavers)$/.test(m.name))m.shadowSide=THREE.BackSide; // a roof drawn into the shadow map from above shades itself in stripes
   return env(m,m.name==='turf'||m.name==='roofgravel'?ROOF:DRY.test(f)?{key:'glb',snow:'0.'}:{key:'glb'})}
 /** reflections: a small blurred copy of the current sky, refreshed when the sun moves */
-let pm,old;export function reflect(R,sky){pm??=new THREE.PMREMGenerator(R);const s=new THREE.Scene(),t=R.toneMapping;R.toneMapping=THREE.NoToneMapping;const m=new THREE.Mesh(sky.mesh.geometry,sky.mesh.material);m.frustumCulled=false;s.add(m);const g=new THREE.Mesh(new THREE.CircleGeometry(600,24).rotateX(-Math.PI/2).translate(0,-30,0),new THREE.MeshBasicMaterial({color:0x46553a}));s.add(g);
+let pm;export function reflect(R,sky){pm??=new THREE.PMREMGenerator(R);const s=new THREE.Scene(),t=R.toneMapping;R.toneMapping=THREE.NoToneMapping;const m=new THREE.Mesh(sky.mesh.geometry,sky.mesh.material);m.frustumCulled=false;s.add(m);const g=new THREE.Mesh(new THREE.CircleGeometry(600,24).rotateX(-Math.PI/2).translate(0,-30,0),new THREE.MeshBasicMaterial({color:0x46553a}));s.add(g);
   const rt=pm.fromScene(s,0,.5,2000);R.toneMapping=t;for(const x of shiny)x.envMap=rt.texture;old?.dispose();old=rt}
 /** [geometry,material] pairs of a named node with transforms baked in, ready for instancing */
 /** branchlets written by tools/tree.py, four points each: position 3x16, normal 3x8, uv 2x16, shade 8. aC: the middle of the branchlet and its rank, 0 the last to go */

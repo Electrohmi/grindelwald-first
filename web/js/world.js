@@ -53,8 +53,28 @@ export const gravel=(x,z)=>U.uLakeN.value.image.data[(Math.round((z+3350)/1.25)*
 /** metres to the nearest lake shore, negative on the water; 32 away from the lakes */
 export const shore=(x,z)=>lakeK(x,z)>0?bil(W.shore,LAKE,x,z):32;
 export function height(x,z){
+  if(W.railH&&x>RB.x&&x<RB.x+RB.w*2&&z>RB.z&&z<RB.z+RB.h*2){const h=railH(x,z);if(h>0)return h}
   const e=Math.min(x+2000,2000-x,z+3000,3000-z);if(e<=0)return wide(x,z);
   const c=bil(W.core,CORE,x,z);if(e>=60)return c;const k=e/60;return c*k+wide(x,z)*(1-k)}
+// ---- the railway: a ribbon of ground 100 m wide along the track (tools/rail.py), drawn by rail.js. Here it is laid into the heights, and the terrain under it is let down
+const RB={x:-3950,z:1330,w:1400,h:520};
+const railH=(x,z)=>{const u=(x-RB.x)/2,v=(z-RB.z)/2,i=u|0,j=v|0,a=u-i,b=v-j,k=j*RB.w+i,H=W.railH,p=H[k],q=H[k+1],r=H[k+RB.w],s=H[k+RB.w+1];return p>0&&q>0&&r>0&&s>0?(p*(1-a)+q*a)*(1-b)+(r*(1-a)+s*a)*b:0};
+function layRail(){const L=W.rail,n=L.n,D=L.d,m=D.length,nx=L.nx=new Float32Array(n),nz=L.nz=new Float32Array(n);
+  for(let i=0;i<n;i++){const a=Math.max(0,i-2),b=Math.min(n-1,i+2),dx=L.x[b]-L.x[a],dz=L.z[b]-L.z[a],l=Math.hypot(dx,dz);nx[i]=-dz/l;nz[i]=dx/l} // to the right, seen towards Grindelwald
+  L.rows=L.h.length/m;const V=L.v=new Float32Array(L.rows*m*3);
+  for(let r=0;r<L.rows;r++){const i=Math.min(n-1,r*2),end=Math.min(1,Math.min(i,n-1-i)/14);for(let c=0;c<m;c++){const d=D[c],x=L.x[i]+nx[i]*d,z=L.z[i]+nz[i]*d,t=Math.min(1,Math.max(0,(50-Math.abs(d))/13))*end,k=t*t*(3-2*t),b=height(x,z),o=(r*m+c)*3;V[o]=x;V[o+1]=b+(L.y[i]+L.h[r*m+c]/100-b)*k;V[o+2]=z}}
+  // under the sleepers the bed is level across: over the underpass at the station the survey shows the road below, elsewhere a bump of loose stones
+  for(let r=0;r<L.rows;r++){const s=r*2,w=s>2500&&s<2700?-6.6:-2.5,e=s>34&&s<262?6.4:2.5;for(let c=0;c<m;c++)if(D[c]>=w&&D[c]<=e){const o=(r*m+c)*3+1,y=L.y[Math.min(n-1,s)]-.03;V[o]=Math.min(y,Math.max(V[o],y-(Math.abs(D[c])<2.5?.1:.45)))}}
+  // below the platforms, which are models of their own
+  for(let r=0;r<L.rows;r++){const s=r*2,A=[s>1322&&s<1470?[1.4,7.2]:s>2596&&s<2640?[1.4,4.8]:s>=2640&&s<2731?[1.4,17]:null,s>2598&&s<2692?[-11.5,-5.5]:s>=2692&&s<2731?[-14.2,-1.4]:null];for(const a of A)if(a)for(let c=0;c<m;c++)if(D[c]>=a[0]&&D[c]<=a[1]){const o=(r*m+c)*3+1;V[o]=Math.min(V[o],L.y[Math.min(n-1,s)]+.38)}}
+  const H=new Float32Array(RB.w*RB.h),N=new Float32Array(RB.w*RB.h),low=new Float32Array(RB.w*RB.h);
+  for(let r=0;r<L.rows-1;r++)for(let f=0;f<2;f++)for(let c=0;c<m-1;c++){const o=(r*m+c)*3,w=D[c+1]-D[c],q=Math.ceil(w);for(let g=0;g<q;g++){const a=f/2,b=g/q,P=e=>(V[o+e]*(1-b)+V[o+3+e]*b)*(1-a)+(V[o+m*3+e]*(1-b)+V[o+m*3+3+e]*b)*a,k=Math.round((P(2)-RB.z)/2)*RB.w+Math.round((P(0)-RB.x)/2);H[k]+=P(1);N[k]++;const A=Math.abs(D[c]+w*b),e=Math.min(1,Math.min(r,L.rows-1-r)/9)*Math.min(1,Math.max(0,(47-A)/6));low[k]=Math.max(low[k],e)}}
+  for(let k=0;k<H.length;k++)if(N[k])H[k]/=N[k];
+  for(let k=1;k<H.length-1;k++)if(!N[k]){let s=0,c=0;for(const o of[-1,1,-RB.w,RB.w])if(N[k+o]>0){s+=H[k+o];c++}if(c>2){H[k]=s/c;N[k]=-1;low[k]=Math.max(low[k-1],low[k+1])}}
+  const drop=(A,g)=>{for(let j=Math.max(0,Math.ceil((RB.z-g.z)/g.s));j<g.h&&g.z+j*g.s<RB.z+RB.h*2-2;j++)for(let i=Math.max(0,Math.ceil((RB.x-g.x)/g.s));i<g.w&&g.x+i*g.s<RB.x+RB.w*2-2;i++){const k=Math.round((g.z+j*g.s-RB.z)/2)*RB.w+Math.round((g.x+i*g.s-RB.x)/2);if(low[k]>0){const q=j*g.w+i;A[q]=A[q]*(1-low[k])+Math.min(A[q],H[k]-3)*low[k]}}};
+  drop(W.mid,MID);drop(W.core,CORE);W.railH=H;W.railN=N}
+/** nearest point of the railway: [metres along it, metres beside it], or null when further than 60 m */
+export function railAt(x,z){const L=W.rail;if(!L||x<RB.x||x>-1200||z<RB.z||z>RB.z+RB.h*2)return null;let b=3600,k=-1;for(let i=0;i<L.n;i+=8){const d=(L.x[i]-x)**2+(L.z[i]-z)**2;if(d<b+3000&&d<b){b=d;k=i}}if(k<0)return null;for(let i=Math.max(0,k-9);i<=Math.min(L.n-1,k+9);i++){const d=(L.x[i]-x)**2+(L.z[i]-z)**2;if(d<b){b=d;k=i}}return[k,(x-L.x[k])*L.nx[k]+(z-L.z[k])*L.nz[k]]}
 /** the ground exactly as it is drawn near the viewer: two flat triangles per 2.5 m square */
 export function ground(x,z){let G=CORE,H=W.core;if(Math.min(x+2000,2000-x,z+3000,3000-z)<60){if(x>-2000||lakeK(x,z)<1)return height(x,z);G=LAKE;H=W.lakeH}const u=(x-G.x)/2.5,v=(z-G.z)/2.5,i=u|0,j=v|0,a=u-i,b=v-j,k=j*G.w+i,p=H[k],q=H[k+1],r=H[k+G.w],s=H[k+G.w+1];
   return(i+j)&1?(a+b<1?p+(q-p)*a+(r-p)*b:s+(r-s)*(1-a)+(q-s)*(1-b)):(b>a?p+(r-p)*b+(s-r)*a:p+(q-p)*a+(s-q)*b)}
@@ -81,7 +101,7 @@ async function photoArray(R,urls,size,cb){ // orthophoto tiles -> one texture ar
   return a}
 
 export async function load(R,Q,prog){
-  const[J,cl,gt,ho,la]=await Promise.all(['world','cliff','gait','houses','lake'].map(async n=>{const r=await fetch(`data/${n}.json`);if(!r.ok)throw new Error(n);return r.json()}));Object.assign(W,J);W.cliff=cl;W.gait=gt;W.houses=ho;W.lake=la;
+  const[J,cl,gt,ho,la,ra]=await Promise.all(['world','cliff','gait','houses','lake','rail'].map(async n=>{const r=await fetch(`data/${n}.json`);if(!r.ok)throw new Error(n);return r.json()}));Object.assign(W,J);W.cliff=cl;W.gait=gt;W.houses=ho;W.lake=la;W.rail=ra;
   // visitors and signs the laser met on the flat top by the First View platform: nothing there may stand out above the middle of its surroundings
   {const K=la.knob,S=K.y.slice();for(let j=3;j<K.h-3;j++)for(let i=3;i<K.w-3;i++){if(K.x+i*K.d<28)continue;const M=[];for(let b=-3;b<4;b++)for(let a=-3;a<4;a++)M.push(S[(j+b)*K.w+i+a]);M.sort((a,b)=>a-b);K.y[j*K.w+i]=Math.min(S[j*K.w+i],M[24]+8)}}
   {const s=W.built=new Set();for(const h of ho){let a=1e9,b=-1e9,c=1e9,d=-1e9;for(let i=0;i<h.v.length;i+=3){a=Math.min(a,h.v[i]);b=Math.max(b,h.v[i]);c=Math.min(c,h.v[i+1]);d=Math.max(d,h.v[i+1])}for(let x=Math.floor((h.o[0]+a/100-.8)/2);x<=(h.o[0]+b/100+.8)/2;x++)for(let z=Math.floor((h.o[1]+c/100-.8)/2);z<=(h.o[1]+d/100+.8)/2;z++)s.add(x+','+z)}}let got=0;const cb=n=>prog((got+=n)/32.1e6);
@@ -94,7 +114,7 @@ export async function load(R,Q,prog){
   for(let j=453;j<=457;j++)for(let i=809;i<=813;i++)core[j*CORE.w+i]-=.5; // and under its finer rock
   // inside the station on First the ground lies under its floor: the survey runs up the slope through the back of the hall
   for(let j=460;j<500;j++)for(let i=820;i<850;i++){const x=-2000+i*2.5-84.9,z=-3000+j*2.5+1810.1,e=x*.9856+z*.1689,s=-x*.1689+z*.9856;if(e>-10.2&&e<8.8&&s>-9.3&&s<10.4)core[j*1601+i]=Math.min(core[j*1601+i],2165.4)}
-  W.core=core;W.mid=mid;W.far=far;W.treesPng=trees;
+  W.core=core;W.mid=mid;W.far=far;W.treesPng=trees;layRail();
   const m=new Uint8Array(mask.w*mask.h*4);for(let i=0,n=mask.w*mask.h;i<n;i++){m[i*4]=mask.d[i*3];m[i*4+1]=mask.d[i*3+1];m[i*4+2]=mask.d[i*3+2];m[i*4+3]=255}W.mask=m;
   {const w=W.world?.routes?.walk??W.routes?.walk;if(!w)console.error('walk route missing');else for(let q=-9;q<11;q++){const p=q<0?[w.x[0]+(w.x[0]-w.x[1])*-q,w.z[0]+(w.z[0]-w.z[1])*-q]:[w.x[q],w.z[q]];const ci=Math.round((p[0]+2000)/2.5),cj=Math.round((p.at(-1)+3000)/2.5);for(let j=cj-3;j<=cj+3;j++)for(let i=ci-3;i<=ci+3;i++){const k=(j*1601+i)*4;m[k]=Math.min(m[k],16*(.6+Math.hypot(i*2.5-2000-p[0],j*2.5-3000-p.at(-1))))}}} // no grass on the footpath to the cliff
   // gravel lane round the First Glider's lower station, traced on the 10 cm aerial photo (the road data leave it out)

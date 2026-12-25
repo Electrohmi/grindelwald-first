@@ -2,7 +2,7 @@
 // WASD or the arrows go and steer, Shift is faster, Space always stops: it is the brake on wheels and under the wing, and on foot one stands still.
 const DIR={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',Space:'space',ShiftLeft:'shift',ShiftRight:'shift',KeyZ:'z',Backspace:'z'};
 const wheels={down:'brake',space:'brake',z:'rew'},hang={up:'tuck',shift:'tuck',space:'tuck'};
-const USE={walk:{up:'go',down:'back',space:'stop'},cart:wheels,bike:{...wheels,up:'kick'},flyer:hang,glider:hang,para:{up:'tuck',shift:'tuck',down:'brake',space:'brake'},gondola:{}};
+const USE={walk:{up:'go',down:'back',space:'stop'},cart:wheels,bike:{...wheels,up:'kick'},flyer:hang,glider:hang,para:{up:'tuck',shift:'tuck',down:'brake',space:'brake'},gondola:{},train:{}};
 /** the key shown on each round button */
 export const CAP=(mode,k)=>({rew:'Z',brake:'Space',kick:'W',tuck:mode==='para'?'Shift':'Space',sit:'E',run:'Shift',warp:'Shift'})[k];
 /** key: what the game reads, shared with the touch controls. on: what a single press does {space, shift, KeyC, ...}; busy(e): true when something else wants the key */

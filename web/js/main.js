@@ -394,6 +394,8 @@ let rewOn=false;const mirror=[];
 function count(t){const d=t-rate.t;if(d<0||d>3000||!rate.on){rate.t=t;rate.n=0}else{rate.n++;if(d>=500){$('#fps').textContent=Math.round(rate.n*1000/d)+' fps';rate.t=t;rate.n=0}}}
 // Shaders are prepared behind the loading picture: one met for the first time on the way holds the ride up for as long as it compiles.
 // compile() leaves out the shadow pass, so one object of every kind that casts a shadow is drawn once as well
+// the shadow of a solid thing does not depend on its picture; with the picture left in, three.js makes one more shader, at a moment that depends on what happened to be drawn before
+THREE.Object3D.prototype.onBeforeShadow=(r,o,c,k,g,m)=>{if(m.map&&!m.alphaTest)m.map=null};
 let warmed=false;function warm(){warmed=true;R.compile(scene,cam);if(lakes){const t=new THREE.WebGLRenderTarget(1,1,{type:THREE.HalfFloatType});R.setRenderTarget(t);for(const o of mirror)R.compile(o,cam,scene);R.setRenderTarget(null);t.dispose()} // and what a lake mirrors
   const kinds=new Map(),was=[];
   scene.traverse(o=>{if(!o.isMesh||!o.castShadow)return;const g=o.geometry.attributes;for(const m of[o.material].flat()){const k=[o.customDepthMaterial?.uuid,m.shadowSide??m.side,m.alphaTest>0,!!m.map,!!m.alphaMap,m.vertexColors,o.isInstancedMesh,!!o.instanceColor,o.isSkinnedMesh,!!o.geometry.morphAttributes.position,!!g.uv,!!g.normal].join();if(!kinds.has(k))kinds.set(k,o)}});

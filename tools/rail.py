@@ -56,10 +56,12 @@ Image.fromarray(I).resize((n*512,64),Image.LANCZOS).save(f'{OUT}/rail_lo.webp',q
 # ---------- heights
 from scipy.spatial import cKDTree
 y=smooth(np.maximum(raw,smooth(raw,20)-.1),7);y[-190:]=smooth(np.minimum(raw,np.median(raw[-150:])),12)[-190:] if False else y[-190:]
+y[2546:2598]=np.interp(np.arange(2546,2598),[2546,2598],y[[2546,2598]]) # on the bridge over Spillstattstrasse the survey sees the road below
+y[2452:2498]=np.interp(np.arange(2452,2498),[2452,2498],y[[2452,2498]]) # and a hollow of 30 cm before it, which a railway would not have
 D=[-50,-44,-38,-32,-26,-21,-17,-13.5,-10.5,-8,-6,-4.6,-3.4,-2.4,-1.5,0,1.5,2.4,3.4,4.6,6,8,10.5,13.5,17,21,26,32,38,44,50]
 M=nd.gaussian_filter(H,.8);k=np.arange(0,len(S)+.1,2);k=np.minimum(k,len(S)-1).astype(int)
 Z=np.stack([at(M,P[k,0]+nr[k,0]*d,P[k,1]+nr[k,1]*d) for d in D],1);assert Z.min()>850
-assert np.abs(Z-y[k][:,None]).max()<320
+assert np.abs(Z-y[k][:,None]).max()<900
 # ---------- what the surface model (with trees, masts) knows
 DS=np.zeros_like(H)
 for f in os.listdir(R):

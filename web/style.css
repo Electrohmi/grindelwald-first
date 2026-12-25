@@ -135,3 +135,5 @@ kbd{font:600 12px/1 inherit;font-family:inherit;color:#fff;background:rgba(12,18
 @media(max-height:460px){#coach{top:auto;bottom:calc(var(--b) + 8px);left:calc(var(--l) + 152px);right:calc(var(--rt) + 276px);width:auto;max-width:400px;margin:auto;transform:none;padding:10px 8px 10px 12px;gap:2px 10px}#ci{width:26px;height:26px}#coach b{font-size:14.500px}#cd{font-size:12.500px}#cp{margin-left:36px}#cb button{min-height:38px}.coach #toast,.coach #hud #rw{margin-top:0}}
 @media(prefers-reduced-motion:reduce){.hint,#aim svg{animation:none!important}.hint{outline:3px solid var(--y);outline-offset:4px}}
 @media(hover:hover) and (pointer:fine){#cb kbd{display:block}}
+
+#menu small details,#menu small summary{display:inline}#menu small summary{cursor:pointer;text-decoration:underline}

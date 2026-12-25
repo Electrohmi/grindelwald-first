@@ -1,7 +1,7 @@
 // The last 2.6 km of the Berner Oberland-Bahn, from Schwendi to Grindelwald: the ground beside the track, the track itself, overhead line, bridge and stops.
 // The line and the ground are surveyed (swissTLM3D, swissALTI3D 0.5 m, SWISSIMAGE 10 cm; tools/rail.py). s: metres along the line, d: metres to the right of it, seen towards Grindelwald.
 import * as THREE from 'three';
-import {W,V3,U,height,railAt,lam,tex,MEADOW,mulberry} from './world.js';
+import {W,V3,U,height,railAt,lam,tex,MEADOW,mulberry,onRoad} from './world.js';
 import {merge,cull} from './veg.js';
 import {box,bar,v3,paint,tint,Track} from './build.js';
 export const TOP=.26; // top of the rails above the surveyed track bed
@@ -66,7 +66,7 @@ export function railway(scene,Q,T){
   for(const q of LOOPS){const i0=posts.findIndex(p=>p[0]>q[0]+20),i1=posts.findLastIndex(p=>p[0]<q[1]);for(let i=i0;i<i1;i++){const a=posts[i][0],b=posts[i+1][0];for(let k=0;k<6;k++)for(const[h,g]of[[HW,0],[6.42,.75]]){const f=t=>R.at(a+(b-a)*t,side(q,a+(b-a)*t),h-g*4*t*(1-t));wire.push(bar(f(k/6),f((k+1)/6),.011,0x2a2320,3))}}}
   const far=wire.concat(W2);for(let i=0;i<far.length;i+=160)add(merge(far.slice(i,i+160)),P,520);
   {const g=[];for(const d of[-6.75,2.75])for(let s=2556;s<2612;s+=4){const q=R.at(s+2,d,-.42-TOP);g.push(tint(new THREE.BoxGeometry(.4,1.1,4.05).rotateY(R.yaw(s+2)).translate(q.x,q.y,q.z),0xa7a49b))}add(merge(g),P,600,{cast:1})} // edge beams where the road passes below
-  bridge(R,add);stops(R,add);{const o=s=>13.1+(s-2625)*.024;for(const x of[-.4,.4]){add(strip(2625,2722,RAIL(x),o),steel,420);add(strip(2625,2722,[[x-.028,TOP+.003],[x+.028,TOP+.003]],o),shine,600)}add(strip(2625,2722,BED,o),ballast,700);const S=[];for(let s=2625;s<2722;s+=.66)S.push(mtx.clone().compose(R.at(s,o(s),.035-TOP),qt.setFromAxisAngle(up,R.yaw(s)),one));const im=new THREE.InstancedMesh(sleeper,wood,S.length);S.forEach((q,i)=>im.setMatrixAt(i,q));im.computeBoundingSphere();im.userData.range=300;cull.push(im);scene.add(im)}grindel(R,add);grass(R,scene,Q);
+  bridge(R,add);stops(R,add);grindel(R,add);grass(R,scene,Q);
   R.ready=ready;return R}
 /** broken grey stone, 2.4 m square */
 function stones(){const c=document.createElement('canvas');c.width=c.height=512;const g=c.getContext('2d'),r=mulberry(77);g.fillStyle='#4b4743';g.fillRect(0,0,512,512);
@@ -75,7 +75,7 @@ function stones(){const c=document.createElement('canvas');c.width=c.height=512;
 /** the main road crosses above the line, slantwise */
 function bridge(R,add){const A=[1522,-23],B=[1553,12],y=Math.max(height(...xz(R.at(...A))),height(...xz(R.at(...B)))),g=[],p0=R.at(...A),p1=R.at(...B),d=v3(p1.x-p0.x,0,p1.z-p0.z),l=d.length();d.normalize();const n=v3(d.z,0,-d.x),yaw=Math.atan2(d.x,d.z),h0=height(p0.x,p0.z),h1=height(p1.x,p1.z),top=Math.max(R.at(1537).y+6.1,(h0+h1)/2),w=11.4;
   const q=(t,o,h)=>v3(p0.x+d.x*l*t+n.x*o,top+h,p0.z+d.z*l*t+n.z*o),beam=(o,ww,hh,h,c,a=0,b=1)=>{const m=q((a+b)/2,o,h);g.push(box(ww,hh,l*(b-a),m.x,m.y,m.z,c,yaw))};
-  const a=.40,b=.92;beam(0,w,.7,-.42,0x9b9890,a,b);beam(0,w-3.2,.06,-.04,0x55575a,a-.03,b+.03);for(const s of[-1,1]){beam(s*(w/2-.75),1.5,.16,.0,0x85868a,a,b);beam(s*(w/2-.05),.22,1.0,.28,0xa8a59c,a,b);beam(s*(w/2-.05),.06,.06,1.02,0x8d9496,a,b)}
+  const a=.40,b=.92;beam(0,w,.7,-.42,0x9b9890,a,b);for(const s of[-1,1]){beam(s*(w/2-.05),.22,1.0,.28,0xa8a59c,a,b);beam(s*(w/2-.05),.06,.06,1.02,0x8d9496,a,b)}
   for(const t of[a,b]){const m=q(t,0,-3.6);g.push(box(w,6.4,.7,m.x,m.y,m.z,0x9a968d,yaw))}
   add(merge(g),paint(),900,{cast:1});R.bridge={a:1530,b:1545,y:top-.8}}
 const xz=p=>[p.x,p.z];
@@ -102,7 +102,7 @@ function grass(R,scene,Q){const L=R.L,C=40,rnd=mulberry(41),bl=[];
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(n,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));bl.push(g)}
   const mat=lam({vertexColors:true,side:2},{key:'railgrass',vp:'uniform float uTime,uWind;varying vec3 vO;',fp:MEADOW,snow:'.35',vb:'{vec4 o=instanceMatrix*vec4(0.,0.,0.,1.);vO=o.xyz;float d=distance(o.xz,cameraPosition.xz);transformed*=smoothstep(95.,70.,d);float a=uWind*position.y*(.10*sin(uTime*2.1+o.x*.4+o.z*.3)+.05*sin(uTime*4.3+o.x));transformed.x+=a;transformed.z+=a*.5;}',fc:'{vec4 z=zones(vW.xz,vW.y);vec3 g=meadow(vec3(.10,.15,.03),vW.xz,vW.y,z,texture2D(uNoise,vW.xz/23.),.5);diffuseColor.rgb=g*vColor.r*1.55;}',fn:'normal=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);'}),per=Math.round((Q.grass>.6?13:7));
   const bit=(s,c)=>{const r=L.grass[s];if(!r)return 0;return parseInt(r[c>>2],16)>>(3-(c&3))&1};
-  for(let a=0;a<L.line-40;a+=C){const M=[],m=new THREE.Matrix4(),q=new THREE.Quaternion(),up=v3(0,1,0);for(let s=a;s<a+C;s++)for(let c=0;c<30;c++){if(!bit(s,c))continue;const d0=c-15;if(Math.abs(d0+.5)<2.7)continue;const o=Math.abs(d0+.5),n=per*(o<9?1:.6),big=1-.55*smooth(9,15,o);for(let k=0;k<n;k++){const x=R.at(s+rnd(),d0+rnd()),h=height(x.x,x.z);x.y=h-.02;M.push(m.clone().compose(x,q.setFromAxisAngle(up,rnd()*6.28),v3(1,1,1).multiplyScalar((.8+rnd()*.7)*big)))}}
+  for(let a=0;a<L.line-40;a+=C){const M=[],m=new THREE.Matrix4(),q=new THREE.Quaternion(),up=v3(0,1,0);for(let s=a;s<a+C;s++)for(let c=0;c<30;c++){if(!bit(s,c))continue;const d0=c-15;if(Math.abs(d0+.5)<2.7)continue;const o=Math.abs(d0+.5),n=per*(o<9?1:.6),big=1-.55*smooth(9,15,o);for(let k=0;k<n;k++){const x=R.at(s+rnd(),d0+rnd()),h=height(x.x,x.z);if(onRoad(x.x,x.z))continue;x.y=h-.02;M.push(m.clone().compose(x,q.setFromAxisAngle(up,rnd()*6.28),v3(1,1,1).multiplyScalar((.8+rnd()*.7)*big)))}}
     if(!M.length)continue;const im=new THREE.InstancedMesh(bl[0],mat,M.length);M.forEach((x,i)=>im.setMatrixAt(i,x));im.receiveShadow=true;im.computeBoundingSphere();im.userData.range=95;cull.push(im);scene.add(im)}}
 
 /** Grindelwald: the platform under its glass roof between the two railways, and the promenade on the other side with flower boxes and benches */

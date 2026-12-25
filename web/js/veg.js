@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import {mergeGeometries} from '../lib/utils/BufferGeometryUtils.js';
 import {MODELS} from './models.js';
-import {U,W,V3,height,railAt,roadDist,built,mulberry,env,lam,GH,GC,blit,TSH,MEADOW} from './world.js';
+import {U,W,V3,height,railAt,roadDist,built,onRoad,mulberry,env,lam,GH,GC,blit,TSH,MEADOW} from './world.js';
 export function merge(gs){let n=0,m=0;for(const g of gs){n+=g.attributes.position.count;m+=g.index?g.index.count:g.attributes.position.count}
   const o=new THREE.BufferGeometry(),ix=new(n>65535?Uint32Array:Uint16Array)(m),names=Object.keys(gs[0].attributes);let v=0,k=0;
   for(const a of names){const s=gs[0].attributes[a].itemSize,arr=new Float32Array(n*s);let q=0;for(const g of gs){arr.set(g.attributes[a].array,q);q+=g.attributes[a].array.length}o.setAttribute(a,new THREE.BufferAttribute(arr,s))}
@@ -28,7 +28,7 @@ export class Trees{
     const G0=new Map();for(const n of['cart','bike']){const R=W.routes[n];for(let i=0;i<R.x.length;i++){const k=Math.floor(R.x[i]/24)+','+Math.floor(R.z[i]/24);let a=G0.get(k);if(!a)G0.set(k,a=[]);a.push([R.x[i],R.z[i],R.y[i]])}}
     const route=(x,z)=>{let b=99,y=-1e4;const i=Math.floor(x/24),j=Math.floor(z/24);for(let a=-1;a<2;a++)for(let c=-1;c<2;c++)for(const q of G0.get((i+a)+','+(j+c))||[]){const d=Math.hypot(q[0]-x,q[1]-z);if(d<14)y=Math.max(y,q[2]);if(d<b)b=d}return[b,y]};
     this.cells=new Map();const rnd=mulberry(3);let n=0;
-    const RT=W.rail.trees,NR=RT.length/3;for(let i=0;i<N+NR;i++){const e=i-N,h=e<0?rd(2,i)/100:RT[e*3+2]/10;if(!h)continue;const x=e<0?-3000+rd(0,i)/10:RT[e*3]/10,z=e<0?-3000+rd(1,i)/8:RT[e*3+1]/10,ra=railAt(x,z);if(ra&&(Math.abs(ra[1])<5.2||ra[0]>2592&&ra[0]<2738&&ra[1]>-14&&ra[1]<17.5||ra[0]>1322&&ra[0]<1470&&ra[1]>0&&ra[1]<8.5))continue;const k=(Math.floor(x/250)+64)*256+Math.floor(z/250)+64;if(Math.hypot(x-40,z+1790)<130)continue; // cliff edges and railings read as trees up here
+    const RT=W.rail.trees,NR=RT.length/3;for(let i=0;i<N+NR;i++){const e=i-N,h=e<0?rd(2,i)/100:RT[e*3+2]/10;if(!h)continue;const x=e<0?-3000+rd(0,i)/10:RT[e*3]/10,z=e<0?-3000+rd(1,i)/8:RT[e*3+1]/10,ra=railAt(x,z);if(onRoad(x,z)||ra&&(Math.abs(ra[1])<5.2||ra[0]>2592&&ra[0]<2738&&ra[1]>-14&&ra[1]<17.5||ra[0]>1322&&ra[0]<1470&&ra[1]>0&&ra[1]<8.5))continue;const k=(Math.floor(x/250)+64)*256+Math.floor(z/250)+64;if(Math.hypot(x-40,z+1790)<130)continue; // cliff edges and railings read as trees up here
       let c=this.cells.get(k);if(!c)this.cells.set(k,c=[]);
       const y=height(x,z),v=y<1330&&rnd()<(y<1130?.42:.2)&&h<24?2:i%7<3?0:i%7<5?1:3;let kind=v,wd=1;const near=roadDist(x,z);
       // beside a track: no crown over the riders' heads, no trunk on the verge

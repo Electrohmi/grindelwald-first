@@ -28,7 +28,7 @@
 - `tests/fit.cjs fence|road|rider|steer`: 울타리·나뭇가지 간격, 손발 접촉, 조종 자동 검사. `close.cjs`: 근접 촬영
 - `tests/shot.cjs` 장면 촬영, `play.cjs <활동> [perf]` 전 구간 자동 주행과 100 m별 부하, `cost.cjs` 항목별 부하, `ui.cjs` 조작 테스트, `play.cjs <활동> pilot` 자동 주행 옵션, `pop.cjs <활동> <거리>` 나무 튐 검사, `trees.cjs <low|high>` 3D 나무와 그림이 바뀔 때 윤곽·밝기 일치
 
-출처: © swisstopo (swissALTI3D, swissSURFACE3D, SWISSIMAGE, swissTLM3D, swissBUILDINGS3D 3.0, VECTOR25), Mapzen Terrain Tiles / EU-DEM, Poly Haven (질감, fir_tree_01 가지, CC0), MakeHuman/MPFB (사람과 옷, CC0), CMU Graphics Lab Motion Capture Database, 소: ["Cow"](https://sketchfab.com/3d-models/cow-99d333e3b4e4470a8d7d38436489c001) by Josué Boisvert, 질감 보완 Thunder, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (크기·자세·꼬리·색을 바꾸고 목줄과 종을 더함)
+출처: © swisstopo (swissALTI3D, swissSURFACE3D, SWISSIMAGE, swissTLM3D, swissBUILDINGS3D 3.0, VECTOR25), Mapzen Terrain Tiles / EU-DEM, Poly Haven (질감, fir_tree_01 가지, CC0), MakeHuman/MPFB (사람과 옷, CC0), CMU Graphics Lab Motion Capture Database, 소: ["Cow"](https://sketchfab.com/3d-models/cow-99d333e3b4e4470a8d7d38436489c001) by Josué Boisvert, 질감 보완 Thunder, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (크기·자세·꼬리·색을 바꾸고 목줄과 종을 더함), 차량(모두 CC BY 4.0, 색·크기를 바꾸고 면을 줄임): ["Kiri '10"](https://sketchfab.com/3d-models/7fd6e15785fa4aa9bfd6e31eb7c97ba6) by Daniel Zhabotinsky, ["Ace '11"](https://sketchfab.com/3d-models/055ff8a21b8d4d279debca089e2fafcd) by Daniel Zhabotinsky, ["Sigil '07"](https://sketchfab.com/3d-models/22abe5284d4c4b55920b8462eb24a8c1) by Daniel Zhabotinsky, ["LCT 3000 '07"](https://sketchfab.com/3d-models/3be03b6a43aa41898c9ca806b8787052) by Daniel Zhabotinsky, ["Generic USA/EU Station wagon"](https://sketchfab.com/3d-models/c14f271c9d414b8e8d25e7cec3bb44f5) by Anserkon, ["Low Poly White Van"](https://sketchfab.com/3d-models/c07ae5e9ed614152a72acbed1026ffb9) by AirStudios, ["Mercedes Sprinter Passenger"](https://sketchfab.com/3d-models/d3029b62317c4956bd0a28140ffef83d) by kuwalol93, ["City Bus"](https://sketchfab.com/3d-models/dd99ebfc07e54d4fa674fd07b4bbef92) by PolyLabs
 - 조작: 왼쪽 아래 영역(`#pad`)에서 처음 닿은 곳이 중립인 플로팅 스틱(`key.ax`, `key.ay`; 탈것은 불감대와 완만한 곡선), 오른쪽 동작 버튼. `ui.cjs out.jpg 3`이 스틱·지도 검사. `data/th_*.webp`는 여정 메뉴용 게임 화면
 
 ## 도로 포장과 글라이더 역
@@ -105,3 +105,11 @@
 - `web/js/air.js`: 로딩 그림(`data/eiger_*.webp`)을 찍은 자리와 똑같은 화각에서 3D로 이어받아 뒤로 물러나며 올라갑니다. 다섯 곳(그린델발트, 보르트, 피르스트, 슈렉펠트, 바흐알프 호수)을 누르면 다가가고, 거기서 시작하는 체험을 카드로 고릅니다. 게임 중에는 여정 메뉴의 "하늘에서 고르기"로 엽니다.
 - 메뉴 사진은 게임 화면을 `node tools/thumbs.cjs 폴더`로 찍고 `python3 tools/thumbs.py 폴더`로 줄인 것입니다. 모습이 바뀌면 다시 찍습니다.
 - 검사: `node tests/air.cjs 390x800`
+
+## 도로, 터미널, 차량
+
+- 도로: `tools/town.py RAW web/data PROBE [HEIGHTS]`가 swissTLM3D 도로와 톱니 선로(WAB)를 `data/town.json`으로 변환. 높이는 swissALTI3D에서 얻고, `tools/town_probe.cjs`로 게임 속 땅 높이를 재어 길이 땅에 묻히지 않게 맞춤. `roads.js`가 아스팔트, 인도, 횡단보도, 회전교차로, 버스 정류장, 지하차도, 톱니 선로 다리를 그림
+- 그린델발트 터미널: `tools/vbahn.py` → `models/vbahn.json`. `vbahn.js`가 아이거 익스프레스와 멘리헨 케이블을 움직임
+- 차량: `tools/cars.py GLB_DIR OUT.glb`가 무료 모델 8종을 가까운 모습과 먼 모습으로 정리 → `models/cars.json`. `traffic.js`가 차로, 교차로 양보, 앞차 간격을 계산
+- 곤돌라: 모든 캐빈이 하나의 시간표를 따르므로 간격이 일정하고, 일시정지하면 함께 멈춤
+- 검사: `node tests/town.cjs`(선로와 도로 위 장애물, 철로 높이), `tests/traffic.cjs`(8분 교통), `tests/cabins.cjs`(캐빈 간격과 정지)

@@ -59,12 +59,18 @@ export function height(x,z){
 // ---- the railway: a ribbon of ground 100 m wide along the track (tools/rail.py), drawn by rail.js. Here it is laid into the heights, and the terrain under it is let down
 const RB={x:-3950,z:1330,w:1400,h:520};
 const railH=(x,z)=>{const u=(x-RB.x)/2,v=(z-RB.z)/2,i=u|0,j=v|0,a=u-i,b=v-j,k=j*RB.w+i,H=W.railH,p=H[k],q=H[k+1],r=H[k+RB.w],s=H[k+RB.w+1];return p>0&&q>0&&r>0&&s>0?(p*(1-a)+q*a)*(1-b)+(r*(1-a)+s*a)*b:0};
+/** Spillstattstrasse where it dips below the railway: [x,z,y] along its middle */
+export const UNDER=[[-1611.6,2063.4,1030.5],[-1606.2,2067.1,1030.1],[-1601.7,2071.9,1029.5],[-1598.3,2076.9,1029],[-1594.9,2084.4,1028.2],[-1594,2088,1027.9],[-1594.3,2092.2,1027.5],[-1595.6,2099.6,1026.7],[-1597,2104.7,1026.1],[-1599.6,2111.5,1025.4]];
+/** height of that road beside (x,z) and how far away its middle is, or null */
+export function underY(x,z){let b=99,y=0;for(let i=1;i<UNDER.length;i++){const[p,q]=[UNDER[i-1],UNDER[i]],dx=q[0]-p[0],dz=q[1]-p[1],t=Math.max(0,Math.min(1,((x-p[0])*dx+(z-p[1])*dz)/(dx*dx+dz*dz))),d=Math.hypot(x-p[0]-dx*t,z-p[1]-dz*t);if(d<b){b=d;y=p[2]+(q[2]-p[2])*t}}return b<12?[y,b]:null}
 function layRail(){const L=W.rail,n=L.n,D=L.d,m=D.length,nx=L.nx=new Float32Array(n),nz=L.nz=new Float32Array(n);
   for(let i=0;i<n;i++){const a=Math.max(0,i-2),b=Math.min(n-1,i+2),dx=L.x[b]-L.x[a],dz=L.z[b]-L.z[a],l=Math.hypot(dx,dz);nx[i]=-dz/l;nz[i]=dx/l} // to the right, seen towards Grindelwald
   L.rows=L.h.length/m;const V=L.v=new Float32Array(L.rows*m*3);
   for(let r=0;r<L.rows;r++){const i=Math.min(n-1,r*2),end=Math.min(1,Math.min(i,n-1-i)/14);for(let c=0;c<m;c++){const d=D[c],x=L.x[i]+nx[i]*d,z=L.z[i]+nz[i]*d,t=Math.min(1,Math.max(0,(50-Math.abs(d))/13))*end,k=t*t*(3-2*t),b=height(x,z),o=(r*m+c)*3;V[o]=x;V[o+1]=b+(L.y[i]+L.h[r*m+c]/100-b)*k;V[o+2]=z}}
   // under the sleepers the bed is level across: over the underpass at the station the survey shows the road below, elsewhere a bump of loose stones
   for(let r=0;r<L.rows;r++){const s=r*2,w=s>2500&&s<2700?-6.6:-2.5,e=s>34&&s<262?6.4:2.5;for(let c=0;c<m;c++)if(D[c]>=w&&D[c]<=e){const o=(r*m+c)*3+1,y=L.y[Math.min(n-1,s)]-.03;V[o]=Math.min(y,Math.max(V[o],y-(Math.abs(D[c])<2.5?.1:.45)))}}
+  // but where Spillstattstrasse passes beneath, the ground is the road: the deck above it is built in rail.js
+  for(let r=0;r<L.rows;r++)if(r*2>2540&&r*2<2606)for(let c=0;c<m;c++){const o=(r*m+c)*3,q=underY(V[o],V[o+2]);if(q)V[o+1]=q[1]<4.3?q[0]-.12:q[1]<6.6&&Math.abs(D[c]+2)<5.5?q[0]-.12:V[o+1]}
   // below the platforms, which are models of their own
   for(let r=0;r<L.rows;r++){const s=r*2,A=[s>1322&&s<1470?[1.4,7.2]:s>2596&&s<2640?[1.4,4.8]:s>=2640&&s<2731?[1.4,17]:null,s>2598&&s<2692?[-11.5,-5.5]:s>=2692&&s<2731?[-14.2,-1.4]:null];for(const a of A)if(a)for(let c=0;c<m;c++)if(D[c]>=a[0]&&D[c]<=a[1]){const o=(r*m+c)*3+1;V[o]=Math.min(V[o],L.y[Math.min(n-1,s)]+.38)}}
   const H=new Float32Array(RB.w*RB.h),N=new Float32Array(RB.w*RB.h),low=new Float32Array(RB.w*RB.h);
@@ -80,6 +86,9 @@ export function ground(x,z){let G=CORE,H=W.core;if(Math.min(x+2000,2000-x,z+3000
   return(i+j)&1?(a+b<1?p+(q-p)*a+(r-p)*b:s+(r-s)*(1-a)+(q-s)*(1-b)):(b>a?p+(r-p)*b+(s-r)*a:p+(q-p)*a+(s-q)*b)}
 /** is the road here paved (surveyed surface) */
 export function paved(x,z){const i=Math.round((x+2000)/2.5),j=Math.round((z+3000)/2.5);return i>=0&&j>=0&&i<=1600&&j<=2400&&W.pave[j*1601+i]>127}
+/** the town's roads as a set of 1 m squares, with a metre to spare: nothing grows on them */
+function paveMap(t){const S=W.laid=new Set(),put=(x,z,w)=>{for(let a=Math.floor(x-w);a<=x+w;a++)for(let b=Math.floor(z-w);b<=z+w;b++)if(Math.hypot(a+.5-x,b+.5-z)<w+.5)S.add(a*8192+b)};for(const[P,w]of[...t.roads.map(r=>[r.p,r.w/2+(r.c<11?1.9:.4)]),[t.wab,2.3]])for(let i=0;i+3<P.length;i+=3)for(let k=0;k<3;k++)put(P[i]+(P[i+3]-P[i])*k/3,P[i+1]+(P[i+4]-P[i+1])*k/3,w)}
+export const onRoad=(x,z)=>W.laid.has(Math.floor(x)*8192+Math.floor(z));
 /** is a house standing here (its outline, generously) */
 export const built=(x,z)=>W.built.has(Math.floor(x/2)+','+Math.floor(z/2));
 export function roadDist(x,z){const i=Math.round((x+2000)/2.5),j=Math.round((z+3000)/2.5);return i<0||j<0||i>1600||j>2400?99:W.mask[(j*1601+i)*4]/16}
@@ -101,7 +110,7 @@ async function photoArray(R,urls,size,cb){ // orthophoto tiles -> one texture ar
   return a}
 
 export async function load(R,Q,prog){
-  const[J,cl,gt,ho,la,ra]=await Promise.all(['world','cliff','gait','houses','lake','rail'].map(async n=>{const r=await fetch(`data/${n}.json`);if(!r.ok)throw new Error(n);return r.json()}));Object.assign(W,J);W.cliff=cl;W.gait=gt;W.houses=ho;W.lake=la;W.rail=ra;
+  const[J,cl,gt,ho,la,ra,to]=await Promise.all(['world','cliff','gait','houses','lake','rail','town'].map(async n=>{const r=await fetch(`data/${n}.json`);if(!r.ok)throw new Error(n);return r.json()}));Object.assign(W,J);W.cliff=cl;W.gait=gt;W.houses=ho;W.lake=la;W.rail=ra;W.town=to;paveMap(to);
   // visitors and signs the laser met on the flat top by the First View platform: nothing there may stand out above the middle of its surroundings
   {const K=la.knob,S=K.y.slice();for(let j=3;j<K.h-3;j++)for(let i=3;i<K.w-3;i++){if(K.x+i*K.d<28)continue;const M=[];for(let b=-3;b<4;b++)for(let a=-3;a<4;a++)M.push(S[(j+b)*K.w+i+a]);M.sort((a,b)=>a-b);K.y[j*K.w+i]=Math.min(S[j*K.w+i],M[24]+8)}}
   {const s=W.built=new Set();for(const h of ho){let a=1e9,b=-1e9,c=1e9,d=-1e9;for(let i=0;i<h.v.length;i+=3){a=Math.min(a,h.v[i]);b=Math.max(b,h.v[i]);c=Math.min(c,h.v[i+1]);d=Math.max(d,h.v[i+1])}for(let x=Math.floor((h.o[0]+a/100-.8)/2);x<=(h.o[0]+b/100+.8)/2;x++)for(let z=Math.floor((h.o[1]+c/100-.8)/2);z<=(h.o[1]+d/100+.8)/2;z++)s.add(x+','+z)}}let got=0;const cb=n=>prog((got+=n)/32.1e6);
@@ -127,7 +136,7 @@ export async function load(R,Q,prog){
     const i0=Math.ceil((Math.min(ax,ax+dx)+1992)/2.5),i1=Math.floor((Math.max(ax,ax+dx)+2008)/2.5),j0=Math.ceil((Math.min(az,az+dz)+2992)/2.5),j1=Math.floor((Math.max(az,az+dz)+3008)/2.5);
     for(let j=Math.max(0,j0);j<=Math.min(mask.h-1,j1);j++)for(let i=Math.max(0,i0);i<=Math.min(w-1,i1);i++){const px=i*2.5-2000-ax,pz=j*2.5-3000-az,t=Math.min(1,Math.max(0,(px*dx+pz*dz)/L/L)),d=Math.hypot(px-dx*t,pz-dz*t)*(P.ex?1.92/(1.92+P.ex[q]):1),k=j*w+i;
       if(d<best[k]){best[k]=d;m[k*4+3]=Math.max(0,Math.min(255,Math.round(128+(dx*pz-dz*px>0?d:-d)*15.8)))}}}}}
-  const mt=new THREE.DataTexture(m,mask.w,mask.h);mt.magFilter=THREE.LinearFilter;mt.minFilter=THREE.LinearMipmapLinearFilter;mt.generateMipmaps=true;mt.needsUpdate=true;
+  W.maskG=m.slice();const mt=W.maskT=new THREE.DataTexture(W.maskG,mask.w,mask.h);mt.magFilter=THREE.LinearFilter;mt.minFilter=THREE.LinearMipmapLinearFilter;mt.generateMipmaps=true;mt.needsUpdate=true;
   U.uMask.value=mt;{const n=pave.w*pave.h,d=new Uint8Array(n),rg=new Uint8Array(n*2);for(let i=0;i<n;i++)d[i]=pave.d[i*3];for(const k of W.lane)d[k]=0;for(let i=0;i<n;i++){rg[i*2]=d[i];rg[i*2+1]=pave.d[i*3+1]}W.pave=d;W.street=(x,z)=>(rg[(Math.round((z+3000)/2.5)*pave.w+Math.round((x+2000)/2.5))*2+1])/16;const pt=new THREE.DataTexture(rg,pave.w,pave.h,THREE.RGFormat);pt.unpackAlignment=1;pt.magFilter=THREE.LinearFilter;pt.minFilter=THREE.LinearMipmapLinearFilter;pt.generateMipmaps=true;pt.needsUpdate=true;U.uPave.value=pt}U.uCoreH.value=ftex(core,1601,2401);U.uMidH.value=ftex(mid,2049,2049);U.uCoreN.value=normals(core,CORE);U.uMidN.value=normals(mid,MID);U.uCoreC.value=cc;U.uMidC.value=mc;
   // tiling value noise
   const n=128,nd=new Uint8Array(n*n*4),rnd=mulberry(7),oct=[];for(let o=0;o<4;o++){const k=8<<o;oct.push(Array.from({length:k*k*4},rnd))}

@@ -1,0 +1,2 @@
+// town_probe.cjs IN.json OUT.json : the height of the ground as the game has it, at a list of points [x,z]
+const fs=require('fs'),{open}=require('../tests/shot.cjs');(async()=>{const o=await open('q=low&dpr=.2&sky=128',{width:200,height:150});const g=await o.p.evaluate(P=>P.map(([x,z])=>+window.G.height(x,z).toFixed(3)),JSON.parse(fs.readFileSync(process.argv[2])));fs.writeFileSync(process.argv[3],JSON.stringify(g));await o.close()})()

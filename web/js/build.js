@@ -64,22 +64,27 @@ export function cableway(scene){
   const len=line.len,TURN=Math.PI*LANE,LOOP=2*(len+TURN),flat=(s,o)=>{line.dir(s,o,1.5);o.y=0;return o.normalize()},dT=flat(len,new V3()),dB=flat(0,new V3()),PT=line.at(len),PB=line.at(0);
   const ring=(c,p,f)=>{c=(c%LOOP+LOOP)%LOOP;const round=(P,d,g,a)=>{const x=Math.cos(a)*LANE*g,z=Math.sin(a)*LANE*g;p.set(P.x-d.z*x+d.x*z,P.y,P.z+d.x*x+d.z*z);f.set(d.z*Math.sin(a)+d.x*Math.cos(a),0,-d.x*Math.sin(a)+d.z*Math.cos(a)).multiplyScalar(g)};
     if(c<len){p.copy(side(c,1));line.dir(c,f,4)}else if(c<len+TURN)round(PT,dT,1,(c-len)/LANE);else if(c<2*len+TURN){const s=2*len+TURN-c;p.copy(side(s,-1));line.dir(s,f,4).multiplyScalar(-1)}else round(PB,dB,-1,(c-2*len-TURN)/LANE);return p};
-  // a cabin leaves the rope at every station: 5 m/s outside, a slow walk round the two wheels, where people get in and out
-  const pace=c=>{c=(c%LOOP+LOOP)%LOOP;const top=Math.max(0,len-c,c-len-TURN),bot=Math.min(c,Math.max(0,2*len+TURN-c)),z=Math.min(top,bot);let v=Math.sqrt(.25+.9*Math.max(0,z-8));const s=c<len?c:2*len+TURN-c;for(const e of ends)if(e>60&&e<len-60)v=Math.min(v,Math.sqrt(1.4+1.2*Math.max(0,Math.abs(s-e)-5)));return Math.min(5,v)};
+  // a cabin leaves the rope at every station: as fast as the rope outside, a slow walk round the two wheels, where people get in and out
+  const ROPE=10.5,pace=c=>{c=(c%LOOP+LOOP)%LOOP;const top=Math.max(0,len-c,c-len-TURN),bot=Math.min(c,Math.max(0,2*len+TURN-c)),z=Math.min(top,bot);let v=Math.sqrt(.25+.9*Math.max(0,z-8));const s=c<len?c:2*len+TURN-c;for(const e of ends)if(e>60&&e<len-60)v=Math.min(v,Math.sqrt(4+.9*Math.max(0,Math.abs(s-e)-6)));return Math.min(ROPE,v)};
   const NT=Math.ceil(LOOP),when=new Float64Array(NT+1);for(let i=0;i<NT;i++)when[i+1]=when[i]+1/pace(i+.5);const ALL=when[NT],GAP=ALL/(n2*2);
   const at=c=>{c=(c%NT+NT)%NT;const i=c|0;return when[i]+(when[i+1]-when[i])*(c-i)},where=t=>{let a=0,b=NT;while(b-a>1){const m=a+b>>1;when[m]<=t?a=m:b=m}return a+(t-when[a])/(when[b]-when[a])};
   const F=new V3(),pp=new V3(),wheel=new THREE.Group();{const g=[],o=(r0,r1,c,y,h)=>{const s=new THREE.Shape();s.absarc(0,0,r1,0,6.2832);const k=new THREE.Path();k.absarc(0,0,r0,0,6.2832,true);s.holes.push(k);const e=new THREE.ExtrudeGeometry(s,{depth:h,bevelEnabled:false,curveSegments:26}).rotateX(-Math.PI/2).translate(0,y,0);g.push(tint(e.index?e.toNonIndexed():e,c))};o(2.35,2.62,0x2f5f9e,.24,.13);o(1.95,2.35,0xb5651f,.27,.06);
     for(let i=0;i<6;i++){const a=i*Math.PI/3;g.push(bar(v3(0,.30,0),v3(Math.cos(a)*2.05,.30,Math.sin(a)*2.05),.085,0x2f5f9e,6).toNonIndexed())}g.push(tint(new THREE.CylinderGeometry(.42,.42,.6,16).translate(0,.45,0),0x2f5f9e).toNonIndexed());for(const e of g)for(const k in e.attributes)if(!['position','normal','color'].includes(k))e.deleteAttribute(k);const m=new THREE.Mesh(merge(g),paint());m.castShadow=true;wheel.add(m);wheel.position.copy(PT);scene.add(wheel)}
-  /** `me`: where the rider's own cabin is on the loop. The others keep clear of it, and before the last station the whole row shifts a little so that the rider's cabin fills a place in it */
-  const it={line,side,stations,ring,pace,len,turn:TURN,loop:LOOP,phase:0,
-    join(s,v,dt,w){const z=len-s;if(z>1000)return;if(z<60)it.phase+=w-dt;const eta=z>60?(z-60)/Math.max(2,v)*dt/w:0,e=at(Math.max(s,len-60))-(it.t+it.phase+eta),k=e-GAP*Math.round(e/GAP),m=(z>60?.35:.12)*dt;it.phase+=Math.max(-m,Math.min(m,k))},
-    update(t,me,cam){it.t=t;let a=0,b=0;const mine=me!=null?at(me):0;wheel.rotation.y=t*.25;for(let i=0;i<n2*2;i++){const u=((t+it.phase+i*GAP)%ALL+ALL)%ALL;if(me!=null){const d=Math.abs(u-mine);if(Math.min(d,ALL-d)<9)continue}const p=ring(where(u),pp,F);M.compose(p,q.setFromAxisAngle(up,Math.atan2(F.x,F.z)),one);if(cam&&p.distanceToSquared(cam)<8100&&a<NEAR){for(const c of hi)c.setMatrixAt(a,M);a++}else{for(const c of lo)c.setMatrixAt(b,M);b++}}
-      for(const c of hi){c.count=a;c.visible=a>0;c.instanceMatrix.needsUpdate=true}for(const c of lo){c.count=b;c.instanceMatrix.needsUpdate=true}}};it.t=0;
+  /** One timetable for all cabins: the rider sits in cabin 0, and the rest hang behind and ahead of it at even times. Nobody can run into anybody, and when the clock stands still they all do */
+  const it={line,side,stations,ring,pace,len,turn:TURN,loop:LOOP,T:0,
+    /** let w seconds go by */
+    run(w){it.T=(it.T+w)%ALL},
+    /** put cabin 0 at c metres on the loop */
+    put(c){it.T=at(c)},
+    get s(){return where(it.T)},drawn:[hi[0],lo[0]],
+    update(me,cam){let a=0,b=0;wheel.rotation.y=it.T*.25;for(let i=me?1:0;i<n2*2;i++){const u=(it.T+i*GAP)%ALL,p=ring(where(u),pp,F);M.compose(p,q.setFromAxisAngle(up,Math.atan2(F.x,F.z)),one);if(cam&&p.distanceToSquared(cam)<8100&&a<NEAR){for(const c of hi)c.setMatrixAt(a,M);a++}else{for(const c of lo)c.setMatrixAt(b,M);b++}}
+      for(const c of hi){c.count=a;c.visible=a>0;c.instanceMatrix.needsUpdate=true}for(const c of lo){c.count=b;c.instanceMatrix.needsUpdate=true}}};
   return it}
 /** the rider's own cabin, hanging from the rope at its origin; floor at y=-4.35. The door on its left side (x < 0, the platform side) is cut out of the skin: two leaves that move out a little and slide apart */
 export function cabin(){const g=new THREE.Group(),leaf=[new THREE.Group(),new THREE.Group()],pr=[[0,.76],[.06,.84],[.16,.91],[.30,.975],[.42,1],[.55,.985],[.70,.94],[.84,.87],[.94,.80],[1.01,.70]],wide=v=>{let i=0;while(i<pr.length-2&&pr[i+1][0]<v)i++;const[a,b]=pr[i],[c,d]=pr[i+1];return b+(d-b)*(v-a)/(c-a)};
-  for(const n of['cabin','glass'])for(const[a,m]of parts('cabin',n)){const P=a.attributes.position,I=a.index,N=I?I.count:P.count,L=[[],[],[]],id=k=>I?I.getX(k):k;
-    for(let k=0;k<N;k+=3){const t=[id(k),id(k+1),id(k+2)],x=(P.getX(t[0])+P.getX(t[1])+P.getX(t[2]))/3,y=(P.getY(t[0])+P.getY(t[1])+P.getY(t[2]))/3,z=(P.getZ(t[0])+P.getZ(t[1])+P.getZ(t[2]))/3,v=(y+4.51)/2.22,on=Math.abs(z)<.695&&(x<-.88&&v>0&&v<.915||v>.045&&v<.915&&x<-.92*wide(v)+.10);L[on?(z<0?1:2):0].push(...t)}
+  for(const n of['cabin','glass'])for(const[a,m]of parts('cabin',n)){const P=a.attributes.position,V=m.name==='white'&&a.attributes.normal,I=a.index,N=I?I.count:P.count,L=[[],[],[]],id=k=>I?I.getX(k):k;
+    for(let k=0;k<N;k+=3){const t=[id(k),id(k+1),id(k+2)];if(V&&V.getZ(t[0])*P.getZ(t[0])<.2)continue; // from inside, the number on the window would read backwards
+      const x=(P.getX(t[0])+P.getX(t[1])+P.getX(t[2]))/3,y=(P.getY(t[0])+P.getY(t[1])+P.getY(t[2]))/3,z=(P.getZ(t[0])+P.getZ(t[1])+P.getZ(t[2]))/3,v=(y+4.51)/2.22,on=Math.abs(z)<.695&&(x<-.88&&v>0&&v<.915||v>.045&&v<.915&&x<-.92*wide(v)+.10);L[on?(z<0?1:2):0].push(...t)}
     L.forEach((ix,i)=>{if(!ix.length)return;const b=a.clone();b.setIndex(ix);const q=new THREE.Mesh(b,m);q.castShadow=!m.transparent;q.receiveShadow=true;(i?leaf[i-1]:g).add(q)})}
   g.add(...leaf);g.door=k=>leaf.forEach((l,i)=>{l.position.set(-.11*Math.min(1,k*3),0,(i?1:-1)*.62*Math.max(0,(k-.2)/.8))});return g}
 export function sign(a,b,o={}){const c=document.createElement('canvas');c.width=512;c.height=160;const g=c.getContext('2d');g.fillStyle=o.bg||'#f4c20d';g.fillRect(0,0,512,160);g.fillStyle=o.ink||'#111';g.font='700 74px "Fira Sans",Inter,sans-serif';g.textBaseline='middle';g.fillText(a,26,b?62:82,460);if(b){g.font='500 38px "Fira Sans",Inter,sans-serif';g.fillText(b,28,122,460)}

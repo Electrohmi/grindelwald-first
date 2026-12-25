@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import {V3,U,W,load,tex,height,ground,shore,gravel,roadDist,paved,Terrain,farRing,bakeShade,Sky,sunDir} from './world.js';
 import {Trees,Grass,rocks,cullProps,cull} from './veg.js';
 import {railway,STOPS} from './rail.js';
-import {Floor,rivers} from './floor.js';
-import {Train} from './train.js';
+import {Floor,rivers,stream} from './floor.js';
+import {Train,FROM} from './train.js';
 import {roadworks,busBays,carParks} from './roads.js';
 import {vbahn} from './vbahn.js';
 import {Traffic} from './traffic.js';
@@ -85,7 +85,7 @@ function start(mode){air?.hide();if(st.mode==='train'&&mode!=='train')st.view=0;
   if(mode==='para'){wing.root.visible=true;wing.body.add(hiker.root);hiker.root.position.set(0,-.94,0);hiker.pose('para');st.f=begin(trees.cells);st.pd=1}
   if(mode==='walk'){scene.add(hiker.root);hiker.pose('stand')}
   if(mode==='gondola'){myCabin.visible=true;myCabin.door(0);myCabin.add(hiker.root);hiker.root.position.set(.42,-4.35,-.62);hiker.pose('bench');st.s=6;st.view=1}else if(st.view===1&&mode!=='gondola'&&!st.userView)st.view=0;
-  if(mode==='train'){st.view=0;st.s=STOPS[0].s;st.dw=6;st.door=1;train.board(hiker)}else train.leave();
+  if(mode==='train'){st.view=0;st.s=FROM;st.dw=0;st.door=0;train.board(hiker)}else train.leave();
   controls();buildMap();shadowRange();coach.start();if(ready)step(1/60,true)}
 function finish(){if(st.done)return;st.done=true;snd.chime();const a=act(),b=store.get('best',{}),race=st.mode==='cart'||st.mode==='bike'||st.mode==='flyer',old=b[st.mode];let rec=false;if(race&&!st.cut&&(!old||st.t<old)){b[st.mode]=st.t;rec=true;store.set('best',b)}
   const lz=st.mode==='para'?paraEnd():null;const vis=store.get('seen',{});vis[cur()]=1;store.set('seen',vis);const nx=st.spot==='view'?'lake':ORDER[ORDER.indexOf(st.mode)+1];
@@ -312,7 +312,7 @@ function pick(x,z){const E=spots.lake;
   return{m,s,x:p.x,z:p.z,on:true,t:m==='glider'?`${ACTKO(m)} 타는 곳`:m==='para'?'패러글라이딩 이륙장':`${ACTKO(m)}, ${s<25?'출발 지점':`출발 지점에서 ${s<995?Math.round(s/10)*10+' m':(s/1000).toFixed(1)+' km'}`}`}}
 const ACTKO=m=>info(m).ko;
 /** go there: at the lake on foot to that very spot, on a ride from that point on (without a record) */
-const m0=q=>q.m==='train'?(st.dw=0,st.door=0,st.nx=null,Math.max(STOPS[0].s,q.s)):q.s;
+const m0=q=>q.m==='train'?(st.dw=0,st.door=0,st.nx=null,Math.max(FROM,q.s)):q.s;
 function travel(q){$('#mapw').hidden=true;go(q.m,()=>{if(!q.on){st.to=[q.x,q.z];let b=1e9;for(const l of W.lake.lakes)for(const[x,z]of l.p){const d=Math.hypot(x-q.x,z-q.z);if(d<b){b=d;const c=l.p.reduce((a,p)=>[a[0]+p[0]/l.p.length,a[1]+p[1]/l.p.length],[0,0]);st.look=Math.atan2(c[0]-q.x,c[1]-q.z)}}}else if(q.m!=='glider'&&q.m!=='para'&&q.s>5){st.s=m0(q);st.cut=true;if(q.m==='flyer')st.v=14}
   st.snap=true;st.hy=null;step(1/60);toast(q.on?q.t:`${q.t}${q.t.endsWith('풀밭')?'으':''}로 왔어요`)})}
 function drawMap(){const W0=big.clientWidth,H0=big.clientHeight,d=Math.min(2,devicePixelRatio||1),c=big.getContext('2d'),B=MV.box,k=MV.k=Math.max(fitK(B),Math.min(2.4,MV.k)),hx=Math.min(W0/2/k,(B[1]-B[0])/2),hz=Math.min(H0/2/k,(B[3]-B[2])/2);MV.x=Math.max(B[0]+hx,Math.min(B[1]-hx,MV.x));MV.z=Math.max(B[2]+hz,Math.min(B[3]-hz,MV.z));
@@ -409,7 +409,7 @@ function frame(t){requestAnimationFrame(frame);const real=Math.max(0,(t-last)/10
   if(!st.paused&&term){const d=air?.on||st.mode?dt:0;term.run(d,cam.position);cars.run(d,cam.position,inSight)}
   if(air?.on||st.mode&&!st.paused&&st.mode!=='gondola')cable.run(dt); // riding it, step() moves the rope
   if(air?.on){air.update(Math.min(.3,real));herd.live(dt,clock.t,cam);snd.update(dt,{})}
-  else if(st.mode&&!st.paused){const n=Math.max(1,Math.ceil(dt/.017));for(let i=0;i<n;i++)step(dt/n);camera(dt);coach.update(dt);hud(dt);herd.live(dt,clock.t,cam,snd);field.live(clock.t,cam.position);snd.update(dt,{rew:st.rew&&!st.rewHead?tape.rate:0,speed:Math.abs(st.v),rolling:st.mode==='cart'||st.mode==='bike'?(st.mode==='cart'?1:.55)*(paved(pos.x,pos.z)?.4:1):st.mode==='train'?.45:0,brake:st.brk&&(st.mode==='cart'||st.mode==='bike')?1:0,cable:st.mode==='train'?Math.min(.8,st.v*.09):st.mode==='gondola'?(st.out?.25:1):st.mode==='flyer'||st.mode==='glider'?.8:0,quiet:st.mode==='gondola'&&st.view===1||st.mode==='train'&&st.view<2?1:0})}
+  else if(st.mode&&!st.paused){const n=Math.max(1,Math.ceil(dt/.017));for(let i=0;i<n;i++)step(dt/n);camera(dt);coach.update(dt);hud(dt);herd.live(dt,clock.t,cam,snd);field.live(clock.t,cam.position);snd.update(dt,{water:stream(pos.x,pos.z),rew:st.rew&&!st.rewHead?tape.rate:0,speed:Math.abs(st.v),rolling:st.mode==='cart'||st.mode==='bike'?(st.mode==='cart'?1:.55)*(paved(pos.x,pos.z)?.4:1):st.mode==='train'?.45:0,brake:st.brk&&(st.mode==='cart'||st.mode==='bike')?1:0,cable:st.mode==='train'?Math.min(.8,st.v*.09):st.mode==='gondola'?(st.out?.25:1):st.mode==='flyer'||st.mode==='glider'?.8:0,quiet:st.mode==='gondola'&&st.view===1||st.mode==='train'&&st.view<2?1:0})}
   else if(st.mode){if($('#menu').hidden&&$('#mapw').hidden){st.free=0;camera(dt)}} // paused: the world stands still, the view can still be turned and zoomed
   if(air?.on||st.paused||!st.mode)coach.rest();
   render(dt)}

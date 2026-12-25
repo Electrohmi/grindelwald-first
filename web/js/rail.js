@@ -53,8 +53,8 @@ function stones(){const c=document.createElement('canvas');c.width=c.height=512;
 /** the main road crosses above the line, slantwise */
 function bridge(R,add){const A=[1522,-23],B=[1553,12],y=Math.max(height(...xz(R.at(...A))),height(...xz(R.at(...B)))),g=[],p0=R.at(...A),p1=R.at(...B),d=v3(p1.x-p0.x,0,p1.z-p0.z),l=d.length();d.normalize();const n=v3(d.z,0,-d.x),yaw=Math.atan2(d.x,d.z),h0=height(p0.x,p0.z),h1=height(p1.x,p1.z),top=Math.max(R.at(1537).y+6.1,(h0+h1)/2),w=11.4;
   const q=(t,o,h)=>v3(p0.x+d.x*l*t+n.x*o,top+h,p0.z+d.z*l*t+n.z*o),beam=(o,ww,hh,h,c,a=0,b=1)=>{const m=q((a+b)/2,o,h);g.push(box(ww,hh,l*(b-a),m.x,m.y,m.z,c,yaw))};
-  const a=.40,b=.92;beam(0,w,.7,-.42,0x9b9890,a,b);for(const s of[-1,1]){beam(s*(w/2-.05),.22,1.0,.28,0xa8a59c,a,b);beam(s*(w/2-.05),.06,.06,1.02,0x8d9496,a,b)}
-  for(const t of[a,b]){const m=q(t,0,-3.6);g.push(box(w,6.4,.7,m.x,m.y,m.z,0x9a968d,yaw))}
+  const a=.40,b=.92; // the deck itself: roads.js
+  for(const t of[a,b]){const m=q(t,0,-4.0);g.push(box(w,6.2,.7,m.x,m.y,m.z,0x9a968d,yaw))}
   add(merge(g),paint(),900,{cast:1});R.bridge={a:1530,b:1545,y:top-.8}}
 const xz=p=>[p.x,p.z];
 /** Schwendi: a low gravel platform between the tracks and a shelter. Terminal: a long roofed platform, its wall towards the river a row of concrete posts */

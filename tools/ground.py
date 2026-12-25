@@ -70,6 +70,22 @@ warm=(r-b)/(L+8)
 hard&=warm<.15;yard=clean(hard|~free&np.isin(cad,(2,3,7)),60,90,1.8)&free;yard=nd.binary_opening(yard,iterations=2)
 l,n=nd.label(yard);ar=np.bincount(l.ravel(),minlength=n+1);per=np.bincount(l[yard&~nd.binary_erosion(yard)],minlength=n+1);touch=np.bincount(l[yard&nd.binary_dilation(np.isin(cad,(2,3,7)),iterations=3)],minlength=n+1);keep=(ar>70)&(touch>4)&((per*per/np.maximum(ar,1)<260)|(touch>per*.09));keep[0]=False;yard=keep[l] # scraps of dry meadow are ragged and lie on their own
 print('yards m2',yard.sum()/4)
+# the island of the bus station is paved too
+gz,gx=np.mgrid[0:H*2,0:W*2]/2.;yard|=(((gx+X0+1374.7)/7)**2+((gz+Z0-2181.7)/21)**2<1)&free
+# under a bridge the ground is the river, not the road
+wt=cad==5;l,n=nd.label(wt);a=np.bincount(l.ravel());a[0]=0;wide_=(a>14000)[l];pad=lambda m,i:nd.binary_closing(np.pad(m,40),iterations=i)[40:-40,40:-40]
+join=(pad(wt,11)|pad(wide_,17)|(np.hypot(gx+X0+2284,gz+Z0-2320)<17)&pad(wt,32))&(np.isin(cad,(2,7))|wt);over=nd.binary_dilation(join&~wt,iterations=1);o4=big(over);road&=~o4;pave&=~o4;water|=o4
+# private drives the cadastral map leaves out: along the line of swissTLM3D (town.json of the last run)
+if os.path.exists(OUT+'/town.json'):
+    m=np.zeros(road.shape,'u1')
+    for q in json.load(open(OUT+'/town.json'))['roads']:
+        P=(np.array(q['p']).reshape(-1,3)[:,:2]-[X0,Z0])*4
+        for a,b in zip(P[:-1],P[1:]):
+            j,i=((a+b)/2).astype(int)[::-1]
+            if q['c']<12 and 0<=j<H*4 and 0<=i<W*4 and not road[j,i] and not water[j,i]: cv2.line(m,tuple(int(v) for v in a.round()),tuple(int(v) for v in b.round()),1,int(q['w']*4))
+    m=(m>0)&~house&~water&~pave;print('drives m2',(m&~road).sum()/16);road|=m
+# the ballast as laid in the game
+R=json.load(open(OUT+'/rail.json'));m=np.zeros(rail.shape,'u1');cv2.polylines(m,[np.c_[(np.array(R['x'][:R['line']+3])-X0)*4,(np.array(R['z'][:R['line']+3])-Z0)*4].round().astype('i4')],False,1,25);rail|=(m>0)&~road&~pave
 # ---------- outlines as distances
 yard4=big(yard);hs=yard4|road|pave|house;pv=pave|road
 def sdf(m,s=1.6,c=4.):
@@ -89,6 +105,10 @@ R=json.load(open(OUT+'/rail.json'));town=json.load(open(OUT+'/town.json'));rx,rz
 a,b=np.maximum(np.arange(len(rx))-2,0),np.minimum(np.arange(len(rx))+2,len(rx)-1);nx,nz=-(rz[b]-rz[a]),rx[b]-rx[a];l=np.hypot(nx,nz);nx/=l;nz/=l
 o=(xx-rx[s])*nx[s]+(zz-rz[s])*nz[s];ok=np.isfinite(d)&(s>0)&(s<len(rx)-1);y=ry[s]-.03
 lo=np.where((s>2500)&(s<2700),-7,-3.1);hi=np.where((s>34)&(s<262),6.8,3.1);bed=ok&(o>=lo)&(o<=hi)&(s<R['line']+6);G=np.where(bed,np.minimum(y-.08,np.maximum(G,y-np.where(np.abs(o)<2.6,.12,.45))),G)
+for e in(-1,1): # and the slope beside it begins behind the ballast
+    q=np.where(e<0,-lo,hi);m=ok&(s<R['line']+6)&(o*e>q)&(o*e<q+1.6);G[m]=np.minimum(G[m],(y+.15+(o*e-q)*.8)[m])
+# a wall beside a road stands behind its edge, or the 2 m grid would lean it out over the asphalt: the ground a metre and a half inside sets the level
+rin=nd.binary_erosion(road,iterations=4);q=np.where(rin[::4,::4],nd.map_coordinates(Hs,np.mgrid[0:H,0:W]*2.,order=1,mode='nearest'),1e5).astype('f4');lv=nd.minimum_filter(q,footprint=np.hypot(*np.mgrid[-2:3,-2:3])<2.3)[::2,::2];m=~rin[::8,::8]&(G>lv+.35);G[m]=lv[m]+.12;print('walls set back',int(m.sum()))
 # Spillstattstrasse passes beneath: there the ground is the road
 U=np.array([[-1611.6,2063.4,1030.5],[-1606.2,2067.1,1030.1],[-1601.7,2071.9,1029.5],[-1598.3,2076.9,1029],[-1594.9,2084.4,1028.2],[-1594,2088,1027.9],[-1594.3,2092.2,1027.5],[-1595.6,2099.6,1026.7],[-1597,2104.7,1026.1],[-1599.6,2111.5,1025.4]])
 def along(P,x,z):
@@ -96,6 +116,12 @@ def along(P,x,z):
     for n in range(len(P)-1):
         p,q=P[n],P[n+1];dx,dz=q[0]-p[0],q[1]-p[1];t=np.clip(((x-p[0])*dx+(z-p[1])*dz)/(dx*dx+dz*dz+1e-9),0,1);e=np.hypot(x-p[0]-dx*t,z-p[1]-dz*t);m=e<best;best[m]=e[m];yy[m]=(p[2]+(q[2]-p[2])*t)[m];at[m]=(n+t)[m]
     return best,yy,at
+for q in town['roads']: # no slope on a street: level across, where the survey's line cuts into a bank
+    P=np.array(q['p']).reshape(-1,3)
+    if q['c']>11: continue
+    for k in range(0,len(P)-1,8):
+        p=P[k:k+9];w=(xx>p[:,0].min()-4)&(xx<p[:,0].max()+4)&(zz>p[:,1].min()-4)&(zz<p[:,1].max()+4)
+        if w.any(): e,yy_,_=along(p,xx[w],zz[w]);v=G[w];G[w]=np.where(e<q['w']/2+.3,np.minimum(v,yy_+.10),v)
 w=(abs(xx+1600)<30)&(abs(zz-2088)<36);e,uy,_=along(U,xx[w],zz[w]);v=G[w];z=(s[w]>2540)&(s[w]<2606)&ok[w];v=np.where(z&((e<4.6)|(e<6.6)&(abs(o[w]+2)<5.5)),uy-.02,v);v=np.where(~z&(e<4.2),uy-.02,v);G[w]=v
 # below the platforms, which are models of their own
 for a,b,p,q in((1322,1470,1.2,8.2),(2596,2640,1.2,6),(2640,2731,1.2,18.4),(2598,2692,-12.6,-5),(2692,2731,-15.4,-1.2)):
@@ -103,7 +129,7 @@ for a,b,p,q in((1322,1470,1.2,8.2),(2596,2640,1.2,6),(2640,2731,1.2,18.4),(2598,
 wb=np.array(town['wab']).reshape(-1,3);ww=(xx>wb[:,0].min()-6)&(xx<wb[:,0].max()+6)&(zz>wb[:,1].min()-6)&(zz<wb[:,1].max()+6);e,wy,at=along(wb,xx[ww],zz[ww]);v=G[ww];ba,bb=town['bridge'];z=(e<2.9)&((at<ba-1)|(at>bb+1));G[ww]=np.where(z,np.minimum(v,wy-.10),v)
 # ---------- the river and its brooks: a line down the middle with width and level of the water. The survey saw the water's face: the bed goes below it
 import scipy.sparse as sp;from scipy.sparse.csgraph import dijkstra
-wt=cad==5;join=nd.binary_closing(np.pad(wt,20),iterations=11)[20:-20,20:-20]&(np.isin(cad,(2,7))|wt);m1=join[::2,::2];RV=[];Hw=nd.gaussian_filter(T,1.5)[::2,::2];mouth=[]
+m1=join[::2,::2];RV=[];Hw=nd.gaussian_filter(T,1.5)[::2,::2];mouth=[]
 l,n=nd.label(m1,np.ones((3,3)));todo=[l==k for k in range(1,n+1) if (l==k).sum()>=150]
 while todo:
     m2=todo.pop(0);q=np.argwhere(m2);ix=np.full(m1.shape,-1);ix[q[:,0],q[:,1]]=np.arange(len(q));I,J_,w=[],[],[]

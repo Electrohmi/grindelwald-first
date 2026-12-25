@@ -18,26 +18,26 @@ float fine=smoothstep(46.,6.,D);
 // meadows: their own colour from place to place, then grass
 vec3 tone=texture2D(uLandC,vec2(luv.x,1.-luv.y)).rgb;float lum=dot(tone,vec3(.3,.59,.11));tone=mix(vec3(lum),tone,1.10)*1.24;
 mat2 gr=mat2(.829,.559,-.559,.829);vec3 g0=texture2D(tGrass,p/2.7).rgb,gb=texture2D(tGrass,gr*p/9.3).rgb;float bl=1.+(g0.b-.5)*1.2*smoothstep(70.,14.,D)+(gb.b-.5)*1.5*smoothstep(420.,120.,D);
-vec4 z=zones(p,vW.y);vec3 mm=meadow(tone/1.28,p,vW.y,z,texture2D(uNoise,p/23.),.5)*1.12;vec3 col=mix(tone,mm*max(bl,.3),.35+.33*closeK);
+tone*=mix(vec3(1.),mix(vec3(.80,.90,.80),vec3(1.16,1.05,.92),smoothstep(.36,.66,texture2D(uNoise,p/173.).g)),.75);vec4 z=zones(p,vW.y);vec3 mm=meadow(tone/1.28,p,vW.y,z,texture2D(uNoise,p/23.),.5)*1.12;vec3 col=mix(tone,mm*max(bl,.3),.35+.33*closeK);
 // under trees: needles, moss and shade
 float wo=cov(B.b+(n1.g-.5)*2.4,.9);col=mix(col,mix(vec3(.050,.062,.022),vec3(.085,.068,.036),n1.r)*(.7+.7*n2.g),wo*.82);
 // the shoulder of a road, where grass is thin and dusty; and the stones of the river's bed and banks
 float shoulder=smoothstep(-.75,-.05,A.b+(n2.r-.5)*.7)*(1.-cov(A.b,px));col=mix(col,vec3(.17,.155,.115)*(.7+.6*n2.g),shoulder*.55*smoothstep(260.,60.,D));
 float bank=smoothstep(-2.6,-.7,B.r+(n1.b-.5)*2.2);vec3 peb=mix(vec3(.17,.17,.16),vec3(.40,.39,.36),texture2D(uNoise,p/.71).r)*(.55+.9*n2.b);col=mix(col,peb,bank);
 // steep and beside a road: a wall of blocks. Steep and somewhere else: earth shows through
-float paved=max(A.b,B.g),st=1.-nW.y;float wk=smoothstep(.17,.27,st+(n1.r-.5)*.04)*smoothstep(-3.9,-2.6,paved)*(1.-bank);
-if(wk>0.){vec2 t=normalize(vec2(-nW.z,nW.x)+1e-5);vec2 w=wall(dot(p,t),vW.y,fwidth(vW.y)/.34);col=mix(col,mix(vec3(.17,.165,.155),vec3(.36,.35,.325),w.x)*(.35+.65*w.y)*(.8+.4*n1.g),wk);}
+float paved=A.b,st=1.-nW.y;float wk=smoothstep(.22,.32,st+(n1.r-.5)*.04)*smoothstep(-3.9,-2.6,paved)*(1.-bank),flat_=1.-smoothstep(.10,.18,st);wk=max(wk,(1.-flat_)*cov(A.b+.8,.3)*(1.-bank));
+if(wk>0.){float ta=floor(atan(nW.x,-nW.z)*2.5465+.5)*.3927;vec2 t=vec2(cos(ta),sin(ta));vec2 w=wall(dot(p,t),vW.y,fwidth(vW.y)/.34);col=mix(col,mix(vec3(.17,.165,.155),vec3(.36,.35,.325),w.x)*(.35+.65*w.y)*(.8+.4*n1.g),wk);}
 col=mix(col,col*vec3(.95,.86,.70),smoothstep(.22,.42,st)*(1.-wk)*.5);
 float hardK=0.;
 // yards and car parks: older, paler asphalt with patches; here and there gravel
-float ya=cov(A.b,px)*(1.-wk);{vec3 c=mix(vec3(.205,.203,.196),vec3(.285,.277,.258),smoothstep(.35,.68,n0));c*=.88+.24*n1.r;c*=1.-.16*smoothstep(.60,.64,n1.b)*smoothstep(170.,50.,D);c*=1.+(n2.r-.5)*.5*fine;c*=.86+.14*smoothstep(0.,.5,A.b);
+float ya=cov(A.b,px)*(1.-wk)*flat_;{vec3 c=mix(vec3(.205,.203,.196),vec3(.285,.277,.258),smoothstep(.35,.68,n0));c*=.88+.24*n1.r;c*=1.-.16*smoothstep(.60,.64,n1.b)*smoothstep(170.,50.,D);c*=1.+(n2.r-.5)*.5*fine;c*=.86+.14*smoothstep(0.,.5,A.b);
  float kerb=cov(A.b,px)*cov(.12-A.b,px)*smoothstep(150.,40.,D);c=mix(c,vec3(.40,.39,.36),kerb*.8);col=mix(col,c,ya);hardK=ya;}
 // the bed of the railway
 float ra=cov(B.g+(n2.g-.5)*.5,max(px,.12))*(1.-wk);col=mix(col,mix(vec3(.12,.105,.088),vec3(.27,.245,.215),texture2D(uNoise,p/.61).r)*(.8+.4*n1.g),ra);
 // pavements: pale, in slabs, with a granite kerb towards the road
-float pa=cov(A.g,px)*(1.-wk);{vec3 c=vec3(.30,.297,.285)*(.88+.2*n1.g)*(1.+(n2.b-.5)*.28*fine);col=mix(col,c,pa);hardK=max(hardK,pa);}
+float pa=cov(A.g,px)*(1.-wk)*flat_;{vec3 c=vec3(.30,.297,.285)*(.88+.2*n1.g)*(1.+(n2.b-.5)*.28*fine);col=mix(col,c,pa);hardK=max(hardK,pa);}
 // roads
-float ro=cov(A.r,px)*(1.-wk);{float e=A.r;vec3 c=vec3(.128,.131,.138)*(.86+.30*n0);c*=1.+(n1.g-.5)*.14;c*=1.+(texture2D(uNoise,p/.47).r-.5)*.55*fine;
+float ro=cov(A.r,px)*(1.-wk)*flat_;{float e=A.r;vec3 c=vec3(.128,.131,.138)*(.86+.30*n0);c*=1.+(n1.g-.5)*.14;c*=1.+(texture2D(uNoise,p/.47).r-.5)*.55*fine;
  c=mix(c,c*.78,smoothstep(.615,.645,texture2D(uNoise,p/19.+.21).b)*smoothstep(240.,60.,D)*.75); // places mended with new asphalt
  c*=mix(.86,1.,smoothstep(0.,.55,e));col=mix(col,c,ro);hardK=max(hardK,ro);
  float kerb=cov(A.g,px)*cov(.09-abs(A.r+.09),px)*step(-.4,A.g-A.r-.35);col=mix(col,vec3(.46,.45,.425),kerb*(1.-wk)*smoothstep(220.,70.,D));}
@@ -64,8 +64,8 @@ float sw(vec2 q,float v){float t=uTime*v;return texture2D(uNoise,vec2(q.x*.21,(q
  q.x+=sin(q.y*.11)*.5;float w0=sw(q,V),wx=sw(q+vec2(.22,0.),V),wy=sw(q+vec2(0.,.5),V),near=smoothstep(520.,60.,D);
  // shallows that never move, where the stream breaks white
  float rif=texture2D(uNoise,vec2(q.x*.035,q.y*.021)).r,ed=smoothstep(.34,.02,e);
- float foam=smoothstep(.98,1.20,w0+(rif-.5)*1.05+ed*.20+(V-2.)*.10)*mix(.55,1.,texture2D(uNoise,vec2(q.x*1.9,(q.y+uTime*V)*.9)).g*1.4);foam*=mix(.65,1.,near);
- vec3 deep=vec3(.105,.205,.205),pale=vec3(.225,.345,.335);vec3 col=mix(deep,pale,clamp((w0-.55)*1.1+ed*.45,0.,1.));col=mix(col,vec3(.27,.30,.26),ed*.35);col=mix(col,vec3(.74,.80,.80),clamp(foam,0.,1.)*.86);
+ float foam=smoothstep(1.06,1.44,w0+(rif-.5)*1.0+ed*.16+(V-2.)*.06)*.8*mix(.55,1.,texture2D(uNoise,vec2(q.x*1.9,(q.y+uTime*V)*.9)).g*1.4);foam*=mix(.65,1.,near);
+ vec3 deep=vec3(.115,.190,.178),pale=vec3(.235,.325,.300);vec3 col=mix(deep,pale,clamp((w0-.55)*1.1+ed*.45,0.,1.));col=mix(col,vec3(.27,.30,.26),ed*.35);col=mix(col,vec3(.74,.80,.80),clamp(foam,0.,1.)*.86);
  diffuseColor.rgb=col;vec3 wN=normalize(vec3((w0-wx)*1.5*near,1.,(w0-wy)*.9*near));`,
     fn:'normal=normalize((viewMatrix*vec4(wN,0.)).xyz);',
     fe:`{vec3 vd=normalize(cameraPosition-vW),r=reflect(-vd,wN);float f=.03+.97*pow(1.-max(dot(vd,wN),0.),5.);outgoingLight=mix(outgoingLight,mix(uFogA,uFogB,.25)*(.75+.5*max(r.y,0.)),clamp(f,0.,.62)*(1.-clamp(foam,0.,1.)));outgoingLight+=uSunCol*(pow(max(dot(r,uSun),0.),190.)*2.2+pow(max(dot(r,uSun),0.),26.)*.10)*tsh.r*near;}`});
@@ -80,6 +80,9 @@ float sw(vec2 q,float v){float t=uTime*v;return texture2D(uNoise,vec2(q.x*.21,(q
   const kinds=[3,8].map(s=>{const g=new THREE.IcosahedronGeometry(1,1),r=mulberry(s),v=g.attributes.position,M={};for(let i=0;i<v.count;i++){const k=[v.getX(i),v.getY(i),v.getZ(i)].map(c=>c.toFixed(2)).join(),f=M[k]??=.74+r()*.42;v.setXYZ(i,v.getX(i)*f*1.15,v.getY(i)*f*.72,v.getZ(i)*f)}g.computeVertexNormals();return tint(g,0xa3a19a)}),stone=lam({vertexColors:true},{key:'boulder',fc:'diffuseColor.rgb*=.62+.7*texture2D(uNoise,(vW.xz+vW.y)/1.1).r;'}),by=new Map(),Q=new THREE.Quaternion(),E=new THREE.Euler(),X=new THREE.Matrix4();
   rocks.forEach((o,i)=>{const k=(i&1)+','+Math.floor(o[0]/160)+','+Math.floor(o[2]/160);(by.get(k)||by.set(k,[]).get(k)).push(o)});
   for(const[k,L]of by){const q=new THREE.InstancedMesh(kinds[+k[0]],stone,L.length);L.forEach(([x,y,z,s],i)=>q.setMatrixAt(i,X.compose(new V3(x,y+s*.18,z),Q.setFromEuler(E.set((rnd()-.5)*.5,rnd()*6.3,(rnd()-.5)*.5)),new V3(s*(.8+rnd()*.5),s*(.8+rnd()*.4),s))));q.castShadow=q.receiveShadow=true;q.computeBoundingSphere();q.userData.range=280;cull.push(q);scene.add(q)}}
+/** how loud the nearest river or brook is here, 0..1 */
+let heard=0,last=[1e9,0];
+export function stream(x,z){if(x>RB.x+RB.w*2+90||z<RB.z-90)return 0;if(Math.hypot(x-last[0],z-last[1])<2)return heard;last=[x,z];heard=0;for(const R of W.valley.rivers)for(let i=0;i<R.length;i+=16){const d=Math.max(0,Math.hypot(R[i]-x,R[i+1]-z)-R[i+3]/2),k=Math.max(0,1-d/90);heard=Math.max(heard,k*k*(R[i+3]>6?1:.45))}return heard}
 /** white and yellow lines of the car parks */
 export function stalls(put){for(const[x,z,a,l]of W.valley.stalls){const p=[],ix=[],n=10,s=Math.sin(a),c=Math.cos(a);for(let i=0;i<=n;i++)for(const k of[-.055,.055]){const t=(i/n-.5)*l,X=x+s*t+c*k,Z=z+c*t-s*k;p.push(X,height(X,Z)+.03,Z);if(i&&k>0){const e=i*2;ix.push(e-2,e,e-1,e-1,e,e+1)}}
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(p.map((_,i)=>i%3===1?1:0),3));g.setIndex(ix);put('mark',tint(g,0xdedcd4))}}

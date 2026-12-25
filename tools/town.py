@@ -18,7 +18,8 @@ for k,r in json.load(open(RAW+'/roads.json')).items():
         if q[:,0].min()<-3985 or q[:,0].max()>-1035: continue
         if far.min()>(330 if c<11 else 130) and not(c<11 and -2420<x and z<2480): continue
         if k[-4:] in('8055','4395','0600'): continue # the lane behind the platform is part of the promenade
-        F.append([c,P])
+        P=[p for p in P if p[0]>-3942 and p[1]>1336] # as far as the drawn ground goes
+        if len(P)>1: F.append([c,P])
 # the survey cuts a road at every small thing: join the pieces where only two of a kind meet
 def join(F):
     while 1:

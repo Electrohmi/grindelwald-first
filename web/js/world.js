@@ -82,7 +82,7 @@ export function ground(x,z){if(inValley(x,z))return floorAt(x,z);let G=CORE,H=W.
 /** is the road here paved (surveyed surface) */
 export function paved(x,z){const i=Math.round((x+2000)/2.5),j=Math.round((z+3000)/2.5);return i>=0&&j>=0&&i<=1600&&j<=2400&&W.pave[j*1601+i]>127}
 /** road, pavement, railway or water in the valley: nothing grows there */
-export const onRoad=(x,z)=>inValley(x,z)&&(land(x,z,1)>-.6||land(x,z,3)>-.8||land(x,z,4)>-.4);
+export const onRoad=(x,z)=>inValley(x,z)&&(land(x,z,1)>-.6||land(x,z,3)>-1.9||land(x,z,2)>1.2||land(x,z,4)>-.4);
 /** is a house standing here (its outline, generously) */
 export const built=(x,z)=>W.built.has(Math.floor(x/2)+','+Math.floor(z/2));
 export function roadDist(x,z){const i=Math.round((x+2000)/2.5),j=Math.round((z+3000)/2.5);return i<0||j<0||i>1600||j>2400?99:W.mask[(j*1601+i)*4]/16}

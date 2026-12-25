@@ -5,6 +5,8 @@ import {later} from './models.js';
 import {STOPS} from './rail.js';
 const J=9.25,BOG=[-20.3,-6.2,6.2,20.3],NOSE=24.9,damp=(a,b,k,d)=>a+(b-a)*(1-Math.exp(-k*d));
 const SEAT=new V3(-.96,1.12,5.60),EYE=new V3(-.90,2.36,5.72),CAB=new V3(-.30,2.42,22.95);
+/** where the ride begins: coming up the valley, before Schwendi */
+export const FROM=60;
 export class Train{
   constructor(scene,rail){Object.assign(this,{scene,rail,ready:false});this.root=new THREE.Group();this.root.visible=false;scene.add(this.root);this.cars=[1,2,3].map(()=>{const g=new THREE.Group();this.root.add(g);return g});this.a=new V3();this.b=new V3();this.m=new THREE.Matrix4();this.e=new V3();this.on=false;this.sway=0}
   /** the model comes when somebody wants to ride */
@@ -25,7 +27,8 @@ export class Train{
   open(k){this.doors?.forEach(d=>{const out=Math.min(1,k*4),go=Math.max(0,(k-.2)/.8);d.o.position.set(d.p.x-.07*out,d.p.y,d.p.z+d.d*go)})}
   /** the speed allowed at s, with the stop at e in mind */
   limit(s,e){const v=s<1452?15.3:s<1560?10.5:s<2440?9.6:7.5;return Math.min(v,Math.sqrt(2*.62*Math.max(0,e-s)),Math.max(0,e-s)*1.1+.06)}
-  step(st,w,dt,o){if(st.nx==null)st.nx=STOPS.findIndex(q=>q.s>st.s+.6);const q=STOPS[st.nx]||null,last=STOPS.at(-1);
+  step(st,w,dt,o){if(st.nx==null){st.nx=STOPS.findIndex((q,i)=>i&&q.s>st.s+.6);if(st.nx>0)st.v=this.limit(st.s,STOPS[st.nx].s)} // wherever one gets in, it is under way; Schwendi is a request stop and it runs through
+    const q=STOPS[st.nx]||null,last=STOPS.at(-1);
     if(!st.done)st.t+=w;
     if(st.dw>0){st.dw=Math.max(0,st.dw-w);st.v=0;const want=st.dw>1.9?1:0;if(want!==this.want){this.want=want;o.snd.tick(want?900:760,.22,.16);o.snd.tick(180,.16,.4)}st.door=damp(st.door??1,want,want?2.6:3.4,w);if(st.door<.02&&!want)st.door=0;if(!q){st.dw=Math.max(st.dw,2.5);if(st.door>.9)o.finish()}else if(st.dw===0){st.door=0;o.say(`다음 역은 ${q.ko}${q===last?', 종점이에요':'이에요'}`)}}
     else if(q){const e=q.s,v=this.limit(st.s,e);st.v=v>st.v?Math.min(v,st.v+.62*w):Math.max(v,st.v-1.35*w);st.v=Math.max(st.v,.05);const n=Math.min(e,st.s+st.v*w);if(e-n<.03){st.s=e;st.v=0;st.nx=q===last?-1:st.nx+1;st.dw=q===last?9:8;st.door=0;this.want=0;o.say(q===last?'그린델발트역, 종점이에요':`${q.ko}역이에요`)}else{const j=Math.floor(st.s/12.5)!==Math.floor(n/12.5);if(j&&st.v>2)o.snd.tick(130+Math.random()*30,.12*Math.min(1,st.v/9),.09);st.s=n}}

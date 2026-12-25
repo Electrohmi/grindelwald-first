@@ -83,9 +83,10 @@ export function firstView(scene,grass=1){const STEEL=0x74746f,ZINC=0x9c9c95,CONC
   for(let k=0;k<78;k++){const a=k/78*Math.PI*2,b=(k+1)/78*Math.PI*2;if(open(a))continue;const c=at(R0+.03,a,top);out.push(box(.012,1.62,.062,0,0,0,ZINC).applyMatrix4(new THREE.Matrix4().makeRotationY(a).setPosition(c.x,top+.39,c.z)));for(const[h,r]of[[1.2,.026],[-.40,.018]])out.push(bar(dy(c,h),at(R0+.03,b,top+h),r,ZINC,6))}
   // the rock it stands on, from the half-metre survey: the 2.5 m ground is too coarse for this knob
   {const K=W.lake.knob,P=[],D=[],X=[],N7=7*SEG;for(let j=0;j<K.h;j++)for(let i=0;i<K.w;i++){const k=j*K.w+i,x=K.x+i*K.d,z=K.z+j*K.d;let y=2150+K.y[k]/100-.06;const r=Math.hypot(x-CX,z-CZ),e=Math.min(i,j,K.w-1-i,K.h-1-j);
-      {const a=(Math.atan2(CX-x,CZ-z)+Math.PI*2)%(Math.PI*2),bl=a<N7+.12&&!(a<.25&&x>25.9)||a>6.1&&x<25.9,lim=bl?step(a>6.1?0:a)-.24:YA-.09,q=bl?4.55:4.35+(z<-1864?.55:0),f=Math.max(0,r-q+.22*Math.sin(a*7+1)+.12*Math.sin(a*17));
+      {const a=(Math.atan2(CX-x,CZ-z)+Math.PI*2)%(Math.PI*2),bl=a<N7+.12&&!(a<.25&&x>25.9)||a>6.1&&x<25.9,lim=bl?step(a>6.1?0:a)-.24:YA-.09,st=x>25.2&&z<-1863,q=bl&&!st?2.75:4.35+(z<-1864?.55:0),f=Math.max(0,r-q+.22*Math.sin(a*7+1)+.12*Math.sin(a*17));
        // rock and turf reach up to the steel and bury the foot of the concrete, as on the photograph from the north
-       if(r<6.3){y=Math.min(y,lim);if(r<6.1)y=Math.max(y,lim-f*(bl||z<-1864?1.35:.4))}}
+       // where the laser fell past the brow there is no rock: the blades hang free over the drop
+       if(r<6.3){y=Math.min(y,lim);if(r<6.1&&(y>2178||r<3.1||st&&r<4.3))y=Math.max(y,lim-f*(bl||z<-1864?1.35:.4))}}
       if(e<2)y-=.14*(2-e);
       const h=Math.sin(x*12.9+z*78.2)*43758.5,f=h-Math.floor(h);P.push(x+(f-.5)*.16,y,z+((f*7)%1-.5)*.16);D.push(f*.5);}
     // seen from above the survey only knows the brow. Below it the rock leans back over the cliff walk, to the face that stands behind the path (cliff.js); a curtain straight down would be a pillar in front of the path

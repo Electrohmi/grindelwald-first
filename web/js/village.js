@@ -35,7 +35,7 @@ export function valley(scene){
   {const ax=-807.0,az=2128.2,bx=-809.3,bz=2118.8,q=Math.atan2(bx-ax,bz-az),y=top((ax+bx)/2,(az+bz)/2)+.12;for(let k=0;k<=6;k++){const t=k/6,x=ax+(bx-ax)*t,z=az+(bz-az)*t;g.push(bar(v3(x,y-.7,z),v3(x,y+1.05,z),.025,0x2a2b2d,6))}g.push(bar(v3(ax,y+1.05,az),v3(bx,y+1.05,bz),.028,0x2a2b2d,6));
     let a=q+Math.PI/2;if(Math.sin(a)<0)a+=Math.PI;face(4.6,.78,sign(4.6,.78,'#17181a',[['BIKE RENTAL',.52,.50,'#f2f0ea']]),(ax+bx)/2+.06,y+.58,(az+bz)/2,a)}
   {const x=-799.78,w=8;face(w,.62,sign(w,.62,'#f4f2ea',[['SKI EXPRESS RENTAL',.54,.40,'#1c4fa0']]),x-.04,1053.62,2140.4,-Math.PI/2);
-    for(let k=0;k<16;k++)g.push(tint(new THREE.BoxGeometry(1.0,.03,w/16).rotateZ(.32).translate(x-.50,1053.10,2140.4-w/2+(k+.5)*w/16),k%2?0xf2f1ec:0x2c62b4),tint(new THREE.BoxGeometry(.02,.17,w/16).translate(x-.97,1052.86,2140.4-w/2+(k+.5)*w/16),k%2?0xf2f1ec:0x2c62b4))}
+    for(let k=0;k<16;k++)g.push(tint(new THREE.BoxGeometry(.36,.03,w/16).rotateZ(.32).translate(x-.18,1053.20,2140.4-w/2+(k+.5)*w/16),k%2?0xf2f1ec:0x2c62b4),tint(new THREE.BoxGeometry(.02,.17,w/16).translate(x-.35,1053.06,2140.4-w/2+(k+.5)*w/16),k%2?0xf2f1ec:0x2c62b4))}
   // no entry for cars, at the foot of the ramp
   {const p=at(r0-1,-3.0),y=height(p.x,p.z),d=P(r0-1).sub(P(r0+1)),q=Math.atan2(d.x,d.z);g.push(bar(v3(p.x,y-.2,p.z),v3(p.x,y+2.5,p.z),.03,0xb4babd,8));
     const m=card(.62,.62,200,(c,a)=>{c.fillStyle='#c81e24';c.beginPath();c.arc(a/2,a/2,a/2,0,7);c.fill();c.fillStyle='#f5f4f0';c.beginPath();c.arc(a/2,a/2,a*.37,0,7);c.fill()},{alphaTest:.5});face(.62,.62,m,p.x+Math.sin(q)*.04,y+2.2,p.z+Math.cos(q)*.04,q,160)}

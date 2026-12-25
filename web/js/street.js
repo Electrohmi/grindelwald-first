@@ -29,13 +29,13 @@ export function street({scene,g,add,face,card,write}){
         c.fillStyle='rgba(205,222,235,.20)';c.beginPath();c.moveTo(X,.5);c.lineTo(X+W*.45,.5);c.lineTo(X+W*.12,H-.6);c.lineTo(X,H-.6);c.fill()}});
     face(L,H+.6,m,cx+nx*.07,y+(H+.6)/2-.6+.02,cz+nz*.07,q);
     const top=y+H-.28;if(o.sign){const w=Math.min(L-.4,o.sw||6);const[x,z]=at(.5,.16);face(w,.52,card(w,.52,110,(c,a,b)=>{c.fillStyle=o.bg||'#efe9da';c.fillRect(0,0,a,b);write(c,o.sign,a/2,b*.54,.33,o.fg||'#7a1f1c')}),x,top+.42,z,q)}
-    if(o.awn){const[c1,c2]=o.awn,n=Math.round(L/.42),D=1.35;for(let k=0;k<n;k++){const c=k%2?c1:c2,M=new THREE.Matrix4().makeRotationY(q).setPosition(...(([x,z])=>[x,top,z])(at((k+.5)/n,0)));g.push(tint(new THREE.BoxGeometry(L/n,.03,D+.06).rotateX(.30).translate(0,-.10,D/2+.08),c).applyMatrix4(M),tint(new THREE.BoxGeometry(L/n,.20,.02).translate(0,-.41,D+.08),c).applyMatrix4(M))}}
+    if(o.awn){const[c1,c2]=o.awn,n=Math.round(L/.42),D=o.deep||1.35;for(let k=0;k<n;k++){const c=k%2?c1:c2,M=new THREE.Matrix4().makeRotationY(q).setPosition(...(([x,z])=>[x,top,z])(at((k+.5)/n,0)));g.push(tint(new THREE.BoxGeometry(L/n,.03,D+.06).rotateX(.30).translate(0,-.10,D/2+.08),c).applyMatrix4(M),tint(new THREE.BoxGeometry(L/n,.20,.02).translate(0,-.41,D+.08),c).applyMatrix4(M))}}
     return{at,y,q}};
   // dark timber house with shops below (Dorfstrasse, west of the hotel)
   shop(-850.6,2162.05,-834.6,2159.55,{seed:11,wall:'#4a4a4a',frame:'#cfcac0',sign:'SOUVENIRS · UHREN',sw:5,bg:'#2c211a',fg:'#efe2c0',door:0});
   // number 179: sports shop, red striped awning, two broad stone steps
   shop(-820.4,2156.05,-808.4,2154.55,{seed:23,wall:'#8b8983',frame:'#6b4a30',sign:'SPORT · OUTLET CORNER',sw:6.4,bg:'#b3262a',fg:'#fff',awn:[0xb4553a,0xd9b79a],door:2});
-  shop(-770,2155.72,-754,2155.52,{seed:31,wall:'#d8d0bf',sign:'BÄCKEREI · CAFÉ',sw:5,awn:[0xe9e2d0,0xd98a3a]});shop(-746.3,2152.98,-730.1,2149.4,{seed:41,wall:'#cfc7b6',sign:'SPORT · SHOP',sw:4,bg:'#1c3f7a',fg:'#fff'});
+  shop(-770,2155.72,-754,2155.52,{seed:31,wall:'#d8d0bf',sign:'BÄCKEREI · CAFÉ',sw:5,awn:[0xe9e2d0,0xd98a3a],deep:.55});shop(-746.3,2152.98,-730.1,2149.4,{seed:41,wall:'#cfc7b6',sign:'SPORT · SHOP',sw:4,bg:'#1c3f7a',fg:'#fff'});
   // --- Hotel Alte Post: covered terrace on timber posts, long name board
   {const xa=-834.8,xb=-824.7,z=2157.1,y=height(-830,2159);for(let i=0;i<5;i++){const x=xa+.2+(xb-xa-.4)*i/4;g.push(box(.18,2.7,.18,x,y+1.25,z+2.1,0x5a3a22),bar(v3(x,y+2.05,z+2.1),v3(x+(i<4?.7:-.7),y+2.6,z+2.1),.06,0x5a3a22,6))}
     g.push(tint(new THREE.BoxGeometry(xb-xa+.5,.10,2.9).rotateX(.16).translate((xa+xb)/2,y+2.78,z+1.15),0x3f2c20),box(xb-xa,.10,.08,(xa+xb)/2,y+.95,z+2.1,0x6b4629),box(xb-xa,.08,.06,(xa+xb)/2,y+.5,z+2.1,0x6b4629));

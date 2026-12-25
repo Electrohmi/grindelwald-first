@@ -5,14 +5,12 @@ import {W,V3,height} from './world.js';
 import {merge,cull} from './veg.js';
 import {box,bar,v3,paint} from './build.js';
 import {later} from './models.js';
-import {AREAS,plain,drape} from './roads.js';
+import {plain} from './roads.js';
 const LINES=[ // rope height at the station, its middle in the mouth, distance between the two directions, towers every so many metres and how high, cabins: every so many metres, metres a second, size, colour
   {n:'3S-Bahn Eiger Express',y:952.4,k:4.6,far:3000,tower:[430,58],gap:310,v:8,w:2.7,l:4.5,h:2.7,c:0x23272b,rope:[-.42,.42]},
   {n:'Grindelwald-Männlichen',y:949.8,k:3.2,far:2400,tower:[210,22],gap:105,v:6,w:1.9,l:2.2,h:2.1,c:0xb3271f,rope:[0]}];
 export function vbahn(scene){const P=paint(),lines=LINES.map(o=>line(scene,o,P));let t=0;const S=new V3(-2540,945,2140);
   const add=(g,range)=>{const m=new THREE.Mesh(merge(g.map(plain)),P);m.castShadow=m.receiveShadow=true;m.geometry.computeBoundingSphere();m.userData.range=range;cull.push(m);scene.add(m)};
-  // the yard west of the halls and the forecourt between hall and car park, laid on the ground
-  add([drape(AREAS[3][0],AREAS[3][1]),drape(AREAS[4][0],AREAS[4][1])],1500);
   return{lines,async load(R,cam){const m=await later('vbahn');m.position.set(-2500,936,2150);m.updateMatrixWorld(true);await R.compileAsync?.(m,cam,scene).catch(()=>{});scene.add(m);this.root=m},
     /** the cabins move with the game's own time and rest while it is paused */
     run(dt,me){t+=dt;const on=me.distanceToSquared(S)<3400**2;for(const l of lines){for(const m of l.meshes)m.visible=on;if(on)l.put(t)}}}}

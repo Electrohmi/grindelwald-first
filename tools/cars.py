@@ -51,6 +51,11 @@ def simple(name,V,F,waist):
             k=len(P);xo=sx*(w+.015)
             for j in range(8): t=j/8*2*math.pi;P.append((xo,yc+r*math.cos(t),r+r*math.sin(t)))
             put([k+j for j in range(8)][::sx],1,(.02,.02,.022))
+    # every face looks outward: away from the line down the middle of the car (wheels: away from the car's side)
+    A_=np.array(P,float)
+    for j,f in enumerate(F2):
+        v=A_[f];nn=sum(np.cross(v[q],v[(q+1)%len(f)]) for q in range(len(f)));c=v.mean(0);ax=np.array([0,np.clip(c[1],y0+.5,y1-.5),min(c[2],.7) if len(f)==4 and abs(c[0])>.3 else .5]) if len(f)==4 else np.array([0,c[1],c[2]])
+        if nn@(c-ax)<0: F2[j]=f[::-1]
     me=bpy.data.meshes.new(name+'_far');me.from_pydata([tuple(map(float,p)) for p in P],[],F2)
     for m in M.values(): me.materials.append(m)
     me.polygons.foreach_set('material_index',K2);bm=bmesh.new();bm.from_mesh(me);cl=bm.loops.layers.float_color.new('Color')

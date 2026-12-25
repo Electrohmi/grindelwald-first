@@ -5,6 +5,7 @@ import {W,V3,height,ground,railAt,lam,underY,UNDER,built,mulberry} from './world
 import {merge,cull} from './veg.js';
 import {box,bar,v3,paint,tint} from './build.js';
 import {TOP} from './rail.js';
+import {stalls} from './floor.js';
 const KERB=0xa3a19a,CONC=0xa7a49b,WALK=0x85868a;
 /** a line of points [x,z,y..] with its lengths and sideways directions (+ is right of the way ahead) */
 export class Way{constructor(p,o={}){const n=this.n=p.length/3;Object.assign(this,o);this.x=[];this.y=[];this.z=[];for(let i=0;i<n;i++){this.x.push(p[i*3]);this.z.push(p[i*3+1]);this.y.push(p[i*3+2])}this.s=[0];for(let i=1;i<n;i++)this.s.push(this.s[i-1]+Math.hypot(this.x[i]-this.x[i-1],this.z[i]-this.z[i-1]));this.len=this.s[n-1];this.tx=[];this.tz=[];for(let i=0;i<n;i++)this.turn(i,this.x[Math.min(n-1,i+1)]-this.x[Math.max(0,i-1)],this.z[Math.min(n-1,i+1)]-this.z[Math.max(0,i-1)])}
@@ -23,24 +24,20 @@ export function roadworks(scene,rail){
   const band=(r,a,b,prof,step=1)=>{const p=[],c=[],ix=[],C=new THREE.Color(),o=new V3(),m=prof.length,L=[];for(let i=a;i<b-1e-3;i+=step)L.push(i);L.push(b);L.forEach((i,k)=>{prof.forEach(([d,h,col],j)=>{const D=typeof d==='function'?d(i):d;r.at(i,D,typeof h==='function'?h(i,D):h,o);p.push(o.x,o.y,o.z);C.setHex(col);c.push(C.r,C.g,C.b);if(k&&j){const e=k*m+j;ix.push(e-m-1,e-m,e-1,e-1,e-m,e)}})});
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));g.setIndex(ix);g.computeVertexNormals();return g};
   const pieces=(r,f)=>{for(let a=0;a<r.n-1;a+=40)f(a,Math.min(r.n-1,a+40))};
-  // ---------- asphalt
-  const deep=(r,k)=>(i,d)=>{const o=r.at(i,d),e=railAt(o.x,o.z);if(e&&Math.abs(e[1])<8.5&&e[0]>1490&&e[0]<1580&&o.y-height(o.x,o.z)>2)return-.4*k; /* on the bridge at the Terminal nothing hangs down into the cutting */return Math.min(-.12,height(o.x,o.z)-o.y-.35)*k};
-  for(const r of A){const w=r.w/2,lo=r.c<10?.0:r.c<11?-.004:r.c<12?-.010:-.016,t=r.c<12?0x63666a:0x75756f;pieces(r,(a,b)=>put('road',band(r,a,b,[[-w-.35,deep(r,1),0x6b675e],[-w-.02,lo-.03,0x7b786f],[-w,lo,t],[0,lo+(r.ring?0:.035),t],[w,lo,t],[w+.02,lo-.03,0x7b786f],[w+.35,deep(r,1),0x6b675e]])))}
+  // ---------- the roads lie in the drawn ground (floor.js). Only where one leaves the ground, on a bridge, is there something to build
+  const rel=(r,h)=>(i,d)=>{const o=r.at(i,d),g=height(o.x,o.z)-o.y;return(Math.abs(g)<.45?g:0)+h},high=(r,i)=>{const o=r.at(i);return o.y-height(o.x,o.z)>.35};
+  for(const r of A){let a=null;for(let i=0;i<=r.n-1;i++){const k=high(r,i);if(k&&a===null)a=Math.max(0,i-1);if((!k||i===r.n-1)&&a!==null){const b=Math.min(r.n-1,i),w=r.w/2,e=r.c<11?1.95:.35,t=0x5b5e62;pieces(r,(p,q)=>{p=Math.max(p,a);q=Math.min(q,b);if(q<=p)return;put('road',band(r,p,q,[[-w-.02,.012,t],[0,.03,t],[w+.02,.012,t]],.5));for(const s of[-1,1]){const f=[[s*w,0,KERB],[s*w,.13,KERB],[s*(w+.16),.135,KERB],[s*(w+.165),.135,WALK],[s*(w+e-.2),.13,WALK],[s*(w+e-.2),.30,CONC],[s*(w+e),.30,CONC],[s*(w+e),-.78,CONC],[0,-.80,0x7d7a72]];put('walk',band(r,p,q,s>0?f:f.reverse(),.5))}});a=null}}}
   // how near is the next other road? used to leave pavements and lines open at junctions
   const cell=new Map(),key=(x,z)=>Math.floor(x/12)*4096+Math.floor(z/12);for(const r of A)for(let i=0;i<r.n-1;i+=.5){const p=r.at(i),k=key(p.x,p.z);(cell.get(k)||cell.set(k,[]).get(k)).push([p.x,p.z,r,i])}
   const other=(r,x,z,e)=>{for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)for(const[X,Z,q]of cell.get(key(x+a*12,z+b*12))||[])if(q!==r&&Math.hypot(X-x,Z-z)<q.w/2+e)return q;return null};
   const mainly=r=>r.c===9||r.c===10&&r.x[0]>-2000;
-  // ---------- pavements with a kerb, where people live; none where something is in the way
-  const free=(r,s)=>i=>{const p=r.at(i,s*(r.w/2+1)),q=r.at(i,s*(r.w/2+1.9)),e=railAt(p.x,p.z);return !other(r,p.x,p.z,1.3)&&!built(q.x,q.z)&&!built(p.x,p.z)&&!(e&&Math.abs(e[1])<4.4&&e[0]<2740)&&!inside(p.x,p.z)};
   const runs=(r,ok,min=3)=>{const o=[];let a=null;for(let i=0;i<=r.n-1;i+=.5){const k=ok(i);if(k&&a===null)a=i;if((!k||i>r.n-1.4)&&a!==null){if(i-a>min)o.push([a,k?r.n-1:i-.5]);a=null}}return o};
-  for(const r of A){if(!mainly(r)||r.ring)continue;const home=r.x[r.n>>1]>-2340;for(const s of home?[1,-1]:[r.z[0]<2000?-1:1])for(const[a,b]of runs(r,free(r,s))){const w=r.w/2,k=s;for(let q=a;q<b;q+=40){const e=Math.min(b,q+40),f=[[k*(w-.02),-.05,KERB],[k*w,.10,KERB],[k*(w+.16),.11,KERB],[k*(w+.165),.11,WALK],[k*(w+1.65),.10,WALK],[k*(w+1.75),deep(r,1),CONC]];put('walk',band(r,q,e,s>0?f:f.reverse(),.5))}}}
   // ---------- lines: Swiss guide lines (3 m long, 6 m apart) in the middle of the main road, a yellow crossing where the photo shows one
-  const mark=(r,i0,i1,d0,d1,c)=>put('mark',band(r,i0,i1,[[d0,.05,c],[d1,.05,c]],.5)),zeb=[];
+  const mark=(r,i0,i1,d0,d1,c)=>put('mark',band(r,i0,i1,[[d0,rel(r,.035),c],[d1,rel(r,.035),c]],.25)),zeb=[];
   for(const[k,s]of D.cross){const r=A[k],i=r.idx(s),w=r.w/2-.15,n=Math.floor(w*2/1);zeb.push([r,i]);const di=1.75/(r.len/(r.n-1));for(let j=0;j<n;j++){const d=-w+j*(2*w/n)+.12;mark(r,Math.max(0,i-di),Math.min(r.n-1,i+di),d,d+.52,0xd9b92c)}}
   for(const r of A){if(!mainly(r)||r.ring||r.c!==9)continue;const u=r.len/(r.n-1);for(let s=4;s<r.len-6;s+=9){const i=s/u,p=r.at(i+.4),t=zeb.find(q=>q[0]===r&&Math.abs(q[1]-i)*u<7);if(!t&&!other(r,p.x,p.z,3.2))mark(r,i,i+3/u,-.06,.06,0xe9e8e2)}
     if(r.x[r.n>>1]<-2560)for(const k of[-1,1])for(const[a,b]of runs(r,i=>{const p=r.at(i,k*r.w/2);return!other(r,p.x,p.z,.6)}))for(let q=a;q<b;q+=40){const d=k*(r.w/2-.24);mark(r,q,Math.min(b,q+40),Math.min(d,d+.12*k),Math.max(d,d+.12*k),0xe3e2dc)}}
-  // ---------- squares: asphalt laid exactly on the ground's own triangles (2.5 m)
-  for(const[poly,c]of AREAS.slice(0,3))put('road',drape(poly,c));
+  stalls(put);
   roundabout(A,put,band);underpass(rail,add,P,band);rack(scene,add,D,P);busStation(put);
   // ---------- hand rails where the road runs along a drop
   for(const r of A){if(!mainly(r)||r.ring)continue;for(const s of[1,-1])for(const[a,b]of runs(r,i=>{const p=r.at(i,s*(r.w/2+2.1)),q=r.at(i,s*(r.w/2+4.6)),e=railAt(q.x,q.z);return p.y-height(q.x,q.z)>1.5&&!other(r,p.x,p.z,2)&&!built(p.x,p.z)&&!(e&&Math.abs(e[1])<3)&&!(underY(p.x,p.z)?.[1]<6)},4)){const u=.5,g=[];for(let i=a;i<b;i+=u){const p=r.at(i,s*(r.w/2+1.82)),q=r.at(Math.min(b,i+u),s*(r.w/2+1.82));g.push(bar(v3(p.x,p.y-.3,p.z),v3(p.x,p.y+1.0,p.z),.028,0x8a9194,5));for(const h of[.52,1.0])g.push(bar(v3(p.x,p.y+h,p.z),v3(q.x,q.y+h,q.z),.024,0x8a9194,5))}if(g.length)put('rail',merge(g.map(plain)))}}
@@ -49,25 +46,11 @@ export function roadworks(scene,rail){
   for(const v of tile.values()){const[k,...g]=v,[m,range,cast]=M[k];add(merge(g.map(plain)),m,range,cast)}
   return A}
 export const plain=g=>{const q=g.index?g:g;for(const k in q.attributes)if(!['position','normal','color'].includes(k))q.deleteAttribute(k);if(!q.index){const n=q.attributes.position.count,I=new Uint32Array(n);for(let i=0;i<n;i++)I[i]=i;q.setIndex(new THREE.BufferAttribute(I,1))}return q};
-// measured on the aerial photo (game x,z): the bus station, the forecourt between station building and street, the round square of the sports centre
-const px=(x,y)=>[-1800+x/3,1850+y/3];
-export const AREAS=[[[[1192,905],[1240,893],[1300,893],[1352,925],[1352,985],[1366,1060],[1378,1130],[1352,1190],[1300,1192],[1245,1130],[1200,1050],[1186,965]].map(q=>px(...q)),0x66686b],
-  [[[1086,838],[1180,852],[1196,892],[1130,915],[1096,930],[1040,948],[1046,905],[1094,902]].map(q=>px(...q)),0x77797b],
-  [[[1420,915],[1478,905],[1548,938],[1624,1012],[1630,1060],[1540,1056],[1490,1030],[1450,975]].map(q=>px(...q)),0xa79f90],
-  // the Terminal: the yard west of the halls, and the strip between the big hall and the car park
-  [[[-2668,2092],[-2606,2098],[-2602,2130],[-2584,2130],[-2566,2150],[-2590,2142],[-2616,2132],[-2650,2118]],0x74777a],[[[-2477,2124],[-2452,2144],[-2478,2195],[-2493,2187],[-2472,2147],[-2484,2138]],0x74777a]];
-export const inside=(x,z)=>AREAS.some(([P])=>{let k=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const[a,b]=P[i],[c,d]=P[j];if(b>z!==d>z&&x<(c-a)*(z-b)/(d-b)+a)k=!k}return k});
-/** a polygon cut along the triangles of the ground, so that it lies on them without a gap */
-export function drape(P,col){const p=[],C=new THREE.Color(col),c=[],S=2.5,cut=(Q,a,b,k)=>{const o=[];for(let i=0;i<Q.length;i++){const u=Q[i],v=Q[(i+1)%Q.length],e=a*u[0]+b*u[1]-k,f=a*v[0]+b*v[1]-k;if(e<=0)o.push(u);if(e<0!==f<0&&e!==f){const t=e/(e-f);o.push([u[0]+(v[0]-u[0])*t,u[1]+(v[1]-u[1])*t])}}return o};
-  const X=P.map(q=>q[0]),Z=P.map(q=>q[1]),tri=THREE.ShapeUtils.triangulateShape(P.map(q=>new THREE.Vector2(...q)),[]);
-  for(let z=Math.floor(Math.min(...Z)/S)*S;z<Math.max(...Z);z+=S)for(let x=Math.floor(Math.min(...X)/S)*S;x<Math.max(...X);x+=S)for(const t of tri){let Q=[[x,z],[x+S,z],[x+S,z+S],[x,z+S]];const T=t.map(i=>P[i]),s=Math.sign((T[1][0]-T[0][0])*(T[2][1]-T[0][1])-(T[1][1]-T[0][1])*(T[2][0]-T[0][0]));
-    for(let i=0;i<3&&Q.length;i++){const a=T[i],b=T[(i+1)%3],nx=(b[1]-a[1])*s,nz=-(b[0]-a[0])*s;Q=cut(Q,nx,nz,nx*a[0]+nz*a[1])}if(Q.length<3)continue;
-    const odd=(Math.round((x+2000)/S)+Math.round((z+3000)/S))&1;for(const H of odd?[cut(Q,1,1,x+z+S),cut(Q,-1,-1,-(x+z+S))]:[cut(Q,1,-1,x-z),cut(Q,-1,1,z-x)])for(let i=1;i+1<H.length;i++)for(const q of[H[0],H[i+1],H[i]]){p.push(q[0],Math.max(ground(...q),height(...q))+.035,q[1]);c.push(C.r,C.g,C.b)}}
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));g.computeVertexNormals();const n=g.attributes.normal;for(let i=0;i<n.count;i++)if(n.getY(i)<0)n.setXYZ(i,-n.getX(i),-n.getY(i),-n.getZ(i));return g}
+const px=(x,y)=>[-1800+x/3,1850+y/3]; // read off the aerial photo
 /** the green island of the roundabout at the Terminal */
-function roundabout(A,put){const R=A.filter(r=>r.ring);if(!R.length)return;let x=0,z=0,y=0,n=0;for(const r of R)for(let i=0;i<r.n-1;i++){x+=r.x[i];z+=r.z[i];y=Math.max(y,r.y[i]);n++}x/=n;z/=n;let q=1e9;for(const r of R)for(let i=0;i<r.n;i++)q=Math.min(q,Math.hypot(r.x[i]-x,r.z[i]-z)-r.w/2);const e=Math.max(2.2,q);
-  put('prop',tint(new THREE.CylinderGeometry(e,e+.12,.55,40).translate(x,y-.10,z),KERB));put('prop',tint(new THREE.SphereGeometry(e-.3,32,8,0,6.283,0,1.571).scale(1,.12,1).translate(x,y+.17,z),0x58813a));
-  const f=mulberry(5);for(let i=0;i<300;i++){const a=f()*6.283,d=Math.sqrt(f())*(e-.8);put('prop',tint(new THREE.OctahedronGeometry(.05+f()*.07,0).scale(1,.7,1).translate(x+Math.cos(a)*d,y+.30+(1-d*d/e/e)*(e*.10),z+Math.sin(a)*d),[0x3f7a30,0xd42b2b,0xf0ece2,0xe8c02c,0x4e8a3a][f()*5|0]))}W.island=[x,z,e]}
+function roundabout(A,put){const x=-2512.4,z=1995.8,e=3,y=height(x,z);
+  put('prop',tint(new THREE.CylinderGeometry(5.1,5.2,.30,48).translate(x,y-.03,z),0x8f8c84));put('prop',tint(new THREE.CylinderGeometry(e,e+.12,.55,40).translate(x,y+.06,z),KERB));put('prop',tint(new THREE.SphereGeometry(e-.2,32,8,0,6.283,0,1.571).scale(1,.12,1).translate(x,y+.31,z),0x58813a));
+  const f=mulberry(5);for(let i=0;i<260;i++){const a=f()*6.283,d=Math.sqrt(f())*(e-.5);put('prop',tint(new THREE.OctahedronGeometry(.05+f()*.07,0).scale(1,.7,1).translate(x+Math.cos(a)*d,y+.42+(1-d*d/e/e)*(e*.10),z+Math.sin(a)*d),[0x3f7a30,0xd42b2b,0xf0ece2,0xe8c02c,0x4e8a3a][f()*5|0]))}W.island=[x,z,5]}
 /** the deck that carries the two tracks over Spillstattstrasse, its abutments, wing walls and railings */
 function underpass(R,add,P,band){const g=[],Y=R.at(2576).y-TOP,yaw=R.yaw(2576),B=(s,d,y,w,h,l,c)=>{const p=R.at(s,d);g.push(tint(new THREE.BoxGeometry(w,h,l).rotateY(R.yaw(s)).translate(p.x,y,p.z),c))};
   for(let s=2561;s<2592;s+=3)B(s+1.5,-2,Y-.62,9.9,1.1,3.12,0x9b988f);for(let s=2561;s<2592;s+=3)B(s+1.5,-2,Y-.045,9.0,.06,3.12,0x8a857b);
@@ -108,8 +91,5 @@ function busStation(put){const c=px(1276,995),mark=(x,z,w,l,a,col)=>{const y=top
 
 /** three buses wait at the island of the bus station */
 export function busBays(cars){const c=px(1276,995);for(const[x,z,a,col]of[[6.6,-7,.12,0xf2c314],[6.4,8,-.10,0xf2c314],[-6.6,3,Math.PI+.02,0xf3f4f3]])cars.park('bus',c[0]+x,top(c[0]+x,c[1]+z)+.05,c[1]+z,a,col)}
-/** nothing grows on the squares */
-export function clearSquares(){for(const[P]of AREAS){const X=P.map(q=>q[0]),Z=P.map(q=>q[1]);for(let x=Math.floor(Math.min(...X));x<Math.max(...X);x++)for(let z=Math.floor(Math.min(...Z));z<Math.max(...Z);z++)if(inside(x+.5,z+.5))W.laid.add(x*8192+z)}
-  // and no blade of grass on roads and squares either: the ground map says how far the next wall is, and here it says none
-  const m=W.maskG;for(const k of W.laid){const x=Math.floor(k/8192),z=k-x*8192,i=Math.round((x+2000.5)/2.5),j=Math.round((z+3000.5)/2.5);if(i<0||j<0||i>1600||j>2400)continue;m[(j*1601+i)*4+1]=0}W.maskT.needsUpdate=true}
-
+/** the cars the aerial photo shows on the car parks and in front of the houses, each where it stood, in its own colour */
+export function carParks(cars){const T=['kiri','ace','sigil','wagon','kiri','sigil','wagon','van'];W.valley.cars.forEach(([x,z,a,c],i)=>{const s=Math.sin(a)*1.4,o=Math.cos(a)*1.4,f=height(x+s,z+o),b=height(x-s,z-o),l=height(x+o*.5,z-s*.5),r=height(x-o*.5,z+s*.5),pale=(c>>16&255)+(c>>8&255)+(c&255)>560;if(Math.abs(f-b)>.8||Math.abs(l-r)>.5)return;cars.park(T[(i*7+(i>>3))%(pale?8:7)],x,(f+b)/2+.01,z,a,c,-Math.atan2(f-b,2.8),Math.atan2(l-r,1.4))})}

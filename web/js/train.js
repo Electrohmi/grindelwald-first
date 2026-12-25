@@ -8,7 +8,7 @@ const SEAT=new V3(-.96,1.12,5.60),EYE=new V3(-.90,2.36,5.72),CAB=new V3(-.30,2.4
 export class Train{
   constructor(scene,rail){Object.assign(this,{scene,rail,ready:false});this.root=new THREE.Group();this.root.visible=false;scene.add(this.root);this.cars=[1,2,3].map(()=>{const g=new THREE.Group();this.root.add(g);return g});this.a=new V3();this.b=new V3();this.m=new THREE.Matrix4();this.e=new V3();this.on=false;this.sway=0}
   /** the model comes when somebody wants to ride */
-  load(R,cam){return this.loading??=Promise.all([later('train'),this.rail.near()]).then(async([m])=>{const at=n=>m.getObjectByName(n);
+  load(R,cam){return this.loading??=Promise.all([later('train')]).then(async([m])=>{const at=n=>m.getObjectByName(n);
     for(const[i,n,z]of[[0,'car1',-J],[1,'car2',0],[2,'car3',J]]){const g=this.cars[i];g.rotation.set(0,0,0);g.position.set(0,0,z);g.updateMatrixWorld(true);g.attach(at(n))}
     this.root.updateMatrixWorld(true);this.doors=[];for(const[n,i,w]of[['d1',0,.60],['d2',1,.60],['d3',2,.60]])for(const s of'ab'){const o=at(n+s);this.cars[i].attach(o);this.doors.push({o,p:o.position.clone(),d:(s==='b'?1:-1)*w})}for(const s of'ab')this.cars[2].attach(at('l3'+s));
     this.bog=BOG.map((z,i)=>{const o=at('b'+i),g=new THREE.Group();g.position.set(0,0,z);this.root.add(g);g.updateMatrixWorld(true);g.attach(o);return g});

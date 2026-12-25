@@ -1,9 +1,8 @@
 """Roads of Grindelwald along the railway, from Schwendi to the main street (swissTLM3D lines, swissALTI3D 0.5 m heights), the track of the Wengernalpbahn, and the squares.
-town.py RAW web/data probe.json          writes the points at which the height of the game's own ground is wanted: tests/shot.cjs + tools/town_probe.cjs answer them
-town.py RAW web/data probe.json g.json   writes web/data/town.json: nodes, roads {w width, c class, a, b node, p [x,z,y..] every 4 m}, wab [x,z,y..], cross [road, metres]"""
+town.py RAW web/data   (after tools/ground.py) writes web/data/town.json: nodes, roads {w width, c class, a, b node, p [x,z,y..] every 4 m}, wab [x,z,y..], cross [road, metres]"""
 import sys,json,math,collections,os,numpy as np,tifffile
 from scipy import ndimage as nd
-RAW,OUT,PROBE=sys.argv[1:4];R=RAW+'/rail';H=np.zeros((4000,6000),'f4');D=H.copy()
+RAW,OUT=sys.argv[1:3];R=RAW+'/rail';H=np.zeros((4000,6000),'f4');D=H.copy()
 for f in os.listdir(R):
     if f[:2] in('d_','s_') and f.endswith('.tif'): e,n=map(int,f[2:-4].split('_'));(H if f[0]=='d' else D)[(1164-n)*2000:(1165-n)*2000,(e-2643)*2000:(e-2642)*2000]=tifffile.imread(f'{R}/{f}')
 H=nd.gaussian_filter(H,.8);at=lambda M,x,z:nd.map_coordinates(M,[(np.asarray(z)-1000)*2-.5,(np.asarray(x)+4000)*2-.5],order=1)
@@ -12,12 +11,12 @@ W={9:6.6,10:5.4,11:3.8,15:2.8}
 def game(l): return [(round(p[0]-2647000,2),round(1166000-p[1],2)) for p in l]
 F=[]
 for k,r in json.load(open(RAW+'/roads.json')).items():
-    c=r['p']['objektart']
+    c={8:9,20:9}.get(r['p']['objektart'],r['p']['objektart'])
     if c not in W or r['p']['belagsart']!=100: continue
     for l in r['g']['coordinates'] if r['g']['type']=='MultiLineString' else [r['g']['coordinates']]:
         P=game(l);q=np.array(P);far=np.hypot(q[:,0][:,None]-RX[::20],q[:,1][:,None]-RZ[::20]).min(1);x,z=q.mean(0)
         if q[:,0].min()<-3985 or q[:,0].max()>-1035: continue
-        if far.min()>(330 if c<11 else 130) and not(c<11 and -2320<x and z<2330): continue
+        if far.min()>(330 if c<11 else 130) and not(c<11 and -2420<x and z<2480): continue
         if k[-4:] in('8055','4395','0600'): continue # the lane behind the platform is part of the promenade
         F.append([c,P])
 # the survey cuts a road at every small thing: join the pieces where only two of a kind meet
@@ -51,45 +50,45 @@ wab=even(wab,3.);wy=at(H,*wab.T);ws=np.r_[0,np.cumsum(np.hypot(*np.diff(wab,axis
 # heights of the roads
 def base(p):
     y=at(H,*p.T);d=np.hypot(p[:,0]+2556,p[:,1]-1992.5);k=np.clip((34-d)/20,0,1);k=k*k*(3-2*k);top=np.interp(1537,np.arange(len(RY)),RY)+.26+6.12;y=np.where((d<12),top,y)*k+y*(1-k) # over the railway at the Terminal
-    s=at(D,*p.T);r=(np.hypot(p[:,0]+2283,p[:,1]-2318)<34);return np.where(r&(s-y>.5),s,y) # over the river at Grund
+    s=at(D,*p.T);r=(np.hypot(p[:,0]+2283,p[:,1]-2318)<34);r|=(np.hypot(p[:,0]+3758,p[:,1]-1570)<17)|(np.hypot(p[:,0]+3485,p[:,1]-1968)<7);return np.where(r&(s-y>.5),s,y) # over the river at Grund and Schwendi, over the brook
 for r in roads: r['y']=base(r['p'])
 def side(p):
     t=np.gradient(p,axis=0);t/=np.hypot(*t.T)[:,None]+1e-9;return np.stack([-t[:,1],t[:,0]],1)
-OFF=np.array([-1,-.5,0,.5,1]);probe=[]
-for r in roads:
-    n=side(r['p'])
-    for o in OFF: probe+=(r['p']+n*o*(r['w']/2+.7)).round(2).tolist()
-n=side(wab)
-for o in OFF: probe+=(wab+n*o*2.4).round(2).tolist()
-if len(sys.argv)<5: json.dump(probe,open(PROBE,'w'));print(len(roads),'roads',round(sum(len(r['p']) for r in roads)*4/1000,1),'km',len(probe),'points');sys.exit()
-g=np.array(json.load(open(sys.argv[4])));assert len(g)==len(probe);k=0
-under=lambda p:(np.hypot(p[:,0]+1595.5,p[:,1]-2096)<26)&(p[:,1]<2112)
-deep=lambda p:(np.hypot(p[:,0]+1597,p[:,1]-2141.5)<31) # below the rack railway's bridge: the banks beside the road are not the road
-def lifted(p,y,dry=False):
-    global k
-    m=len(p);G=g[k:k+m*5].reshape(5,m);q=G.max(0);k+=m*5
-    return q if dry else np.where(deep(p),G[1:4].max(0),q)
-V=collections.defaultdict(list)
+# the middle of the carriageway and its width, measured across the drawn road (tools/ground.py): the line of the survey wanders by up to a metre
+G2=np.load(RAW+'/ground2.npz');GH=G2['G'];X0,Z0=-3950,1330;LANE=np.unpackbits(np.load(RAW+'/ground.npz')['fine']).reshape(6,1152*4,2944*4)[0].astype(bool)
+ground=lambda x,z:nd.map_coordinates(GH,[(np.asarray(z)-Z0)/2,(np.asarray(x)-X0)/2],order=1,mode='nearest')
+lane=lambda x,z:LANE[np.clip(((np.asarray(z)-Z0)*4).astype(int),0,4607),np.clip(((np.asarray(x)-X0)*4).astype(int),0,11775)]
+C0=np.array([-2512.4,1995.8]);u=np.arange(0,9,.25)
 for i,r in enumerate(roads):
-    q=lifted(r['p'],r['y']);u=under(r['p'])&(r['c']==9);br=np.hypot(r['p'][:,0]+2556,r['p'][:,1]-1992.5)<17;r['g']=np.where(u,-1e9,q);r['y']=np.where(br,r['y'],r['y']);r['l']=np.where(u|br,0,np.clip(q+.06-r['y'],0,3));V[r['a']].append((i,0));V[r['b']].append((i,-1))
-def meet(key,how):
-    for n,v in V.items():
-        m=how([roads[i][key][e] for i,e in v])
-        for i,e in v: roads[i][key][e]=m
-meet('y',np.mean)
-for r in roads: # ends were moved to a common height: carry that back along the road
-    pass
-for _ in range(2):
-    for r in roads: r['l']=nd.maximum_filter1d(r['l'],3,mode='nearest')
-    meet('l',max)
-for r in roads: r['y']=r['y']+r['l']
-for _ in range(14):
-    for r in roads:
-        y=r['y'];q=y.copy();q[1:-1]=(y[:-2]+y[1:-1]*2+y[2:])/4;r['y']=np.maximum(q,r['g']+.03)
-    meet('y',max)
-q=lifted(wab,wy,True);q[WB[0]:WB[1]+1]=0;l=nd.gaussian_filter1d(nd.maximum_filter1d(np.clip(q+.12-wy,0,3),5),2);wy=wy+l
-# a wedge of the road that rises steeper than the original is a mistake of ours
-worst=max((float(np.abs(np.diff(r['y'])/4).max()),i,r['c']) for i,r in enumerate(roads));print('steepest',worst,roads[worst[1]]['p'][0])
+    p=r['p'];q=np.stack([p[:,0],p[:,1]],1)
+    if i in RING: a=np.arctan2(*(p-C0).T[::-1]);r['p']=C0+8.1*np.stack([np.cos(a),np.sin(a)],1);continue
+    if r['c']>10: continue
+    n=side(p);e=[]
+    for k in(1,-1):
+        v=np.stack([lane(p[:,0]+n[:,0]*k*t,p[:,1]+n[:,1]*k*t) for t in u],1);e.append(np.where(v[:,:5].any(1),np.array([next((u[j] for j in range(np.argmax(w[:5]),len(u)) if not w[j]),9.) for w in v]),np.nan))
+    R_,L_=e;w=R_+L_;ok=np.isfinite(w)&(w>3.2)&(w<11);off=np.where(ok,(R_-L_)/2,0)
+    if ok.sum()<3: continue
+    off=nd.gaussian_filter1d(nd.median_filter(np.interp(np.arange(len(p)),np.nonzero(ok)[0],off[ok]),5,mode='nearest'),1.5,mode='nearest');m=np.median(w[ok]);r['w']=round(float(np.clip(m,4.2 if r['c']>9 else 5.8,8)),1)
+    r['p']=p+n*np.clip(off,-1.8,1.8)[:,None]
+# ends that belong together, together again; the way there over the next 16 metres
+V=collections.defaultdict(list)
+for i,r in enumerate(roads): V[r['a']].append((i,0));V[r['b']].append((i,-1))
+for v in V.values():
+    m=np.mean([roads[i]['p'][e] for i,e in v if i in RING] or [roads[i]['p'][e] for i,e in v],0)
+    for i,e in v:
+        p=roads[i]['p'];d=m-p[e];k=np.arange(len(p))/4.;k=np.clip(1-k,0,1)
+        if i in RING: p[e]=m
+        else: p+=d*(k if e==0 else k[::-1])[:,None]*1.
+for r in roads: # on the ground, but on a bridge where there is one
+    p=r['p'];g=ground(*p.T);y=base(p);br=(np.hypot(p[:,0]+2556,p[:,1]-1992.5)<17)|((np.hypot(p[:,0]+2283,p[:,1]-2322)<34)|(np.hypot(p[:,0]+3758,p[:,1]-1570)<17)|(np.hypot(p[:,0]+3485,p[:,1]-1968)<7))&(y-g>.5);r['up']=br;r['y']=np.where(br,y,g+.02)
+for v in V.values():
+    m=max(roads[i]['y'][e] for i,e in v)
+    for i,e in v: roads[i]['y'][e]=m
+for r in roads:
+    y=r['y']
+    for _ in range(6): q=y.copy();q[1:-1]=(y[:-2]+y[1:-1]*2+y[2:])/4;y=np.where(r['up'],q,y);y[[0,-1]]=r['y'][[0,-1]]
+    r['y']=y
+worst=max((float(np.abs(np.diff(r['y'])/4).max()),i,r['c']) for i,r in enumerate(roads));print('steepest',worst,roads[worst[1]]['p'][0],'widths',[(r['c'],r['w']) for r in roads if r['c']<11][:40])
 def cross(x,z):
     b=min(((np.hypot(*(r['p']-[x,z]).T).min(),i,int(np.hypot(*(r['p']-[x,z]).T).argmin())) for i,r in enumerate(roads) if r['c']<11));return [b[1],b[2]*4] if b[0]<8 else None
 CR=[cross(*q) for q in((-2709,1961),(-2493,1992),(-2354.5,1964),(-2347.6,2188),(-2282.6,2240),(-1680.7,2109),(-1416.7,2152.7),(-1583,2143),(-1262,2206),(-1330,2150))];print(CR)

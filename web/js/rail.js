@@ -1,7 +1,7 @@
 // The last 2.6 km of the Berner Oberland-Bahn, from Schwendi to Grindelwald: the ground beside the track, the track itself, overhead line, bridge and stops.
 // The line and the ground are surveyed (swissTLM3D, swissALTI3D 0.5 m, SWISSIMAGE 10 cm; tools/rail.py). s: metres along the line, d: metres to the right of it, seen towards Grindelwald.
 import * as THREE from 'three';
-import {W,V3,U,height,railAt,lam,tex,MEADOW,mulberry,onRoad} from './world.js';
+import {W,V3,U,height,railAt,lam,tex,MEADOW,mulberry,onRoad,land,built} from './world.js';
 import {merge,cull} from './veg.js';
 import {box,bar,v3,paint,tint,Track} from './build.js';
 export const TOP=.26; // top of the rails above the surveyed track bed
@@ -18,29 +18,7 @@ const LOOPS=[[34,262,4.1,26],[2500,2690,-4.25,44]];
 export const side=(q,s)=>{const[a,b,o,r]=q;return o*smooth(a,a+r,s)*(b>2600?1:1-smooth(b-r,b,s))};
 const RACK=[1330,2560]; // the climb is worked with a rack between the rails
 export function railway(scene,Q,T){
-  const R=new Rail(),L=R.L,m=L.d.length,add=(g,mat,range,o={})=>{const q=new THREE.Mesh(g,mat);q.castShadow=!!o.cast;q.receiveShadow=true;g.computeBoundingSphere();q.userData.range=range;cull.push(q);scene.add(q);return q};
-  // ---------- the ground: a small picture of the whole line first, the sharp ones when somebody comes near
-  const PX=100/512,LEN=4096*PX,N=Math.ceil(L.n/LEN),mats=[];R.sharp=false;
-  for(let i=0;i<N;i++){const map=new THREE.Texture();mats.push(lam({map},{key:'railground',uniforms:{tGrass:{value:T.grass}},snow:'smoothstep(.40,.70,wn.y+(texture2D(uNoise,vW.xz/37.).g-.5)*.34)*mix(.50,1.,smoothstep(.012,.055,dot(diffuseColor.rgb,vec3(.3,.59,.11))))',
-    fp:'uniform sampler2D tGrass;'+MEADOW,fc:`{vec2 p=vW.xz;float D=distance(vW,cameraPosition);vec3 col=diffuseColor.rgb;float lum=dot(col,vec3(.3,.59,.11));col=mix(vec3(lum),col,1.08);
-     float green=smoothstep(-.004,.03,col.g-max(col.r*.96,col.b*1.12));col*=mix(1.30,1.22,green);float hl=max(col.r,max(col.g,col.b));col*=min(1.,mix(1.,.36/max(hl,.36),.8));
-     vec4 n1=texture2D(uNoise,p/63.);float closeK=smoothstep(420.,60.,D);col*=mix(1.,.80+.40*n1.r,closeK*.8);
-     if(green>.02&&D<1200.){float a0=smoothstep(70.,14.,D),a1=smoothstep(420.,120.,D);mat2 gr=mat2(.829,.559,-.559,.829);vec3 g=texture2D(tGrass,p/2.7).rgb,gb=texture2D(tGrass,gr*p/9.3).rgb;float l=1.+(g.b-.5)*1.2*a0+(gb.b-.5)*1.5*a1;
-       vec4 z=zones(p,vW.y);vec3 mm=meadow(col/1.28,p,vW.y,z,texture2D(uNoise,p/23.),.5)*1.12;col=mix(col,mm*max(l,.3),green*.62*closeK);}
-     else{float a0=smoothstep(40.,4.,D);col*=1.+(texture2D(uNoise,p/1.9).r-.5)*.5*a0;}
-     // the river below the line
-     float wa=smoothstep(.010,.045,col.b-col.r)*smoothstep(.10,.22,lum)*(1.-green);if(wa>0.){float w=texture2D(uNoise,p/7.+uTime*vec2(-.09,.05)).g+texture2D(uNoise,p/2.9+uTime*vec2(-.16,.07)).r*.6-.8;col*=1.+w*.55*wa*smoothstep(400.,40.,D);}
-     diffuseColor.rgb=col;}`}))}
-  const uv=(im,x,w)=>{const c=document.createElement('canvas');c.width=512;c.height=64;c.getContext('2d').drawImage(im,x,0,w,64,0,0,512,64);return c};
-  const ready=tex('data/rail_lo.webp',1,false).then(t=>{const im=t.image;for(let i=0;i<N;i++){const q=mats[i].map;q.image=uv(im,i*512,512);q.colorSpace=THREE.SRGBColorSpace;q.flipY=false;q.needsUpdate=true}});
-  R.near=()=>R.sharp||=(R.sharp=true)&&ready.then(()=>Promise.all(mats.map(async(q,i)=>{const t=await tex(`data/rail${i}.webp`,1,false);t.anisotropy=8;const o=q.map;t.flipped=1;q.map=t;q.userData.hi=1;o.dispose()}))).then(()=>true);
-  // the two pictures are read in from files stored top row first (loadImage turns them), the small one from a canvas
-  const step=50;for(let a=0;a<L.rows-1;a+=step){const b=Math.min(L.rows-1,a+step),p=[],u=[],ix=[],t=Math.floor(a*2/LEN);let c0=a;
-    // a piece never spans two pictures
-    const cut=Math.ceil((t+1)*LEN/2);for(const[x,y,i]of b*2>(t+1)*LEN?[[a,cut,t],[cut-1,b,t+1]]:[[a,b,t]]){if(y<=x||i>=N)continue;const P=[],UV=[],I=[];for(let r=x;r<=y;r++)for(let c=0;c<m;c++){const o=(r*m+c)*3;P.push(L.v[o],L.v[o+1],L.v[o+2]);UV.push((r*2-i*LEN)/LEN,1-(L.d[c]+50)/100);if(r>x&&c){const k=(r-x)*m+c;I.push(k-m-1,k-m,k-1,k-1,k-m,k)}}
-      // an apron along both edges closes the seam with the coarse terrain
-      for(const c of[0,m-1])for(let r=x;r<=y;r++){const o=(r*m+c)*3,k=P.length/3;P.push(L.v[o]+(c?1:-1)*L.nx[Math.min(L.n-1,r*2)]*2.5,L.v[o+1]-3.5,L.v[o+2]+(c?1:-1)*L.nz[Math.min(L.n-1,r*2)]*2.5);UV.push((r*2-i*LEN)/LEN,c?.001:.999);if(r>x){const e=(r-x)*m+c;c?I.push(e-m,k-1,e,e,k-1,k):I.push(k-1,e-m,k,k,e-m,e)}}
-      const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(UV,2));g.setIndex(I);g.computeVertexNormals();add(g,mats[i],1e6)}}
+  const R=new Rail(),L=R.L,add=(g,mat,range,o={})=>{const q=new THREE.Mesh(g,mat);q.castShadow=!!o.cast;q.receiveShadow=true;g.computeBoundingSphere();q.userData.range=range;cull.push(q);scene.add(q);return q};
   // ---------- track: ballast, sleepers, rails, rack
   const ballast=lam({map:stones()},{key:'ballast',fc:'{float D=distance(vW,cameraPosition);diffuseColor.rgb*=mix(1.,.8+.4*texture2D(uNoise,vW.xz/9.).r,smoothstep(200.,20.,D));diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.80,.62,.50),vColor.r);}',vp:'attribute float aR;varying vec3 vColor;',vb:'vColor=vec3(aR);',fp:'varying vec3 vColor;'}),
     steel=lam({color:0x6d5547},{key:'env'}),shine=lam({color:0xb9b9b6},{key:'env'}),wood=lam({color:0x5a4a40},{key:'env'}),sleeper=new THREE.BoxGeometry(1.9,.14,.23);
@@ -67,7 +45,7 @@ export function railway(scene,Q,T){
   const far=wire.concat(W2);for(let i=0;i<far.length;i+=160)add(merge(far.slice(i,i+160)),P,520);
   {const g=[];for(const d of[-6.75,2.75])for(let s=2556;s<2612;s+=4){const q=R.at(s+2,d,-.42-TOP);g.push(tint(new THREE.BoxGeometry(.4,1.1,4.05).rotateY(R.yaw(s+2)).translate(q.x,q.y,q.z),0xa7a49b))}add(merge(g),P,600,{cast:1})} // edge beams where the road passes below
   bridge(R,add);stops(R,add);grindel(R,add);grass(R,scene,Q);
-  R.ready=ready;return R}
+  return R}
 /** broken grey stone, 2.4 m square */
 function stones(){const c=document.createElement('canvas');c.width=c.height=512;const g=c.getContext('2d'),r=mulberry(77);g.fillStyle='#4b4743';g.fillRect(0,0,512,512);
   for(let i=0;i<5200;i++){const x=r()*512,y=r()*512,s=4+r()*7,l=84+r()*105|0,w=r()*16-6|0;for(const[a,b]of[[0,0],[x>500?-512:x<12?512:0,y>500?-512:y<12?512:0]]){g.fillStyle='rgba(20,18,16,.55)';g.beginPath();const n=5+(r()*3|0),t=r()*6;for(let k=0;k<n;k++){const q=t+k/n*6.283,e=s*(.7+.3*Math.sin(k*2.3+i));g.lineTo(x+a+1.5+Math.cos(q)*e,y+b+2+Math.sin(q)*e*.8)}g.fill();g.fillStyle=`rgb(${l+w},${l+w*.5|0},${l-w*.3|0})`;g.beginPath();for(let k=0;k<n;k++){const q=t+k/n*6.283,e=s*(.7+.3*Math.sin(k*2.3+i));g.lineTo(x+a+Math.cos(q)*e,y+b+Math.sin(q)*e*.8)}g.fill()}}
@@ -101,8 +79,7 @@ function grass(R,scene,Q){const L=R.L,C=40,rnd=mulberry(41),bl=[];
   {const p=[],n=[],col=[];for(let k=0;k<11;k++){const a=rnd()*6.28,r=.04+rnd()*.26,x=Math.cos(a)*r,z=Math.sin(a)*r,h=.13+rnd()*.20,w=.006+rnd()*.006,b=rnd()*6.28,dx=Math.cos(b)*w,dz=Math.sin(b)*w,e=rnd()*6.28,lx=Math.cos(e)*h*.45,lz=Math.sin(e)*h*.45;const P=[[x-dx,0,z-dz],[x+dx,0,z+dz],[x+lx*.4+dx*.7,h*.6,z+lz*.4+dz*.7],[x+lx*.4-dx*.7,h*.6,z+lz*.4-dz*.7],[x+lx,h,z+lz]];for(const t of[0,1,2,0,2,3,3,2,4]){p.push(...P[t]);n.push(0,1,0);const s=[.70,.70,1.0,1.0,1.3][t];col.push(s,s,s)}}
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(n,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));bl.push(g)}
   const mat=lam({vertexColors:true,side:2},{key:'railgrass',vp:'uniform float uTime,uWind;varying vec3 vO;',fp:MEADOW,snow:'.35',vb:'{vec4 o=instanceMatrix*vec4(0.,0.,0.,1.);vO=o.xyz;float d=distance(o.xz,cameraPosition.xz);transformed*=smoothstep(95.,70.,d);float a=uWind*position.y*(.10*sin(uTime*2.1+o.x*.4+o.z*.3)+.05*sin(uTime*4.3+o.x));transformed.x+=a;transformed.z+=a*.5;}',fc:'{vec4 z=zones(vW.xz,vW.y);vec3 g=meadow(vec3(.10,.15,.03),vW.xz,vW.y,z,texture2D(uNoise,vW.xz/23.),.5);diffuseColor.rgb=g*vColor.r*1.55;}',fn:'normal=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);'}),per=Math.round((Q.grass>.6?13:7));
-  const bit=(s,c)=>{const r=L.grass[s];if(!r)return 0;return parseInt(r[c>>2],16)>>(3-(c&3))&1};
-  for(let a=0;a<L.line-40;a+=C){const M=[],m=new THREE.Matrix4(),q=new THREE.Quaternion(),up=v3(0,1,0);for(let s=a;s<a+C;s++)for(let c=0;c<30;c++){if(!bit(s,c))continue;const d0=c-15;if(Math.abs(d0+.5)<2.7)continue;const o=Math.abs(d0+.5),n=per*(o<9?1:.6),big=1-.55*smooth(9,15,o);for(let k=0;k<n;k++){const x=R.at(s+rnd(),d0+rnd()),h=height(x.x,x.z);if(onRoad(x.x,x.z))continue;x.y=h-.02;M.push(m.clone().compose(x,q.setFromAxisAngle(up,rnd()*6.28),v3(1,1,1).multiplyScalar((.8+rnd()*.7)*big)))}}
+  for(let a=0;a<L.line-40;a+=C){const M=[],m=new THREE.Matrix4(),q=new THREE.Quaternion(),up=v3(0,1,0);for(let s=a;s<a+C;s++)for(let c=0;c<30;c++){const d0=c-15;if(Math.abs(d0+.5)<2.7)continue;const o=Math.abs(d0+.5),n=per*(o<9?1:.6),big=1-.55*smooth(9,15,o);for(let k=0;k<n;k++){const x=R.at(s+rnd(),d0+rnd()),h=height(x.x,x.z);if(onRoad(x.x,x.z)||land(x.x,x.z,2)>-.25||built(x.x,x.z))continue;x.y=h-.02;M.push(m.clone().compose(x,q.setFromAxisAngle(up,rnd()*6.28),v3(1,1,1).multiplyScalar((.8+rnd()*.7)*big)))}}
     if(!M.length)continue;const im=new THREE.InstancedMesh(bl[0],mat,M.length);M.forEach((x,i)=>im.setMatrixAt(i,x));im.receiveShadow=true;im.computeBoundingSphere();im.userData.range=95;cull.push(im);scene.add(im)}}
 
 /** Grindelwald: the platform under its glass roof between the two railways, and the promenade on the other side with flower boxes and benches */

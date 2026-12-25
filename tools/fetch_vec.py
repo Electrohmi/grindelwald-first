@@ -15,7 +15,7 @@ def ident(layer,box):
         if len(x)<200:return r
         off+=200
 for l,n in[("ch.swisstopo.swisstlm3d-strassen","roads"),("ch.swisstopo.swisstlm3d-uebrigerverkehr","cables"),("ch.swisstopo.vec25-gebaeude","buildings"),("ch.swisstopo.swisstlm3d-eisenbahnnetz","rail"),("ch.swisstopo.vec25-einzelobjekte","objs")]:
-    boxes=[(x,y,x+500,y+500) for x in range(2644000,2650000,500) for y in range(1161000,1169000,500)]
+    boxes=[(x,y,x+500,y+500) for x in range(2643000,2650000,500) for y in range(1161000,1169000,500)]
     d={}
     with ThreadPoolExecutor(12) as ex:
         for r in ex.map(lambda b:ident(l,b),boxes):

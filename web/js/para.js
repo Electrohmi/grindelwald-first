@@ -68,17 +68,23 @@ export function sites(scene){const socks=[];for(const[x,z]of[[UP[0]+13,UP[1]-6],
 // ---- what stands in the way: crowns and roofs
 let grid=null;function crowns(cells){grid=new Map();for(const c of cells.values())for(const t of c){if(t[3]<3)continue;const k=(Math.floor(t[0]/12)+512)*1024+Math.floor(t[2]/12)+512;(grid.get(k)||grid.set(k,[]).get(k)).push(t)}}
 /** height of the highest thing at x,z: the meadow, a tree or a roof */
-function lid(x,z,r=1.2){let y=height(x,z);const i=Math.floor(x/12)+512,j=Math.floor(z/12)+512;for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)for(const t of grid.get((i+a)*1024+j+b)||[]){const d=Math.hypot(t[0]-x,t[2]-z)-r,w=t[3]*.17;if(d<w)y=Math.max(y,t[1]+t[3]*(d<0?1:1-d/w))}return built(x,z)?Math.max(y,height(x,z)+8.5):y}
+function lid(x,z,r=1.2){let y=height(x,z);const i=Math.floor(x/12)+512,j=Math.floor(z/12)+512;for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)for(const t of grid.get((i+a)*1024+j+b)||[]){const d=Math.hypot(t[0]-x,t[2]-z)-r,w=t[3]*((t[4]|0)===2?.32:.17);if(d<w)y=Math.max(y,t[1]+t[3]*(d<0?1:1-d/w))}return built(x,z)?Math.max(y,height(x,z)+8.5):y}
+
+/** does a crown stand between a and b, or round b (where the camera wants to be)? */
+export function screened(a,b){if(!grid)return false;for(let u=.2;u<=1.12;u+=.115){const x=a.x+(b.x-a.x)*u,y=a.y+(b.y-a.y)*u,z=a.z+(b.z-a.z)*u,i=Math.floor(x/12)+512,j=Math.floor(z/12)+512;for(let p=-1;p<2;p++)for(let q=-1;q<2;q++)for(const t of grid.get((i+p)*1024+j+q)||[]){const h=(y-t[1])/t[3];if(h>0&&h<1.08&&Math.hypot(t[0]-x,t[2]-z)<t[3]*((t[4]|0)===2?.32:.24*(1.05-h))+.7)return true}}return false}
 
 // ---- flying
 /** f.k: 0 the wing comes up, 1 running, 2 in the air, 3 down, 4 at rest */
 export function begin(cells){if(!grid)crowns(cells);const x=UP[0],z=UP[1];return{k:0,t:0,x,z,y:height(x,z)+FOOT,h:.08,b:0,v:0,vy:0,air:0,rise:-1.12,l:0,r:0,flat:1,legs:1,near:1e9,gone:0,wide:0}}
 /** looks after itself: out over the valley, down in circles south of the meadow, then up the slope into the ring */
 function lead(f){const H=f.y-FOOT-height(...DOWN),dx=DOWN[0]-f.x,dz=DOWN[1]-f.z,D=Math.hypot(dx,dz),to=(x,z)=>wrap(Math.atan2(x-f.x,z-f.z)-f.h);
-  if(f.last){const e=to(DOWN[0],DOWN[1]);return{w:D<14?0:clamp(e*2.2,-1,1),brake:f.y-FOOT-height(f.x,f.z)<3.2?1:clamp((D/Math.max(1,H-3)-4.7)*-.35,0,.55),fast:0}}
+  if(f.last){let e=to(DOWN[0],DOWN[1]);
+    // trees on the way in are flown round, not through
+    if(D>45){const free=a=>{for(let q=8;q<Math.min(D-25,95);q+=6)for(const o of[-5,0,5]){const h=f.h+a,x=f.x+Math.sin(h)*q+Math.cos(h)*o,z=f.z+Math.cos(h)*q-Math.sin(h)*o;if(lid(x,z)>height(x,z)+2&&lid(x,z)>f.y-FOOT-q*.2-2)return false}return true};for(const o of[0,.12,-.12,.24,-.24,.4,-.4,.6,-.6,.85,-.85])if(free(e+o)){e+=o;break}}
+    return{w:D<14?0:clamp(e*2.2,-1,1),brake:f.y-FOOT-height(f.x,f.z)<3.2?1:clamp((D/Math.max(1,H-3)-4.7)*-.35,0,.55),fast:0}}
   const cx=DOWN[0],cz=DOWN[1]+250,R=95,ex=f.x-cx,ez=f.z-cz,d=Math.hypot(ex,ez),need=D/4.6+6;
-  if(H<need+14&&Math.abs(to(DOWN[0],DOWN[1]))<.45&&D<520)f.last=1;
-  if(d>R*2.2)return{w:clamp(to(cx+R,cz)*1.6,-.8,.8),brake:0,fast:H>D/4+120?1:0};
+  if(H<need+28&&Math.abs(to(DOWN[0],DOWN[1]))<.45&&D<520)f.last=1;
+  if(d>R*2.2)return{w:clamp(to(cx+R,cz)*1.6,-.8,.8),brake:0,fast:H>D/4+160?1:0};
   const t=Math.atan2(ex,ez)+.45,e=to(cx+Math.sin(t)*R,cz+Math.cos(t)*R);return{w:clamp(e*1.5,-.75,.75),brake:0,fast:H>260?1:0}}
 /** one step. c: {w -1..1 left +, brake, fast}; says what happened */
 export function fly(f,c,dt,auto){let say='';f.t+=dt;const gnd=height(f.x,f.z);

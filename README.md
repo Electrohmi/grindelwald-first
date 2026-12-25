@@ -14,6 +14,7 @@
 - `web/js/street.js`: 역 앞 Dorfstrasse의 상점, 호텔, 주차된 차, 가로등, 돌담 (위치는 swissimage 항공사진, 건물별 색은 `houses.js`의 `LOOK`). 포장 구역은 `build.py`의 `PX`
 - 곤돌라 역: `build.js`의 `cableway`가 네 역 안에서 케이블을 수평·직선으로 두고, 노선이 꺾이는 역은 반지름 9 m 곡선 레일로 잇는다. `tests/station.cjs`가 캐빈이 역 구조물이나 땅에 닿는지, 바닥 높이와 기울기를 검사
 - `node tests/corridor.cjs cart|bike`: every half metre of a course, does a building, awning, rock, sign, tree or the ground reach into the space a rider can use?
+- `node tests/clock.cjs`: a browser may hand out a frame time that lies before the last one; is the camera still behind the rider?
 - `web/js/revive.js`: 다른 앱을 쓰는 동안 브라우저가 그래픽 메모리를 회수하면, 화면으로 돌아왔을 때 다시 불러와 같은 자리에서 일시정지 상태로 잇는다 (`tests/revive.cjs`)
 - `tools/mainstreet.py`: Dorfstrasse 중심선(`STREET`과 같은 목록). `pave.py`가 중심선까지의 거리를 `pave.png` 초록 채널에 넣고, 셰이더가 끊김 없는 차도와 경계석을 그림. `tests/street.cjs`가 도로가 끊긴 곳과 차도에 놓인 물건을 검사
 - `tools/vehicles.py`, `cable.py`, `human.py` (공용 `bl.py`): Blender 5.3으로 카트·트로티바이크·곤돌라·철탑·역·플라이어·사람을 만들어 GLB로 내보내기. `gltfpack -kn -km` (곤돌라·철탑·역은 `-kv -noq` 추가, `summit.py`도 `-kn -km`)로 압축해 `web/models`에 둠

@@ -1,0 +1,11 @@
+// clock.cjs [bike] : a browser may hand out a frame time that lies before the last one (screen capture, a change of display). The ride and the camera must not be thrown by it
+const {chromium}=require('playwright'),http=require('http'),fs=require('fs'),path=require('path');const W=path.join(__dirname,'../web'),m=process.argv[2]||'bike';
+const T={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.webp':'image/webp','.jpg':'image/jpeg','.png':'image/png','.svg':'image/svg+xml'};
+(async()=>{const sv=http.createServer((q,r)=>{const f=path.join(W,decodeURIComponent(q.url.split('?')[0]).replace(/\/$/,'/index.html'));fs.readFile(f,(e,b)=>{if(e){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':T[path.extname(f)]||'application/octet-stream'});r.end(b)})}).listen(0);
+ const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']}),p=await b.newPage({viewport:{width:320,height:200}});
+ await p.addInitScript(()=>{let last=0,at=-1,to=0;const o=requestAnimationFrame.bind(window);window.requestAnimationFrame=f=>o(t=>{if(window.__back){at=t;to=last-window.__back;window.__back=0;window.__used=1}if(t!==at)last=t;f(t===at?to:t)})}); // measured from the last frame, however slow this machine draws
+ await p.goto(`http://127.0.0.1:${sv.address().port}/`);await p.waitForFunction('!!window.G',null,{timeout:240000});
+ await p.evaluate(m=>{G.setAuto(true);G.start(m);G.st.halt=false},m);await p.waitForFunction('G.st.s>6',null,{timeout:200000});
+ const far=()=>p.evaluate(()=>G.cam.position.distanceTo(G.pos)),a=await far();
+ const r=await p.evaluate(()=>new Promise(d=>{const s0=G.st.s;let n=0,far=0,back=0;window.__back=700;const f=()=>{far=Math.max(far,G.cam.position.distanceTo(G.pos));back=Math.max(back,s0-G.st.s);++n<6?requestAnimationFrame(f):d({far,back,used:!!window.__used})};requestAnimationFrame(f)}));
+ const ok=r.used&&r.far<a+3&&r.back<.05;console.log(ok?'PASS':'FAIL',`camera ${a.toFixed(1)} m from the rider, ${r.far.toFixed(1)} m after a frame time 0.7 s in the past; the ride went back ${r.back.toFixed(2)} m`);await b.close();sv.close();process.exit(ok?0:1)})().catch(e=>{console.log('FAIL',e.message);process.exit(1)});

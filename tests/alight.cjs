@@ -1,0 +1,20 @@
+// the end of the gondola ride: slow round the wheel, doors open, one steps out, walks on real floors and through an open door, out to the square
+const {open}=require('./shot.cjs');(async()=>{const o=await open('q=low&dpr=.4&sky=256',{width:400,height:300});let bad=0;const ok=(n,v,x='')=>{console.log(v?'PASS':'FAIL',n,x);if(!v)bad++};
+const r=await o.p.evaluate(async()=>{const G=window.G,V=G.pos.constructor,st=G.st,C=G.cable,out={};
+ G.start('gondola');st.s=C.len-80;for(let i=0;i<5;i++)G.step(1/60);
+ // triangles of the building near the way
+ G.scene.updateMatrixWorld(true);const S=C.stations.at(-1),tri=[],own=new Set();for(const q of[G.hiker.root,G.myCabin])q.traverse(m=>own.add(m));
+ G.scene.traverse(m=>{if(!m.isMesh||m.isInstancedMesh||own.has(m)||m.name==='rope'||m.geometry.isInstancedBufferGeometry||!m.geometry.attributes.position||m.geometry.attributes.position.count>4e5||m.material.isShaderMaterial)return;const P=m.geometry.attributes.position,I=m.geometry.index,n=I?I.count:P.count;m.geometry.boundingBox||m.geometry.computeBoundingBox();const bb=m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld);if(bb.max.x<S.x-20||bb.min.x>S.x+20||bb.max.z<S.z-25||bb.min.z>S.z+15)return;for(let i=0;i<n;i+=3){const t=[0,1,2].map(j=>new V().fromBufferAttribute(P,I?I.getX(i+j):i+j).applyMatrix4(m.matrixWorld));if(t.some(p=>Math.hypot(p.x-S.x,p.z-S.z)<24))tri.push(t)}});
+ const e1=new V(),e2=new V(),h=new V(),q=new V(),w=new V();const ray=(o,d,far)=>{let best=1e9;for(const[a,b,c]of tri){e1.subVectors(b,a);e2.subVectors(c,a);h.crossVectors(d,e2);const k=e1.dot(h);if(Math.abs(k)<1e-9)continue;w.subVectors(o,a);const u=w.dot(h)/k;if(u<0||u>1)continue;q.crossVectors(w,e1);const v=d.dot(q)/k;if(v<0||u+v>1)continue;const t=e2.dot(q)/k;if(t>0&&t<far&&t<best)best=t}return best};
+ const down=new V(0,-1,0),d=new V(),p0=new V();let v0=0,doorAt=null,maxGap=0,where='',walls=0,wat='',jump=0,n=0,T0=0,prev=null,prevYaw=null,spin=0,lift=0;out.slow=0;
+ while(!st.done&&n++<9000){G.step(1/60);G.camera(1/60);C.update(n/60,st.s,G.cam.position);if(!st.out)continue;T0+=1/60;out.slow=Math.max(out.slow,st.v);
+  if(st.out===1){const x=G.hiker.root.position.x,l=G.myCabin.children[0].children,open=Math.abs(l.at(-1).position.z);if(x<-.55&&doorAt==null)doorAt=open}
+  if(st.out>=2){if(prev){const s=Math.hypot(G.pos.x-prev.x,G.pos.z-prev.z);jump=Math.max(jump,s);if(s>1e-4&&n%3===0){d.set((G.pos.x-prev.x)/s,0,(G.pos.z-prev.z)/s);for(const y of[.9,1.5])for(const k of[-.25,0,.25]){const t=ray(p0.set(G.pos.x-d.z*k,G.pos.y+y,G.pos.z+d.x*k),d,.3);if(t<.3){walls++;wat=`${G.pos.x.toFixed(1)},${G.pos.z.toFixed(1)}`}}}lift=Math.max(lift,Math.abs(G.pos.y-prev.y))}
+   if(n%4===0){const t=ray(p0.set(G.pos.x,G.pos.y+.6,G.pos.z),down,3);const g=G.height(G.pos.x,G.pos.z),y=Math.max(t<3?G.pos.y+.6-t:-1e9,g),e=Math.abs(G.pos.y-y);if(e>maxGap){maxGap=e;where=`${G.pos.x.toFixed(1)},${G.pos.z.toFixed(1)}`}}
+   prev=(prev||new V()).copy(G.pos)}}
+ Object.assign(out,{done:!!st.done,time:T0,doorAt,maxGap,where,walls,wat,jump,lift,tri:tri.length,far:Math.hypot(G.pos.x-S.x,G.pos.z-S.z)});
+ // the others: after a restart one sits in the cabin again; the row of cabins stays evenly spread and never jumps
+ G.start('gondola');G.step(1/60);out.back=G.hiker.root.parent===G.myCabin&&!st.out&&Math.abs(G.myCabin.children[0].children.at(-1).position.z)<.001;return out});
+ok('the ride ends by itself outside',r.done&&r.far>12,`${r.time.toFixed(1)} s, ${r.far.toFixed(1)} m from the wheel`);ok('the cabin crawls while one gets out',r.slow<.65,r.slow.toFixed(2)+' m/s');ok('the door is open before anyone goes through',r.doorAt>.5,String(r.doorAt));ok('feet stay on floor, steps and ground',r.maxGap<.15,`${r.maxGap.toFixed(3)} m at ${r.where}`);ok('nobody walks through a wall or railing',!r.walls,`${r.walls} ${r.wat} (${r.tri} triangles)`);ok('no jump on the way',r.jump<.04&&r.lift<.05,`${r.jump.toFixed(3)} ${r.lift.toFixed(3)}`);ok('a new ride starts seated behind closed doors',r.back);
+
+console.log(bad?'FAILED '+bad:'all good');await o.close()})()

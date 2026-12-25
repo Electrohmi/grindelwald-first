@@ -152,6 +152,7 @@ def lettering(s,size,w,u,y,m=WHITE,d=.12):
         g=np.array([v.co.x,v.co.z,-v.co.y]);q=g@R+ctr;v.co=P(*q)
     if sum(p.normal@Vector(P(*w.n)) for p in o.data.polygons)<0: o.data.flip_normals()
     EXTRA.append(o)
+hd=np.array([60.1,0,10.3]);hd/=np.linalg.norm(hd);hs=np.array([-hd[2],0,hd[0]]);hc=W_(84.9,-1810.1);DOORS=[]
 EXTRA=[];size=lambda b:np.concatenate([p for _,p in b]);rep=[]
 main=max(B,key=len)
 # ---------- 1. Bergrestaurant First + connecting gallery + gondola hall (one surveyed complex)
@@ -168,6 +169,10 @@ for w in walls(main):
         east=w.n[0]>.9 and x>90 and L>12;holes=[]
         if east:
             uo=lambda x_,z_:float((W_(x_,z_))@w.u);c=uo(95.6,-1808.2);holes=[(c-6.0,c+6.0,2165.6-O[1],2173.15-O[1])]
+        front=L>10 and w.n[2]<-.8
+        if front:
+            g=2166.05-O[1];bay=[(w.u0+1.1+i*(L-2.2)/6+.12,w.u0+1.1+(i+1)*(L-2.2)/6-.12) for i in range(6)];eo=lambda u:float((w.at(u,0)-hc)@hd)
+            holes=[(q[0],q[1],g+.05,g+2.75) for q in bay if eo(sum(q)/2)>.6]
         w.draw([(2169.4-O[1],CONC),(99,BARN)],holes)
         if east:
             a,b,c_,d=holes[0]
@@ -175,7 +180,14 @@ for w in walls(main):
             blk(BLUE,w.at((a+b)/2,d,.05),w.u,b-a+.3,.35,.4);lettering('FIRST  2168 m',1.05,w,(a+b)/2,d+1.75)
         elif L>10 and w.n[2]<-.8: # plaza side: entrance
             m_=(w.u0+w.u1)/2;g=2166.05-O[1]
-            for i in range(6): w.win(w.u0+1.1+i*(L-2.2)/6+.12,w.u0+1.1+(i+1)*(L-2.2)/6-.12,g+.05,g+2.75,1,1,.1,STEEL)
+            for q in bay:
+                e_=eo(sum(q)/2)
+                if e_<1.2 or e_>5.4: w.win(*q,g+.05,g+2.75,1,1,.1,STEEL);continue
+                DOORS.append(e_)
+                for u in q: blk(STEEL,w.at(u,g+1.4,.03),w.u,.1,2.7,.16)
+                blk(STEEL,w.at(sum(q)/2,g+2.75,.03),w.u,q[1]-q[0]+.1,.12,.2)
+            for d_ in(-1,1): # the two leaves, slid aside in front of the bays next to them
+                c_=max(DOORS)+1.86 if d_>0 else min(DOORS)-1.86;u=min(np.linspace(w.u0,w.u1,400),key=lambda u:abs(eo(u)-c_));u=float(np.clip(u,w.u0+.9,w.u1-.9));w_=w.o;w.o=w.o+w.n*.12;w.win(u-.84,u+.84,g+.05,g+2.6,1,0,.07,STEEL);w.o=w_
             blk(DARK,w.at(m_,g+3.15,.9),w.u,L-1.6,.16,1.9);lettering('FIRSTBAHN',.95,w,m_,g+4.6)
             n_=int(L/2.4)
             for i in range(n_):
@@ -218,12 +230,85 @@ for w in walls(main):
         for k in range(-2,3): # brackets under the gable
             uu=u+k*2.9;top=max([y for y in np.arange(F,w.y1,.1) if w.has(uu,y)],default=0)
             if top>F+2.2: beam(BEAM,w.at(uu,top-1.15,.05),w.at(uu,top-.42,1.1),.16,.2)
-# hall inside: floor, back wall, wheel
-hd=np.array([60.1,0,10.3]);hd/=np.linalg.norm(hd);hs=np.array([-hd[2],0,hd[0]]);hc=W_(84.9,-1810.1)
-blk(CONC,W_(86.2,-1809.3,2166.45-O[1]),hd,15.6,.3,15.5);blk(DARK,hc+Y*(2171.95-O[1])+hd*-1.0,hd,4.6,.25,5.6);blk(BLUE,hc+Y*(2172.6-O[1])+hd*3,hd,13,.4,.5)
-blk(DARK,hc-hd*4.6+Y*(2169.4-O[1]),hs,15,5.6,.2)
-for s in(-1,1):
-    for d in(1,6,10.6): blk(BLUE,hc+hs*s*4.5+hd*d+Y*(2169.6-O[1]),hd,.3,6.2,.3)
+# ---------- the hall inside, laid out like the valley station: the cabins roll round the wheel along a platform; four steps lead down to the doors
+PF,LF_,RY,LN=2167.32-O[1],2166.6-O[1],2171.67-O[1],2.7 # platform (level with the floor of a cabin), hall floor, rope (web/js/build.js), half the gauge
+R3=lambda e,k,y:hc+hd*e+hs*k+Y*y
+HX=[np.array(q) for q in((-7.75,-6.35),(-7.75,8.1),(-6.45,8.1),(-6.45,10.6),(9.2,10.5),(8.95,-9.55),(-6.45,-9.35),(-6.45,-6.35))]
+YEL=mat('hyellow',0xe6c23a,.55);MAT_=mat('hrubber',0x1c1d1f,.95);FLOOR=mat('hfloor',0x6a6962,.95);GAL=mat('galv',0x8b9496,.5,.55);WHEEL=mat('hwheel',0xb5651f,.6);PANEL=tmat('hpanel',timber((.55,.42,.28),(.68,.54,.38),10),.85,2.6);STEP=mat('hstep',0x9a988f,.95)
+LAMP=mat('hlamp',0xffffff,.5);b_=LAMP.node_tree.nodes['Principled BSDF'];b_.inputs['Emission Color'].default_value=(1,.97,.9,1);b_.inputs['Emission Strength'].default_value=2.2
+def wall_at(p,n):
+    b=20.
+    for u,v in zip(HX,HX[1:]+HX[:1]):
+        A_=np.array([n,u-v]).T
+        if abs(np.linalg.det(A_))<1e-6: continue
+        t,q=np.linalg.solve(A_,u-p)
+        if t>0 and -.001<=q<=1.001: b=min(b,t)
+    return b
+up=lambda m,q:face(m,q if np.cross(np.subtract(q[1],q[0]),np.subtract(q[2],q[0]))[1]>0 else q[::-1])
+def both(m,q): face(m,q);face(m,q[::-1])
+from mathutils.geometry import tessellate_polygon
+for t in tessellate_polygon([[Vector((*q,0)) for q in HX]]): up(FLOOR,[R3(*HX[i],LF_) for i in t])
+RO,RI,AE,NW=LN+1.16,LN-1.06,12.9,2.5 # edge of the platform, of the island, end of both; width on the side where one gets off
+E0,E1=0.,sorted(DOORS)[0]-1.0
+def edge(r,k=16): return [((a,-r),(0,-1)) for a in np.linspace(AE,0,k)]+[((-r*math.sin(t),-r*math.cos(t)),(-math.sin(t),-math.cos(t))) for t in np.linspace(0,math.pi,25)[1:-1]]+[((a,r),(0,1)) for a in np.linspace(0,AE,k)]
+q=edge(RO)
+for (p0,n0),(p1,n1) in zip(q,q[1:]):
+    f=lambda p,n,d,y:R3(p[0]+n[0]*d,p[1]+n[1]*d,y);w=[wall_at(np.array(p),np.array(n)) if p[0]<8.9 else 1.9 for p,n in((p0,n0),(p1,n1))]
+    if p0[1]<0 and p0[0]>=0 and p1[0]>=0: w=[NW if p[0]<8.9 else 1.9 for p in(p0,p1)];w=[max(w)]*2 if max(p0[0],p1[0])<9.6 else [1.9]*2;both(CONC,[f(p0,n0,w[0],LF_-.7),f(p1,n1,w[1],LF_-.7),f(p1,n1,w[1],PF),f(p0,n0,w[0],PF)])
+    a,b=min(1.7,w[0]-.2),min(1.7,w[1]-.2) # strips side by side, not on top of each other: positions are stored to about 6 mm
+    for m,u,v in((YEL,(0,0),(.17,.17)),(MAT_,(.17,.17),(a,b)),(FLOOR,(a,b),w)): up(m,[f(p0,n0,u[0],PF),f(p1,n1,u[1],PF),f(p1,n1,v[1],PF),f(p0,n0,v[0],PF)])
+    both(CONC,[f(p0,n0,0,LF_-.7),f(p1,n1,0,LF_-.7),f(p1,n1,0,PF),f(p0,n0,0,PF)])
+both(CONC,[R3(0,-RO,LF_),R3(0,-9.5,LF_),R3(0,-9.5,PF),R3(0,-RO,PF)])
+for s_ in(-1,1): both(CONC,[R3(AE,s_*RO,LF_-.7),R3(AE,s_*(RO+1.9),LF_-.7),R3(AE,s_*(RO+1.9),PF),R3(AE,s_*RO,PF)])
+q=edge(RI,8);AI=8.8
+q=[((min(p[0],AI),p[1]),n) for p,n in q]
+for (p0,n0),(p1,n1) in zip(q,q[1:]):
+    if p0==p1: continue
+    a,b=R3(*p0,PF),R3(*p1,PF)
+    up(FLOOR,[a,b,R3(max(p1[0],0),0,PF),R3(max(p0[0],0),0,PF)] if p0[0]!=p1[0] and max(p0[0],p1[0])>0 else [a,b,R3(0,0,PF)])
+    both(CONC,[R3(*p0,LF_),R3(*p1,LF_),b,a])
+both(CONC,[R3(AI,-RI,LF_),R3(AI,RI,LF_),R3(AI,RI,PF),R3(AI,-RI,PF)])
+# steps down to the doors, as wide as both of them; railings elsewhere
+S0,S1=min(DOORS)-1.,max(DOORS)+1.
+for i in range(3): blk(STEP,R3((S0+S1)/2,-RO-NW-.15-i*.3,LF_+.27-i*.09),hd,S1-S0,.54-i*.18,.3)
+def handrail(P_,m=STEEL):
+    for a,b in zip(P_,P_[1:]):
+        L=np.linalg.norm(np.subtract(b,a));n=max(1,round(L/1.3))
+        for h in(.5,1.02): beam(m,np.add(a,Y*h),np.add(b,Y*h),.045)
+        for i in range(n+1): c=np.array(a)+(np.array(b)-a)*i/n;blk(m,c+Y*.51,hd,.045,1.02,.045)
+k_=-RO-NW+.06
+handrail([R3(.06,-9.3,PF),R3(.06,k_,PF),R3(S0,k_,PF)]);handrail([R3(S1,k_,PF),R3(12.8,k_,PF)] if S1<8 else [])
+for e_ in(S0,S1): handrail([R3(e_,k_,PF),R3(e_,k_-.95,LF_)])
+# the west side of the hall is dug into the slope: panelled walls
+for a,b in zip(HX,HX[1:]+HX[:1]):
+    if max(a[0],b[0])>-6: continue
+    both(PANEL,[R3(*a,LF_),R3(*b,LF_),R3(*b,2172.6-O[1]),R3(*a,2172.6-O[1])])
+# rails, tyres and beams that carry the cabins
+loop=lambda r,y,m=11,e=9.4:[R3(e,-r,y),R3(0.,-r,y)]+[R3(-r*math.sin(t),-r*math.cos(t),y) for t in np.linspace(0,math.pi,m)[1:-1]]+[R3(0.,r,y),R3(e,r,y)]
+for r in(LN+.55,LN-.55):
+    q=loop(r,RY+.62)
+    for a,b in zip(q,q[1:]): beam(BLUE,a,b,.2,.3)
+for s_ in(-1,1):
+    for i in range(12): c=R3(.5+i*.78,s_*(LN+.28),RY+.40);EXTRA.append(lathe([(-.06,0),(-.06,.15),(-.035,.17),(.035,.17),(.06,.15),(.06,0)],MAT_,*c,14))
+for e_ in(-3.4,1.6,6.6):
+    beam(BLUE,R3(e_,-6.2,RY+1.2),R3(e_,6.2,RY+1.2),.24,.36)
+    for k in(-LN-.55,LN+.55,-LN+.55,LN-.55): beam(BLUE,R3(e_,k,RY+.7),R3(e_,k,RY+1.1),.12)
+for e_ in(-3.4,8.2):
+    for k in(-6.05,6.05): beam(BLUE,R3(e_,k,PF),R3(e_,k,RY+1.1),.34)
+beam(BLUE,R3(8.2,-6.2,RY+1.2),R3(8.2,6.2,RY+1.2),.24,.36);beam(BLUE,R3(-3.6,0,RY+1.2),R3(8.4,0,RY+1.2),.3,.36);blk(GAL,R3(0,0,RY+.85),hd,1.1,.5,1.1)
+beam(BLUE,R3(9.2,-4.5,2172.9-O[1]),R3(10.4,-4.5,2172.9-O[1]),.3,.35);beam(BLUE,R3(9.2,4.5,2172.9-O[1]),R3(10.4,4.5,2172.9-O[1]),.3,.35)
+for e_ in(-1,4.2):
+    for k in(-5.4,0,5.4): beam(LAMP,R3(e_-1.2,k,RY+1.0),R3(e_+1.2,k,RY+1.0),.14,.06)
+beam(LAMP,R3(1.,-8.3,2170.6-O[1]),R3(6.,-8.3,2170.6-O[1]),.14,.06)
+# the way out: a sign over the doors, one hanging over the platform
+import types
+def board(c,n,L,H,s1,m=mat('signblue',0x12408a,.5),size=.34):
+    n=n/np.linalg.norm(n);w=types.SimpleNamespace(u=np.array([n[2],0,-n[0]]),n=n);w.at=lambda u,y,d=0:c+w.u*u+Y*y+n*d;blk(m,c,w.u,L,H,.07);lettering(s1,size,w,0,0,WHITE,.045)
+de=(S0+S1)/2
+board(R3(de,-9.42,2169.35-O[1]),hs,3.0,.52,'Ausgang  Exit');board(R3(de,-RO-1.2,2170.35-O[1]),hs,2.9,.5,'Ausgang  Exit');board(R3(de,-RO-1.28,2170.35-O[1]),-hs,2.9,.5,'Firstbahn  Grindelwald',size=.27);board(R3(-6.9,0,2170.6-O[1]),hd,5.2,.95,'FIRST  2168 m',size=.6)
+for e_ in(-1.2,1.2): beam(STEEL,R3(de+e_,-RO-1.2,2170.6-O[1]),R3(de+e_,-RO-1.2,RY+1.3),.03)
+blk(STEP,R3(de,-10.15,2166.32-O[1]-.3),hd,S1-S0+.4,.6,1.9);blk(STEP,R3(de,-9.72,2166.47-O[1]-.3),hd,S1-S0,.6,1.06) # doorstep on the plaza
+print('DOORS',[round(d,2) for d in DOORS],'steps',round(S0,2),round(S1,2))
 # launch frame in front of the opening: blue steel with orange catwalks
 for s in(-1,1):
     beam(BLUE,hc+hd*10.4+hs*s*4.5+Y*(2172.9-O[1]),hc+hd*19.6+hs*s*4.5+Y*(2172.9-O[1]),.3,.35);blk(ORANGE,hc+hd*14.2+hs*s*3.35+Y*(2173.1-O[1]),hd,7.2,.08,.9)
@@ -314,6 +399,6 @@ root=group('summit',objs+EXTRA)
 print('fronts',rep);print('ground at plaza',gnd(88,-1830)+O[1])
 export(OUT,export_image_format='JPEG',export_jpeg_quality=85,export_vertex_color='NONE')
 if len(sys.argv)>3:
-    for i,(cx,cy,cz,lx,ly,lz) in enumerate([(66,2181,-1700,70,2170,-1752),(28,2176,-1722,62,2170,-1752),(135,2182,-1835,85,2169,-1808),(118,2186,-1880,80,2168,-1820)]):
+    for i,(cx,cy,cz,lx,ly,lz) in enumerate([(66,2181,-1700,70,2170,-1752),(28,2176,-1722,62,2170,-1752),(135,2182,-1835,85,2169,-1808),(118,2186,-1880,80,2168,-1820),(77.8,2169.6,-1812,90,2168,-1813),(89,2169.2,-1838,87,2168.4,-1815)]):
         if len(sys.argv)>4 and str(i) not in sys.argv[4]: continue
         render(f'{sys.argv[3]}{i}.jpg',P(*(np.array([cx,cy,cz])-O)),P(*(np.array([lx,ly,lz])-O)),1000,640,30,10)

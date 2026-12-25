@@ -29,7 +29,7 @@ def cab(lo=False):
             for l,(a,b) in zip(f.loops,((u+1,v),(u,v),(u,v+1),(u+1,v+1))): l[uv].uv=(a/NU*7.2/.32,b/(NV-1)*2.22/.32)
     B0,B1,TP=.365,.425,.865
     if not lo:
-        for co,no in [((s*.70,0,0),(1,0,0)) for s in(1,-1)]+[((0,s*q,0),(0,1,0)) for s in(1,-1) for q in(.66,.07)]+[((0,0,y0+(y1-y0)*t),(0,0,1)) for t in(B0,B1,TP)]: bmesh.ops.bisect_plane(bm,geom=bm.verts[:]+bm.edges[:]+bm.faces[:],plane_co=co,plane_no=no)
+        for co,no in [((s*.70,0,0),(1,0,0)) for s in(1,-1)]+[((0,s*q,0),(0,1,0)) for s in(1,-1) for q in(.70,.66,.07)]+[((0,0,0),(0,1,0))]+[((0,0,y0+(y1-y0)*t),(0,0,1)) for t in(.05,B0,B1,TP,.91)]: bmesh.ops.bisect_plane(bm,geom=bm.verts[:]+bm.edges[:]+bm.faces[:],plane_co=co,plane_no=no)
     for f in bm.faces:
         c=f.calc_center_median(); x,y,z=c.x,c.z,-c.y; v=(y-y0)/(y1-y0); side=abs(x)/hx>abs(z)/hz
         if side: win=B0<v<TP and .07<abs(z)<.66

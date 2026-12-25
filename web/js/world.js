@@ -92,6 +92,8 @@ export async function load(R,Q,prog){
   for(const[i,j,h]of cl.post)core[j*CORE.w+i]=h; // the rock face mesh stands in front of these
   for(let j=452;j<459;j++)for(let i=808;i<814;i++)if(Math.hypot(i*2.5-2026.8,j*2.5-1138.4)<5.6){const k=j*CORE.w+i;core[k]=Math.min(core[k],2182.8)} // under the concrete of the First View platform
   for(let j=453;j<=457;j++)for(let i=809;i<=813;i++)core[j*CORE.w+i]-=.5; // and under its finer rock
+  // inside the station on First the ground lies under its floor: the survey runs up the slope through the back of the hall
+  for(let j=460;j<500;j++)for(let i=820;i<850;i++){const x=-2000+i*2.5-84.9,z=-3000+j*2.5+1810.1,e=x*.9856+z*.1689,s=-x*.1689+z*.9856;if(e>-10.2&&e<8.8&&s>-9.3&&s<10.4)core[j*1601+i]=Math.min(core[j*1601+i],2165.4)}
   W.core=core;W.mid=mid;W.far=far;W.treesPng=trees;
   const m=new Uint8Array(mask.w*mask.h*4);for(let i=0,n=mask.w*mask.h;i<n;i++){m[i*4]=mask.d[i*3];m[i*4+1]=mask.d[i*3+1];m[i*4+2]=mask.d[i*3+2];m[i*4+3]=255}W.mask=m;
   {const w=W.world?.routes?.walk??W.routes?.walk;if(!w)console.error('walk route missing');else for(let q=-9;q<11;q++){const p=q<0?[w.x[0]+(w.x[0]-w.x[1])*-q,w.z[0]+(w.z[0]-w.z[1])*-q]:[w.x[q],w.z[q]];const ci=Math.round((p[0]+2000)/2.5),cj=Math.round((p.at(-1)+3000)/2.5);for(let j=cj-3;j<=cj+3;j++)for(let i=ci-3;i<=ci+3;i++){const k=(j*1601+i)*4;m[k]=Math.min(m[k],16*(.6+Math.hypot(i*2.5-2000-p[0],j*2.5-3000-p.at(-1))))}}} // no grass on the footpath to the cliff

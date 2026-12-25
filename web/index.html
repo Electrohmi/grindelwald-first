@@ -14,7 +14,7 @@
  <div id="acts"></div><button id="go" class="main">곤돌라 타고 올라가기</button></section>
 <div id="hud" hidden>
  <header><svg class="ch" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="5"/><path d="M13 6.5h6V13h6.5v6H19v6.5h-6V19H6.5v-6H13z"/></svg><h2 id="ttl"></h2><span id="rt"></span></header>
- <div id="dash"><p class="sp"><b id="spd">0</b><span>km/h</span></p><div class="pb"><i id="pg"></i></div><p class="st"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19l6.5-12 4 7 2-3.2L21 19z"/></svg><b id="alt"></b> m</p><p class="st"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4M5 5h12l-2.5 3.5L17 12H5"/></svg><b id="rem"></b> m 남음</p></div>
+ <div id="dash"><p class="sp"><b id="spd">0</b><span>km/h</span></p><div class="pb"><i id="pg"></i></div><p class="st"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19l6.5-12 4 7 2-3.2L21 19z"/></svg><b id="alt"></b> m<span id="fps" hidden></span></p><p class="st"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4M5 5h12l-2.5 3.5L17 12H5"/></svg><b id="rem"></b> m 남음</p></div>
  <nav aria-label="게임 메뉴"><button id="bj" class="tx" aria-label="여정"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0113 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg><span>여정</span></button>
   <button id="au" class="tx" aria-pressed="false" aria-label="자동 주행"><i></i><span>자동</span></button>
   <button id="bv" aria-label="시점 바꾸기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
@@ -26,6 +26,7 @@
   <div class="ln">날씨</div><div class="seg" id="wx"><button data-w="clear">맑음</button><button data-w="snow">눈 내림</button><button data-w="white">맑은 설경</button></div>
   <div class="ln"><label for="vo">소리 크기</label><output id="vv"></output></div><input id="vo" type="range" min="0" max="1" step="0.05">
   <label class="ln">급커브 자동 감속<input id="as" type="checkbox" role="switch"></label>
+  <label class="ln">FPS 표시<input id="fs" type="checkbox" role="switch"></label>
   <label class="ln">화질<select id="qs"><option value="auto">자동</option><option value="high">높음</option><option value="mid">보통</option><option value="low">가볍게</option></select></label>
   <div class="tl"><button id="bs"></button><button id="br"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 5v5h5"/><path d="M5 10a7.5 7.5 0 111 6.5"/></svg><span>다시 시작</span></button><button id="bf"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>전체 화면</span></button></div>
   <div class="keys"><b>키보드</b><p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><i>또는 방향키</i><span>걷기, 핸들</span></p><p><kbd>Shift</kbd><span>달리기, 가속</span></p><p><kbd>Space</kbd><span>멈춤, 브레이크</span></p><p><kbd>F</kbd><span>자동 켜고 끄기</span></p><p><kbd>Z</kbd><span>되감기</span></p><p><kbd>E</kbd><span>벤치에 앉기</span></p><p><kbd>C</kbd><span>시점</span></p><p><kbd>M</kbd><span>여정</span></p><p><kbd>P</kbd><kbd>Esc</kbd><span>일시정지</span></p><p><kbd>R</kbd><kbd>R</kbd><span>처음부터</span></p></div></aside>

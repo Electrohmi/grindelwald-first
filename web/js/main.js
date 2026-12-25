@@ -21,6 +21,7 @@ const tape=new Tape(),vhs=new Vhs();
 
 const $=s=>document.querySelector(s),P=new URLSearchParams(location.search);
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('gf.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('gf.'+k,JSON.stringify(v))}catch{}}};
+const rate={on:store.get('fps',true),t:0,n:0}; // frames really drawn, twice a second; a gap (another tab) starts the count afresh
 // ---- quality: chosen from the device, changeable in settings
 const touch=matchMedia('(pointer:coarse)').matches,small=Math.min(screen.width,screen.height)<600;
 const PRE={low:{photo:768,photoM:1024,photoN:1536,photoW:1024,ridge:[1300,7000,14500],nearLod:20,lod:150,sky:2048,grass:.55,nearTrees:160,treeR:42,branches:80,shadow:1024,dpr:1.25,treeK:.6,grassShadow:false,msaa:true},
@@ -358,15 +359,23 @@ const muteUI=()=>{const m=!snd.on;$('#bs').setAttribute('aria-pressed',m);$('#bs
 {const v=$('#vo'),show=()=>$('#vv').textContent=Math.round(v.value*100)+'%';v.value=snd.vol=store.get('vol',.5);show();v.oninput=()=>{snd.start();snd.volume(+v.value);if(!snd.on&&+v.value>0){snd.mute(false);store.set('mute',false);muteUI()}store.set('vol',+v.value);show()}}
 $('#bs').onclick=()=>{snd.start();snd.mute(snd.on);store.set('mute',!snd.on);muteUI()};snd.on=!store.get('mute',false);muteUI();
 $('#bf').onclick=async()=>{try{document.fullscreenElement?await document.exitFullscreen():await document.documentElement.requestFullscreen()}catch{toast('이 기기에서는 전체 화면을 쓸 수 없어요')}};
-$('#au').setAttribute('aria-pressed',auto);$('#au').onclick=e=>{auto=!auto;st.halt=false;store.set('auto',auto);$('#au').setAttribute('aria-pressed',auto);e.currentTarget.blur();toast(auto?'자동 주행을 켰어요. 직접 조작하면 잠시 넘겨받을 수 있어요':'자동 주행을 껐어요')};$('#as').checked=assist;$('#as').onchange=e=>{assist=e.target.checked;store.set('help',assist)};$('#qs').value=qName;$('#qs').onchange=e=>{store.set('q',e.target.value);toast('화질은 새로고침하면 바뀌어요')};
+$('#au').setAttribute('aria-pressed',auto);$('#au').onclick=e=>{auto=!auto;st.halt=false;store.set('auto',auto);$('#au').setAttribute('aria-pressed',auto);e.currentTarget.blur();toast(auto?'자동 주행을 켰어요. 직접 조작하면 잠시 넘겨받을 수 있어요':'자동 주행을 껐어요')};$('#as').checked=assist;$('#as').onchange=e=>{assist=e.target.checked;store.set('help',assist)};$('#fs').checked=!($('#fps').hidden=!rate.on);$('#fs').onchange=e=>{rate.on=e.target.checked;$('#fps').hidden=!rate.on;$('#fps').textContent='';store.set('fps',rate.on)};$('#qs').value=qName;$('#qs').onchange=e=>{store.set('q',e.target.value);toast('화질은 새로고침하면 바뀌어요')};
 
 // ---- frame
 function resize(){const w=innerWidth,h=innerHeight;R.setPixelRatio(Math.min(devicePixelRatio||1,Q.dpr));R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}addEventListener('resize',resize);
 let last=0,envT=0;const clock={t:0};
 function render(dt){U.uTime.value=clock.t;if(hiker.root.visible&&st.mode)rider();PM.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);frus.setFromProjectionMatrix(PM);cliffLod(cam.position);st.nodes=terrain.update(cam,frus);trees.update(cam,frus);grass.ease(dt);grass.update(cam,frus,R,canvas.height);if(lakes){lakes.update(cam,frus,mirror);if(lakes.on){terrain.update(cam,frus);st.nodes=terrain.g.instanceCount}}cullProps(cam.position);herd.update(cam,frus);cable.update(clock.t,st.mode==='gondola'?st.s:null,cam.position);placeSun();snowing(dt);R.info.reset();R.render(scene,cam);const rw=!!st.rew&&!!st.mode;vhs.draw(R,rw,dt);if(rw!==rewOn){rewOn=rw;document.body.classList.toggle('rew',rw)}if(rw){const b=tape.back;$('#rwt').textContent=st.rewHead?'처음이에요':`-${String(b/60|0).padStart(2,'0')}:${String(Math.floor(b%60)).padStart(2,'0')}:${String(Math.floor(b%1*25)).padStart(2,'0')}`}}
 let rewOn=false;const mirror=[];
+function count(t){const d=t-rate.t;if(d<0||d>3000||!rate.on){rate.t=t;rate.n=0}else{rate.n++;if(d>=500){$('#fps').textContent=Math.round(rate.n*1000/d)+' fps';rate.t=t;rate.n=0}}}
+// Shaders are prepared behind the loading picture: one met for the first time on the way holds the ride up for as long as it compiles.
+// compile() leaves out the shadow pass, so one object of every kind that casts a shadow is drawn once as well
+let warmed=false;function warm(){warmed=true;R.compile(scene,cam);if(lakes){const t=new THREE.WebGLRenderTarget(1,1,{type:THREE.HalfFloatType});R.setRenderTarget(t);for(const o of mirror)R.compile(o,cam,scene);R.setRenderTarget(null);t.dispose()} // and what a lake mirrors
+  const kinds=new Map(),was=[];
+  scene.traverse(o=>{if(!o.isMesh||!o.castShadow)return;const g=o.geometry.attributes;for(const m of[o.material].flat()){const k=[o.customDepthMaterial?.uuid,m.shadowSide??m.side,m.alphaTest>0,!!m.map,!!m.alphaMap,m.vertexColors,o.isInstancedMesh,!!o.instanceColor,o.isSkinnedMesh,!!o.geometry.morphAttributes.position,!!g.uv,!!g.normal].join();if(!kinds.has(k))kinds.set(k,o)}});
+  for(const o of kinds.values()){was.push([o,'frustumCulled',o.frustumCulled]);o.frustumCulled=false;for(let q=o;q;q=q.parent)if(!q.visible){was.push([q,'visible',false]);q.visible=true}}
+  R.shadowMap.needsUpdate=true;R.render(scene,cam);for(const[o,k,v]of was.reverse())o[k]=v;R.shadowMap.needsUpdate=true}
 function frame(t){requestAnimationFrame(frame);const real=Math.max(0,(t-last)/1000||0),dt=Math.min(.05,real);last=t; // a browser can hand out a time before the last one: never run backwards
-  if(!ready||document.hidden||window.__manual)return;clock.t+=dt;sky.step();if(envT>0&&!sky.tiles&&sky.dm.uniforms.k.value>=1){envT=0;reflect(R,sky)}
+  if(!ready||document.hidden||window.__manual)return;count(t);if(!warmed)warm();clock.t+=dt;sky.step();if(envT>0&&!sky.tiles&&sky.dm.uniforms.k.value>=1){envT=0;reflect(R,sky)}
   adapt(dt);
   if(air?.on){air.update(Math.min(.3,real));herd.live(dt,clock.t,cam);snd.update(dt,{})}
   else if(st.mode&&!st.paused){const n=Math.max(1,Math.ceil(dt/.017));for(let i=0;i<n;i++)step(dt/n);camera(dt);hud(dt);herd.live(dt,clock.t,cam,snd);field.live(clock.t,cam.position);snd.update(dt,{rew:st.rew&&!st.rewHead?tape.rate:0,speed:Math.abs(st.v),rolling:st.mode==='cart'||st.mode==='bike'?(st.mode==='cart'?1:.55)*(paved(pos.x,pos.z)?.4:1):0,brake:st.brk&&(st.mode==='cart'||st.mode==='bike')?1:0,cable:st.mode==='gondola'?1:st.mode==='flyer'||st.mode==='glider'?.8:0,quiet:st.mode==='gondola'&&st.view===1?1:0})}
@@ -396,6 +405,6 @@ async function boot(){try{
   $('#bar i').style.transform='scaleX(1)';$('#load p').textContent='';$('#bar').hidden=true;$('#load').style.removeProperty('--d');document.body.classList.add('ready');if(back?.m&&info(back.m))resume(back);else aloft(true);
   $('#go').onclick=()=>{snd.start();go(ORDER[0])};$('#mair').onclick=()=>aloft(false);
   const h=window.claude?.hot;h?.snapshot?.(()=>({m:cur(),s:st.s,t:st.t}));const re=d=>{if(!back&&d?.m&&info(d.m))resume(d)};h?.ready?h.ready(re):re(h?.data);
-  window.G={myCabin,air,aloft,weather,flakes,wing,field,target,MV,sit,gravel,benches,spots,lakes,shore,herd,rider,guard,FENCE,cart,bike,harness,roadDist,reflect:()=>reflect(R,sky),st,key,cam,step,camera,render,start,R,scene,roads,cable,zip:()=>zip,glide:()=>glide,eagle,setAuto:v=>auto=v,walk:()=>walkT,Rider,ANKLE,setHour,sky,clock,U,trees,terrain,grass,pos,height,W,hiker,hud,setAssist:v=>assist=v}}
+  window.G={warm,myCabin,air,aloft,weather,flakes,wing,field,target,MV,sit,gravel,benches,spots,lakes,shore,herd,rider,guard,FENCE,cart,bike,harness,roadDist,reflect:()=>reflect(R,sky),st,key,cam,step,camera,render,start,R,scene,roads,cable,zip:()=>zip,glide:()=>glide,eagle,setAuto:v=>auto=v,walk:()=>walkT,Rider,ANKLE,setHour,sky,clock,U,trees,terrain,grass,pos,height,W,hiker,hud,setAssist:v=>assist=v}}
   catch(e){console.error(e);fail('불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.')}}
 requestAnimationFrame(frame);boot();

@@ -72,9 +72,6 @@ def cab(lo=False):
         body+=[tube(fr_,.012,BK,2,1),tube(f2,.012,BK,2,1),tube([fr_[0],on(s,0,B1,False),f2[0]],.012,BK,5,1),tube([fr_[-1],on(s,0,TP,False),f2[-1]],.012,BK,5,1)]
         a=0 if s>0 else math.pi; z=lambda v:on(s,0,v,False)[2]+s*.006; y=lambda v:y0+(y1-y0)*v
         body.append(text('133',.15,s*.18,y(.475),z(.475),mat('white',0xf2f0ea,.7),a))
-        LI,OR=mat('lime',0xc9cf2e,.6),mat('orangeband',0xe2873a,.6)
-        for m,v,h,wd,t_ in((LI,.255,.11,.44,'JUNGFRAU'),(OR,.185,.09,.38,'TOP OF EUROPE')):
-            body+=[box(wd,h,.006,-s*.12,y(v),z(v)-s*.002,m,0,rz=s*.10,rx=-s*.16),text(t_,.075 if m is LI else .042,-s*.12,y(v),z(v)+s*.010,BK,a,0)]
         for x in(-.62,.62): body.append(box(.05,.03,.62,x,F+2.085,s*.30,GAL,.006))
     # black caps on the four corners of the belt
     for sx in(1,-1):

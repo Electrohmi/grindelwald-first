@@ -14,7 +14,7 @@ export class Rail{
   yaw(s){const L=this.L,i=Math.max(0,Math.min(L.n-2,Math.round(s)));return Math.atan2(L.nz[i],-L.nx[i])} // the way ahead
 }
 // where a second track runs beside the first: [from, to, offset], and how it swings out
-const LOOPS=[[34,262,4.1,26],[2500,2690,-4.25,44]];
+export const LOOPS=[[34,262,4.1,26],[2500,2690,-4.25,44]];
 export const side=(q,s)=>{const[a,b,o,r]=q;return o*smooth(a,a+r,s)*(b>2600?1:1-smooth(b-r,b,s))};
 const RACK=[1330,2560]; // the climb is worked with a rack between the rails
 export function railway(scene,Q,T){

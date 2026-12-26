@@ -18,7 +18,7 @@ vec3 tone=texture2D(uLandC,vec2(luv.x,1.-luv.y)).rgb;float lum=dot(tone,vec3(.3,
 mat2 gr=mat2(.829,.559,-.559,.829);vec3 g0=texture2D(tGrass,p/2.7).rgb,gb=texture2D(tGrass,gr*p/9.3).rgb;float bl=1.+(g0.b-.5)*1.2*smoothstep(70.,14.,D)+(gb.b-.5)*1.5*smoothstep(420.,120.,D);
 tone*=mix(vec3(1.),mix(vec3(.80,.90,.80),vec3(1.16,1.05,.92),smoothstep(.36,.66,texture2D(uNoise,p/173.).g)),.75);vec4 z=zones(p,vW.y);vec3 mm=meadow(tone/1.28,p,vW.y,z,texture2D(uNoise,p/23.),.5)*1.12;vec3 col=mix(tone,mm*max(bl,.3),.35+.33*closeK);
 // under trees: needles, moss and shade
-float wo=cov(B.b+(n1.g-.5)*2.4,.9);col=mix(col,mix(vec3(.050,.062,.022),vec3(.085,.068,.036),n1.r)*(.7+.7*n2.g),wo*.82);
+float wo=cov(B.b+(n1.g-.5)*2.4,.9);vec3 wc=mix(vec3(.050,.062,.022),vec3(.085,.068,.036),n1.r)*(.7+.7*n2.g);wc=mix(wc,vec3(.050,.092,.040)*(.30+.8*n1.g+.7*texture2D(uNoise,p/29.).b),smoothstep(600.,1300.,D));col=mix(col,wc,wo*mix(.82,.95,smoothstep(600.,1300.,D))); // from afar the crowns
 // the shoulder of a road, where grass is thin and dusty; and the stones of the river's bed and banks
 float shoulder=smoothstep(-.75,-.05,A.b+(n2.r-.5)*.7)*(1.-cov(A.b,px));col=mix(col,vec3(.17,.155,.115)*(.7+.6*n2.g),shoulder*.55*smoothstep(260.,60.,D));
 float bank=smoothstep(-2.6,-.7,B.r+(n1.b-.5)*2.2);vec3 peb=mix(vec3(.17,.17,.16),vec3(.40,.39,.36),texture2D(uNoise,p/.71).r)*(.55+.9*n2.b);col=mix(col,peb,bank);
@@ -45,10 +45,12 @@ export class Floor{
     for(let i=0;i<n;i++){const l=Math.hypot(N[i*3],N[i*3+1],N[i*3+2])||1;N[i*3]/=l;N[i*3+1]/=l;N[i*3+2]/=l}
     const mat=this.mat=lam({},{key:'floor',uniforms:{tGrass:{value:T.grass}},snow:'smoothstep(.40,.70,wn.y+(texture2D(uNoise,vW.xz/37.).g-.5)*.34)*(1.-.62*ro)*(1.-.35*max(ya,pa))*(1.-bank*.6)',
       vp:'varying vec3 vC,vG;',vb:'vG=normal;vC=transformed-cameraPosition;',fp:MAP+MEADOW,fc:DRAW,fn:'normal=normalize((viewMatrix*vec4(nW,0.)).xyz);'});
-    const p=new THREE.BufferAttribute(P,3),q=new THREE.BufferAttribute(N,3),ix=new THREE.BufferAttribute(I,1);this.tiles=[];
-    for(let k=0;k<207;k++){if(first[k]===first[k+1])continue;const g=new THREE.BufferGeometry();g.setAttribute('position',p);g.setAttribute('normal',q);g.setIndex(ix);g.setDrawRange(first[k]*3,(first[k+1]-first[k])*3);const B=new THREE.Box3(),v=new V3();for(let t=first[k]*3;t<first[k+1]*3;t++)B.expandByPoint(v.fromArray(P,I[t]*3));g.boundingBox=B;g.boundingSphere=B.getBoundingSphere(new THREE.Sphere());
-      const m=new THREE.Mesh(g,mat);m.frustumCulled=false;m.receiveShadow=true;m.renderOrder=4;m.name='floor';scene.add(m);this.tiles.push(m)}}
-  update(cam,fr){for(const m of this.tiles)m.visible=fr.intersectsBox(m.geometry.boundingBox)}}
+    this.first=first;this.box=[];const v=new V3();for(let k=0;k<207;k++){const B=new THREE.Box3();for(let t=first[k]*3;t<first[k+1]*3;t++)B.expandByPoint(v.fromArray(P,I[t]*3));this.box.push(B)}
+    const p=new THREE.BufferAttribute(P,3),q=new THREE.BufferAttribute(N,3),ix=new THREE.BufferAttribute(I,1);this.runs=[];
+    for(let k=0;k<27;k++){const g=new THREE.BufferGeometry();g.setAttribute('position',p);g.setAttribute('normal',q);g.setIndex(ix);g.boundingSphere=new THREE.Sphere(new V3(-2480,1000,1900),1700);const m=new THREE.Mesh(g,mat);m.frustumCulled=false;m.receiveShadow=true;m.renderOrder=4;m.name='floor';m.visible=false;scene.add(m);this.runs.push(m)}}
+  /** squares side by side are drawn in one go */
+  update(cam,fr){let n=0;const R=this.runs,F=this.first,put=(a,b)=>{if(n<27){R[n].geometry.setDrawRange(F[a]*3,(F[b]-F[a])*3);R[n++].visible=true}else R[26].geometry.setDrawRange(R[26].geometry.drawRange.start,F[b]*3-R[26].geometry.drawRange.start)};
+    for(let j=0;j<9;j++){let a=-1,b=0;for(let i=0;i<23;i++){const k=j*23+i;if(F[k]===F[k+1]||!fr.intersectsBox(this.box[k]))continue;if(a>=0&&k-b>1){put(a,b);a=-1}if(a<0)a=k;b=k+1}if(a>=0)put(a,b)}while(n<27)R[n++].visible=false}}
 // ---------- water that flows: a band down every river and brook, its texture carried along with the stream
 export function rivers(scene,NAT){const rnd=mulberry(61),rocks=[];
   const mat=lam({},{key:'river',snow:'0.',vp:'attribute vec4 aW;varying vec4 vR;',vb:'vR=aW;',fp:`varying vec4 vR; // across, metres up from the mouth, half the width, speed

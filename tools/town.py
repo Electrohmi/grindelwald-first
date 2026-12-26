@@ -44,7 +44,10 @@ for k in('695310','703012','703013','711442','711443','695309'):
     if k=='695310' and q[0][0]<q[-1][0]: q=q[::-1]
     if end and math.dist(q[-1],end)<math.dist(q[0],end): q=q[::-1]
     wab+=q if not wab else q[1:]
-wab=even(wab,3.);wy=at(H,*wab.T);ws=np.r_[0,np.cumsum(np.hypot(*np.diff(wab,axis=0).T))];i=[k for k in range(len(wab)) if -1609<wab[k,0]<-1588];a,b=i[0]-1,i[-1]+1;wy[a:b+1]=np.interp(ws[a:b+1],ws[[a,b]],wy[[a,b]]);WB=[a,b];wy=nd.gaussian_filter1d(wy,2.5,mode='nearest')
+wab=even(wab,3.);wy=at(H,*wab.T);ws=np.r_[0,np.cumsum(np.hypot(*np.diff(wab,axis=0).T))];i=[k for k in range(len(wab)) if -1609<wab[k,0]<-1588];a,b=i[0]-1,i[-1]+1;WB=[[a,b]]
+i=int(np.hypot(*(wab-[-1703.2,2231.2]).T).argmin());WB.append([i-2,i+2]) # a lane passes under it: 1000.3 below, 1003.0 above in the surface model
+for a,b in WB: wy[a-1:b+2]=np.interp(ws[a-1:b+2],ws[[a-1,b+1]],wy[[a-1,b+1]])
+wy=nd.gaussian_filter1d(wy,2.5,mode='nearest')
 # heights of the roads
 def base(p):
     y=at(H,*p.T);d=np.hypot(p[:,0]+2556,p[:,1]-1992.5);k=np.clip((34-d)/20,0,1);k=k*k*(3-2*k);top=np.interp(1537,np.arange(len(RY)),RY)+.26+6.12;y=top*k+y*(1-k) # over the railway at the Terminal
@@ -95,15 +98,25 @@ for v in V.values():
         if i in RING: y[e]=m
         else: k=np.where(np.arange(len(y))*4<max(4,min(24,len(y)*2.)),k,0);y+=d*(k if e==0 else k[::-1])
         roads[i]['y'][e]=m
-LEVEL=[]
-for r in roads:
-    p=r['p'];d=np.hypot(p[:,0][:,None]-RX[60:2600],p[:,1][:,None]-RZ[60:2600]);j=d.argmin(1)+60;m=d.min(1);i=int(m.argmin())
-    if m[i]<4 and abs(r['y'][i]-RY[j[i]])<1.1 and not r['up'][i]:
-        LEVEL.append(int(j[i]));k=np.clip((22-m)/17,0,1);k=k*k*(3-2*k);r['y']=r['y']*(1-k)+(RY[j[i]]+.22)*k
+# where a street crosses a track on the level: [road, 0 the railway | 1 the rack railway, point of the road, place on the track]. The streets around lie flush with the rails there
+LEVEL=[];TR=[(RX[:2600],RZ[:2600],RY[:2600]+.22),(wab[:,0],wab[:,1],wy+.20)];near=lambda p,t:np.hypot(p[:,0][:,None]-t[0],p[:,1][:,None]-t[1])
+for k,r in enumerate(roads):
+    for t,T_ in enumerate(TR):
+        d=near(r['p'],T_);j=d.argmin(1);m=d.min(1);i=int(m.argmin());e=min(i,len(m)-1-i)
+        if m[i]<(2.2 if t==0 else 2) and e>0 and abs(r['y'][i]-T_[2][j[i]])<1.1 and not(t==1 and any(a-1<=j[i]<=b+1 for a,b in WB)): LEVEL.append([k,t,i,int(j[i])])
+for k,t,i,j_ in LEVEL:
+    T_=TR[t];C_=[T_[0][j_],T_[1][j_]];full=(9 if j_<262 and j_>34 else 5) if t==0 else 4
+    for r in roads:
+        dc=np.hypot(*(r['p']-C_).T)
+        if dc.min()>30: continue
+        n_=int(dc.argmin())
+        d=near(r['p'],T_);y=T_[2][d.argmin(1)]
+        if abs(r['y'][n_]-y[n_])>1.6: continue
+        q=np.clip((full+16-d.min(1))/16,0,1)*np.clip((30-dc)/12,0,1);q=q*q*(3-2*q);r['y']=r['y']*(1-q)+y*q
 print('level crossings at',LEVEL)
 worst=max((float(np.abs(np.diff(r['y'])/4).max()),i,r['c']) for i,r in enumerate(roads));print('steepest',worst,roads[worst[1]]['p'][0],'widths',[(r['c'],r['w']) for r in roads if r['c']<11][:40])
 def cross(x,z):
     b=min(((np.hypot(*(r['p']-[x,z]).T).min(),i,int(np.hypot(*(r['p']-[x,z]).T).argmin())) for i,r in enumerate(roads) if r['c']<11));return [b[1],b[2]*4] if b[0]<8 else None
 CR=[cross(*q) for q in((-2709,1961),(-2493,1992),(-2354.5,1964),(-2347.6,2188),(-2282.6,2240),(-1680.7,2109),(-1416.7,2152.7),(-1583,2143),(-1262,2206),(-1330,2150))];print(CR)
 json.dump(dict(plane=[*map(float,ab)],level=LEVEL,roads=[dict(up=[int(k) for k in np.nonzero(r['up'])[0]],w=r['w'],c=r['c'],a=r['a'],b=r['b'],ring=int(i in RING),p=[round(float(v),2) for q in zip(r['p'][:,0],r['p'][:,1],r['y']) for v in q]) for i,r in enumerate(roads)],nodes=len(nodes),wab=[round(float(v),2) for q in zip(wab[:,0],wab[:,1],wy) for v in q],bridge=WB,cross=[c for c in CR if c]),open(OUT+'/town.json','w'),separators=(',',':'))
-print('ring',RING,'wab',len(wab),WB,wy[[0,*WB,-1]],os.path.getsize(OUT+'/town.json'))
+print('ring',RING,'wab',len(wab),WB,wy[[0,-1]],os.path.getsize(OUT+'/town.json'))

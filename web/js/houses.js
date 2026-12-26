@@ -1,7 +1,7 @@
 // Every house in the valley from the 3D survey (swissBUILDINGS3D 3.0): true roofs, walls and heights. Dressed as along the road from Bort:
 // white plaster or stone below, sun-burnt timber above, wide eaves, carved balconies, shutters, geraniums, mossy tiles.
 import * as THREE from 'three';
-import {W,V3,mulberry,lam} from './world.js';
+import {W,V3,mulberry,lam,height} from './world.js';
 import {cull} from './veg.js';
 const cv=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return[c,c.getContext('2d')]};
 const ctex=(c,rep)=>{const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.flipY=false;if(rep)t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;return t};
@@ -49,6 +49,7 @@ export function houses(scene,skip){
   const cells=new Map(),cell=(x,z,s,d)=>{const k=d+','+Math.floor(x/s)+','+Math.floor(z/s);let c=cells.get(k);if(!c)cells.set(k,c={d,p:[],n:[],u:[],c:[],i:[]});return c};
   const TB=[[.215,.098,.048],[.150,.075,.040],[.27,.118,.052],[.36,.19,.085],[.175,.112,.072]],BN=[[.115,.066,.040],[.165,.105,.066],[.20,.155,.120]],RF=[[.215,.168,.118],[.180,.157,.120],[.25,.140,.080],[.148,.140,.122],[.265,.245,.200],[.205,.150,.098]],DK=[.120,.064,.034];
   let nH=0;for(const h of W.houses){const[x0,z0,y0]=h.o;if(near(x0,z0))continue;nH++;
+    if(x0<-1000&&z0>1300&&h.w.length>5){const v=h.v;let lo=1e9,g=1e9;for(const i of h.w){lo=Math.min(lo,v[i*3+2]);g=Math.min(g,height(x0+v[i*3]/100,z0+v[i*3+1]/100))}g=(g-y0)*100;if(lo>g)for(const i of new Set(h.w))if(v[i*3+2]<lo+5)v[i*3+2]=g-10} // the walls reach the graded ground
     const r=mulberry(h.g*7919+13),R1=r(),R2=r(),R3=r(),pick=(a,q)=>a[q*a.length|0],m=.85+R1*.3,LK=LOOK[Math.round(h.o[0])+','+Math.round(h.o[1])]||{},tc=LK.t||pick(h.k===1?BN:TB,R2).map(v=>v*m),rc0=pick(RF,R3).map(v=>v*(.85+r()*.3)),rc=LK.r||rc0;
     const S=cell(x0,z0,500,0),D=cell(x0,z0,250,1),v=h.v,P=i=>[x0+v[i*3]/100,y0+v[i*3+2]/100,z0+v[i*3+1]/100],yt=y0+(LK.white?90:LK.all?-90:0)+h.yt/100;
     // wall style: 1 plaster below and timber above, 2 plaster up to the second floor, 3 stone below

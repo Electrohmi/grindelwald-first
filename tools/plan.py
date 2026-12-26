@@ -101,8 +101,8 @@ def loop(a,b,o,r_):
 bed+=[loop(34,262,4.1,26),loop(2500,2690,-4.25,44)];UP=np.array([[-1611.6,2063.4],[-1606.2,2067.1],[-1601.7,2071.9],[-1598.3,2076.9],[-1594.9,2084.4],[-1594,2088],[-1594.3,2092.2],[-1595.6,2099.6],[-1597,2104.7],[-1599.6,2111.5]]);ul=LineString(UP);under=ul.buffer(4.15,cap_style='flat')
 bed=unary_union(bed).buffer(1).buffer(-1).difference(under.buffer(.4))
 # platforms: models of their own stand on them
-term=strip(1322,1470,1.75,8.6);plat=unary_union([strip(2596,2640,1.75,6),strip(2640,2731,1.75,18.4)]);prom=unary_union([strip(2594,2734,-19,-7.6),strip(2692,2734,-10.8,-1.75)])
-wab=np.array(TOWN['wab']).reshape(-1,3);ba,bb=TOWN['bridge'];rack=unary_union([LineString(wab[:ba,:2]).buffer(2.3,cap_style='flat'),LineString(wab[bb+1:,:2]).buffer(2.3,cap_style='flat')])
+term=strip(1322,1470,1.75,8.6);plat=unary_union([strip(2596,2640,1.75,6),strip(2640,2731,1.75,18.4)]);prom=unary_union([strip(2594,2734,-16.5,-7.6),strip(2692,2734,-10.8,-1.75)])
+wab=np.array(TOWN['wab']).reshape(-1,3);rack=unary_union([LineString(wab[a:b,:2]).buffer(2.3,cap_style='flat') for a,b in zip([0]+[b+1 for _,b in TOWN['bridge']],[a for a,_ in TOWN['bridge']]+[len(wab)])])
 # the water, its width changing slowly
 riv=[]
 for r in RV:
@@ -119,12 +119,11 @@ for q in HO:
     if not(X0-20<q['o'][0]<XE+20 and Z0-20<q['o'][1]<ZE+20): continue
     v=np.array(q['v']).reshape(-1,3);v=v[:,:2]/100+q['o'][:2];i=sorted(set(q['w']));g=shapely.MultiPoint(v[i]).convex_hull if len(i)>5 else None;tri=[Polygon(v[q['r'][k:k+3]]) for k in range(0,len(q['r']),3)];g2=unary_union([t.buffer(.02) for t in tri if t.area>.05]);hs_.append((g.intersection(g2.buffer(.1)) if g is not None else g2).buffer(-.25))
 house=unary_union([g for g in hs_ if not g.is_empty]);say('outlines')
-# who gives way to whom: no two of them touch, except where they are one level
+# who gives way to whom: no two of them touch. At a level crossing the track goes through, and a deck of the street's shape lies over it (web/js/roads.js)
 G_=.3;clear=lambda g,*o:rounded(g.difference(unary_union(o).buffer(G_)),.12)
-cross=[Point(side(s,0)).buffer(9) for s in TOWN['level']];level=unary_union(cross)
-plat_=unary_union([term,plat,prom]);bed=bed.difference(plat_.buffer(G_));street=unary_union([allr,walk]).buffer(.15).buffer(-.15)
-street=unary_union([street.difference(unary_union([plat_,rack,bed.difference(level)]).buffer(G_))]);street=scrap(rounded(street,.12),3,.0)
-bed=bed.difference(street.intersection(level).buffer(.02));rack=rack.difference(unary_union([street,plat_,bed]).buffer(G_))
+plat_=rounded(unary_union([term,plat,prom]).difference(rack.buffer(G_)),.12);bed=bed.difference(plat_.buffer(G_));street=unary_union([allr,walk]).buffer(.15).buffer(-.15)
+street=unary_union([street.difference(unary_union([plat_,rack,bed]).buffer(G_))]);street=scrap(rounded(street,.12),3,.0)
+rack=rack.difference(unary_union([street,plat_,bed]).buffer(G_))
 wet=wet.difference(unary_union([street,bed,plat_,rack]).buffer(G_));wet=scrap(rounded(wet,.2),12,0)
 house=house.difference(unary_union([street,bed,plat_,rack,wet]).buffer(G_));house=scrap(house.simplify(.1),4,0)
 KIND=dict(street=street,bed=bed,plat=plat_,rack=rack,wet=wet)
@@ -267,12 +266,12 @@ def raster(V,Y,T,H,W,s,x0,z0): # heights every s metres, as the mesh has them
                 x=i*s+x0-ax;z=j*s+z0-az;u=(x*(cz-az)-(cx-ax)*z)/d;v=((bx-ax)*z-x*(bz-az))/d
                 if u>=-1e-6 and v>=-1e-6 and u+v<=1.000001: O[j,i]=Y[a]+(Y[b]-Y[a])*u+(Y[c]-Y[a])*v;I[j,i]=t
     return O,I
-V=np.array(V);tgt=np.where(hard|atwall,np.nan,g)[1::2,1::2]
+V=np.array(V);tgt=np.where(M['street'],Hd,np.where(hard|atwall,np.nan,g))[1::2,1::2];fine=np.where(M['street'],.09,9)[1::2,1::2][:1151,:2942] # a carriageway follows its road to 9 cm
 for it in range(3):
     P=np.r_[V[:nl],I];_,u=np.unique(np.round(P*50).astype('i8'),axis=0,return_index=True);keep=np.sort(u);keep=np.r_[np.arange(nl),keep[keep>=nl]];P=P[keep]
     D=triangle.triangulate(dict(vertices=P,segments=np.array(seg)),'pQ');P,TR=D['vertices'],D['triangles'].astype('i4');Y,built=lift(P);O,Q=raster(P,Y,TR,1151,2942,1.,X0+.75,Z0+.75);say(len(P),'points',len(TR),'triangles')
     if it==2: break
-    e=np.abs(O-tgt[:1151,:2942]);e=np.nan_to_num(e)/np.interp(np.sqrt(spacing(np.stack(np.meshgrid(np.arange(0,2942,8.)+X0,np.arange(0,1151,8.)+Z0),-1).reshape(-1,2))).reshape(144,-1),[1.5,3.4],[.16,.55]).repeat(8,0).repeat(8,1)[:1151,:2942];pk=(e>1)&(e==nd.maximum_filter(e,5));j,i=np.nonzero(pk);n=np.c_[i+X0+.75,j+Z0+.75];I=np.r_[I,n[segT.query(n)[0]>.9]]
+    e=np.abs(O-tgt[:1151,:2942]);e=np.nan_to_num(e)/np.minimum(fine,np.interp(np.sqrt(spacing(np.stack(np.meshgrid(np.arange(0,2942,8.)+X0,np.arange(0,1151,8.)+Z0),-1).reshape(-1,2))).reshape(144,-1),[1.5,3.4],[.16,.55]).repeat(8,0).repeat(8,1)[:1151,:2942]);pk=(e>1)&(e==nd.maximum_filter(e,5));j,i=np.nonzero(pk);n=np.c_[i+X0+.75,j+Z0+.75];I=np.r_[I,n[segT.query(n)[0]>.9]]
 A=P[TR[:,1]]-P[TR[:,0]];B=P[TR[:,2]]-P[TR[:,0]];fl=(A[:,0]*B[:,1]-A[:,1]*B[:,0]);TR=TR[np.abs(fl)>1e-6];fl=fl[np.abs(fl)>1e-6];TR[fl>0]=TR[fl>0][:,::-1] # seen from above, anticlockwise with z to the south
 np.savez_compressed(RAW+'/mesh.npz',P=P,Y=Y,T=TR,built=built,g=gs[::2,::2])
 # ---------- the file: points by squares of 128 m, centimetres from their corner; triangles by square
@@ -291,7 +290,7 @@ def sdf(g,s,c=4.):
     for l in getattr(b,'geoms',[b]): q=np.array(l.segmentize(6).coords);sg.append(np.stack([q[:-1],q[1:]],1))
     t=shapely.STRtree(shapely.linestrings(np.concatenate(sg)));e=t.query_nearest(P_,return_distance=True,all_matches=False)[1];shapely.prepare(g);ins=shapely.contains_xy(g,xx[z],zz[z]);d[z]=np.where(ins,e,-e);return np.clip(np.round(128+np.clip(d,-c,c)*127/c),1,255).astype('u1')
 gg=nd.gaussian_filter(np.where(hard,Hd,g),1.2);gz,gx=np.gradient(gg,.5);tilt=nd.maximum_filter((np.hypot(gx,gz)>.30)&~hard&~hm,3);flat=outline(nd.binary_opening(ym&~tilt,np.hypot(*np.mgrid[-4:5,-4:5])<4.3)[:h,:w],2).simplify(.4);yard=scrap(rounded(flat,1.3),60,40) # nobody paves a bank
-yd=yard.difference(unary_union([bed,rack,wet,plat_]).buffer(.3));walkable=unary_union([big,walk,square.difference(unary_union([bed,rack,wet]).buffer(.3))]).buffer(.02);pav=unary_union([walkable,yd,small.difference(unary_union([bed,rack,wet]).buffer(.3)),house.buffer(.6).intersection(yd.buffer(2.5))]);pav=scrap(pav.buffer(.7).buffer(-.7),2,6)
+yd=unary_union([plat_,yard.difference(unary_union([bed,rack,wet,plat_]).buffer(.3))]);walkable=unary_union([big,walk,square.difference(unary_union([bed,rack,wet]).buffer(.3))]).buffer(.02);pav=unary_union([walkable,yd,small.difference(unary_union([bed,rack,wet]).buffer(.3)),house.buffer(.6).intersection(yd.buffer(2.5))]);pav=scrap(pav.buffer(.7).buffer(-.7),2,6)
 bigg=big.difference(unary_union([plat_,rack,bed]).buffer(.1));A=np.stack([sdf(bigg,1),sdf(walkable,1),sdf(pav,1)],-1);say('painted')
 B=np.stack([sdf(wet,2),sdf(unary_union([bed,rack]),2),sdf(outline(nd.binary_opening(K['wood'][::2,::2],iterations=2),2).simplify(1),2)],-1)
 for n,a in(('a',A),('b',B)): Image.fromarray(a).save(f'{OUT}/valley_{n}.webp',lossless=True,quality=100,method=4,exact=True)

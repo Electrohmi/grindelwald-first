@@ -10,7 +10,7 @@ const SEATED=[[9,.96,5.61,0,.25],[8,.50,5.61,0,-.45],[4,-.50,8.05,1,-.35],[2,-.9
 const CUSHION=.47,BACK=-.15;
 /** who is on the square and at the shop: person, x, z, the way they look, sitting, another colour for top and hair */
 const OUT=[[3,-1330.4,2209.1,LOOK+.1,0],[7,-1329.7,2210.7,LOOK-.15,0],[5,-1326.2,2209.8,LOOK,1,0x5f7a4a,0xffffff],[1,-1322.9,2218.3,LOOK-.1,1,0x4a6f9c,0xffffff],[9,-1313.2,2218.6,1.25,0,0xd8d2c4,0xffffff],[4,-1318.4,2170.9,1.9,0,0x7a4238,0xffffff]];
-const WALKERS=[[0,1.56,.32],[6,1.62,.40]];
+const WALKERS=[[0,1.64,-.36],[6,1.68,.40]];
 const wq=new THREE.Quaternion(),at=(R,x,y,z)=>R.localToWorld(new V3(x,y,z));
 /** lengths of this body, once: of thigh, shin and arm */
 const size=r=>r.size??=(()=>{const p=n=>r.rest[n].p,d=(a,b)=>p(a).distanceTo(p(b));return{thigh:d('thigh_l','calf_l'),shin:d('calf_l','foot_l'),arm:d('upperarm_l','lowerarm_l')+d('lowerarm_l','hand_l'),wide:Math.abs(p('thigh_l').x),tall:p('head').y}})();

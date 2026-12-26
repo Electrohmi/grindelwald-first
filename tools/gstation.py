@@ -76,7 +76,7 @@ def fins(w,s,b,ks,y0,top,depth,m=WHT,t=.22):
         while y1<top and w.has(min(max(u,w.u0+.02),w.u1-.02),y1+.25): y1+=.25
         if y1-y0>2: blk(m,w.at(u,(y0+y1)/2,depth/2),w.u,t,y1-y0,depth)
 rep=[]
-# ---------- Hotel Derby: two timber gables above white walls, oxblood balconies between white fins, a white middle with brown window bands
+# ---------- Hotel Dorfblick: two timber gables above white walls, oxblood balconies between white fins, a white middle with brown window bands
 D=B['E4673D']+B['F6E3F3'];y0=A(1035.0);fh=2.85;ga=A(1034.8)
 roofs(D,GRT,.34,BROWN,under=DKT,flat=lambda p:GRAVEL)
 for w in walls(D):
@@ -88,7 +88,7 @@ for w in walls(D):
         r=rows(w,y0,fh,5,1.9,1.05,1.35,.85,1,WF)
         for f,g,s,b in r:
             if g: blk(OX,w.at((w.u0+w.u1)/2,y0+f*fh+1.5,.012),w.u,w.u1-w.u0-2.4,1.5,.02)
-        lettering('derby hotel',1.05,w,(w.u0+w.u1)/2,y0+3.93*fh,RED,.12);rows(w,y0,fh,1,2.6,2.1,2.2,.2,0,BROWN,1);continue
+        lettering('dorfblick hotel',.66,w,(w.u0+w.u1)/2,y0+3.93*fh,RED,.12);rows(w,y0,fh,1,2.6,2.1,2.2,.2,0,BROWN,1);continue
     if north and w.y1>A(1047):
         east=w.c[0]+O[0]>-1480;bay=4.6 if east else 3.4;r=rows(w,y0,fh,6,bay,2.5 if east else 2.3,1.9,.25,1,WF,2,skip=(lambda u,f:False))
         balconies(w,r,y0,fh,OX,1.25,(2,3,4,5),'solid',flow=.8)
@@ -98,7 +98,7 @@ for w in walls(D):
         r=rows(w,y0-fh*(1 if n[2]>.9 else 0),fh,8,3.2,1.5,1.4,.9,0,WF)
         if n[2]>.9: balconies(w,r,y0-fh,fh,OX,1.2,(2,3,4,5),'solid',flow=.5)
     else: rows(w,y0-.6,fh,2,2.6,1.8,1.9,.4,0,BROWN,2)
-# ---------- Grand Hotel Regina
+# ---------- Grand Hotel Edelweiss
 R_=B['480BBB'];roofs(R_,TILE,.4,YELL2,flat=lambda p:GRAVEL,under=YELL2);y0=A(1030.2);fh=3.3
 for w in walls(R_):
     w.draw([(A(1032.6),STN),(A(1046.2),YELL),(99,TILE)])
@@ -110,7 +110,7 @@ for w in walls(R_):
     balconies(w,[(f,g[1::3] if len(g)>3 else g[:1],s,b) for f,g,s,b in r],y0,fh,IRON,1.1,(2,3,4),'iron',slab=YELL2,flow=.5,join=False)
     for y in(A(1033.4),A(1046.1)):
         if w.has((w.u0+w.u1)/2,y): blk(YELL2,w.at((w.u0+w.u1)/2,y,.10),w.u,L,.3,.24)
-    if near(w,-1445.2,2178.5,3): lettering('REGINA',1.3,w,(w.u0+w.u1)/2,A(1047.3),WHT,.2)
+    if near(w,-1445.2,2178.5,3): lettering('EDELWEISS',.8,w,(w.u0+w.u1)/2,A(1047.3),WHT,.2)
 # ---------- cream chalet with red shutters beside the hotel
 C_=B['441580'];roofs(C_,TILE,.28,BROWN);y0=A(1032.6);fh=2.8
 for w in walls(C_):
@@ -132,7 +132,7 @@ for w in walls(S_):
 c=np.array([-1441.5,0,2150.])-O*[1,0,1];top=max(p[:,1].max() for t,p in S_ if t.startswith('Roof'));blk(CREAM,c+Y*(top+.3),[.99,0,.14],1.3,1.8,1.3);blk(BROWN,c+Y*(top+.7),[.99,0,.14],1.36,.5,1.36)
 for q in(0,1,2,3):
     a=math.pi/4+q*math.pi/2+.14;b=a+math.pi/2;face(BRT,[c+Y*(top+1.2)+np.array([math.cos(a),0,math.sin(a)])*1.25,c+Y*(top+2.5),c+Y*(top+1.2)+np.array([math.cos(b),0,math.sin(b)])*1.25][::1]);face(BRT,[c+Y*(top+1.2)+np.array([math.cos(b),0,math.sin(b)])*1.25,c+Y*(top+2.5),c+Y*(top+1.2)+np.array([math.cos(a),0,math.sin(a)])*1.25])
-# ---------- Hotel Kreuz & Post: long black balconies on a cream front, everything glazed at street level
+# ---------- Hotel Zum Adler: long black balconies on a cream front, everything glazed at street level
 def street(w,name,y0,col,size,band=WHT,ink=BROWN,awn=None,post=None,h=3.4):
     L=w.u1-w.u0;u=(w.u0+w.u1)/2;k=max(1,round(L/3));b=L/k
     for i in range(k): w.win(w.u0+b*i+.25,w.u0+b*(i+1)-.25,y0+.35,y0+2.75,1,0,.1,IRON)
@@ -147,8 +147,8 @@ for w in walls(K_):
     if (w.u1-w.u0)*(w.y1-w.y0)<14 or w.y0>A(1045): continue
     front=w.n[2]>.9 or w.n[0]<-.9;gy=y0+(0 if front else 1);r=rows(w,gy+.6,fh,7,2.7,1.5,1.75,.45,1,WF,1)
     if front: balconies(w,r,gy+.6,fh,IRON,1.15,(1,2,3,4,5),'iron',flow=.75,slab=CREAM)
-    if w.n[2]>.9 and w.y0<A(1036) and w.u1-w.u0>9: street(w,['Restaurant Kreuz & Post','Hotel Kreuz & Post'] if w.u1-w.u0>18 else ['Hotel Kreuz & Post'],y0,CREAM,.62,WHT,BROWN)
-# ---------- Hotel Bernerhof: grey-white, six storeys of dark slatted balconies, red script on the white fascia; its neighbour in honey-coloured timber
+    if w.n[2]>.9 and w.y0<A(1036) and w.u1-w.u0>9: street(w,['Restaurant Zum Adler','Hotel Zum Adler'] if w.u1-w.u0>18 else ['Hotel Zum Adler'],y0,CREAM,.62,WHT,BROWN)
+# ---------- Hotel Firnblick: grey-white, six storeys of dark slatted balconies, red script on the white fascia; its neighbour in honey-coloured timber
 for key,base in(('A87FA3',1035.0),('C68526',1035.6)):
     H_=B[key];roofs(H_,GRT,.3,WHT if key[0]=='A' else ORAN,flat=lambda p:GRAVEL,under=WHT);y0=A(base);fh=2.9;m=(BROWN,'slats') if key[0]=='A' else (ORAN,'carved')
     for w in walls(H_):
@@ -156,7 +156,7 @@ for key,base in(('A87FA3',1035.0),('C68526',1035.6)):
         if (w.u1-w.u0)*(w.y1-w.y0)<14 or w.y0>A(1045): continue
         r=rows(w,y0+1.1,fh,7,2.8,1.6,1.85,.3,1,WF,1);front=w.n[2]>.9
         if front or w.n[0]<-.9: balconies(w,r,y0+1.1,fh,m[0],1.3,(1,2,3,4,5),m[1],flow=.3 if key[0]=='A' else .7)
-        if front and w.u1-w.u0>9: street(w,['Hotel Bernerhof','Buri Sport'] if key[0]=='A' else ['Hotel'],y0,WHT,.85,WHT,RED,AWN if key[0]=='A' else None,STN,3.6)
+        if front and w.u1-w.u0>9: street(w,['Hotel Firnblick','Sport Brunner'] if key[0]=='A' else ['Hotel'],y0,WHT,.85,WHT,RED,AWN if key[0]=='A' else None,STN,3.6)
 # ---------- out
 objs=[]
 for n,(m,v,f_,uv) in C.items():

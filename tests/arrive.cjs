@@ -1,4 +1,4 @@
-// the end of the train ride: doors open, one gets up, goes down the steps and out, walks past the station and the Coop to the square and ends facing the Eiger; nothing in the way, the feet on the ground, the cars let one cross
+// the end of the train ride: doors open, one gets up, goes down the steps and out, walks past the station and the supermarket to the square and ends facing the Eiger; nothing in the way, the feet on the ground, the cars let one cross
 const {open}=require('./shot.cjs');(async()=>{const o=await open('q=low&dpr=.4&sky=256&fps=0',{width:400,height:300});let bad=0;const ok=(n,v,x='')=>{console.log(v?'PASS':'FAIL',n,x);if(!v)bad++};
 const r=await o.p.evaluate(async()=>{const V=G.pos.constructor,st=G.st,out={};G.start('train');await G.train().load();await G.people();out.sunk=[];
  // those on the seats: the lowest point above the middle of the cushion, the soles, the back, against the seat of tools/train.py

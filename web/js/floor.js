@@ -8,7 +8,8 @@ float hs(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fr
 float cov(float d,float w){return smoothstep(-w,w,d);}`;
 const DRAW=`
 vec2 p=vW.xz,luv=(p-vec2(-3950.,1330.))/vec2(2944.,1152.);float D=distance(vW,cameraPosition);
-vec4 A=(texture2D(uLandA,luv)*255.-128.)/31.75,B=(texture2D(uLandB,luv)*255.-128.)/31.75; // metres from the edge of: road, pavement, anything paved | water, railway, wood
+vec4 A0=texture2D(uLandA,luv);if(A0.a<.5)discard; // cut out below a pavement that is a body of its own
+vec4 A=(A0*255.-128.)/31.75,B=(texture2D(uLandB,luv)*255.-128.)/31.75; // metres from the edge of: road, pavement, anything paved | water, railway, wood
 // what is built is flat with a sharp edge; a meadow is round
 vec3 gn=normalize(cross(dFdx(vC),dFdy(vC)));gn*=gn.y<0.?-1.:1.;float px0=max(length(fwidth(p))*.5,.025);vec3 nW=normalize(mix(normalize(vG),gn,.85*smoothstep(-px0,px0,A.b)));float st0=1.-nW.y;
 float px=max(length(fwidth(p))*.5,.025),closeK=smoothstep(520.,90.,D),n0=texture2D(uNoise,p/41.).r;vec4 n1=texture2D(uNoise,p/7.3),n2=texture2D(uNoise,p/1.37);

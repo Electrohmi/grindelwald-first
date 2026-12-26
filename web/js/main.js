@@ -4,10 +4,9 @@ import {Trees,Grass,rocks,cullProps,cull} from './veg.js';
 import {railway,STOPS} from './rail.js';
 import {Floor,rivers,stream} from './floor.js';
 import {Train,FROM} from './train.js';
-import {company,freeze,person} from './inside.js';
+import {folk} from './folk.js';
 import {Arrival} from './arrive.js';
-import {clone} from '../lib/utils/SkeletonUtils.js';
-import {survey,center,PEOPLE} from './center.js';
+import {survey,center} from './center.js';
 import {roadworks,busBays,carParks} from './roads.js';
 import {vbahn} from './vbahn.js';
 import {Traffic} from './traffic.js';
@@ -89,12 +88,10 @@ function start(mode){air?.hide();if(st.mode==='train'&&mode!=='train')st.view=0;
   if(mode==='para'){wing.root.visible=true;wing.body.add(hiker.root);hiker.root.position.set(0,-.94,0);hiker.pose('para');st.f=begin(trees.cells);st.pd=1}
   if(mode==='walk'){scene.add(hiker.root);hiker.pose('stand')}
   if(mode==='gondola'){myCabin.visible=true;myCabin.door(0);myCabin.add(hiker.root);hiker.root.position.set(.42,-4.35,-.62);hiker.pose('bench');st.s=6;st.view=1}else if(st.view===1&&mode!=='gondola'&&!st.userView)st.view=0;
-  if(mode==='train'){st.view=0;st.s=FROM;st.dw=0;st.door=0;train.board(hiker);if(!train.crowd)people()}else train.leave();arrival?.end();
+  if(mode==='train'){st.view=0;st.s=FROM;st.dw=0;st.door=0;train.board(hiker);people()}else train.leave();arrival?.end();
   controls();buildMap();shadowRange();coach.start();if(ready)step(1/60,true)}
-/** the others on the train and on the square, made from the rider the first time he takes the train */
-function people(){rider();const sit=freeze(hiker);train.crowd=company(sit,train.cars[1]);const k={mode:st.mode,sit:st.sit};Object.assign(st,{mode:'walk',sit:null,kk:0});rider();const stand=freeze(hiker);Object.assign(st,k);hiker.pose('bench');
-  for(const[x,z,yaw,s,c,h]of PEOPLE){const p=person(s?sit:stand,scene,x,height(x,z)+.03,z,yaw,c,h,true);p.children.forEach(o=>{o.updateWorldMatrix(true,false);o.geometry.computeBoundingSphere();o.userData.at=o.geometry.boundingSphere.clone().applyMatrix4(o.matrixWorld);o.userData.range=130;cull.push(o)})}
-  arrival.make();hiker.pose('bench');R.compile(scene,cam)} // behind the fade: nobody waits for a shader on the platform
+/** the others on the train and on the square come the first time one takes the train */
+let others=null;function people(){return others??=folk({scene,car:train.cars[1],arrival,R,cam}).catch(e=>{others=null;console.warn(e)})}
 function finish(){if(st.done)return;st.done=true;snd.chime();const a=act(),b=store.get('best',{}),race=st.mode==='cart'||st.mode==='bike'||st.mode==='flyer',old=b[st.mode];let rec=false;if(race&&!st.cut&&(!old||st.t<old)){b[st.mode]=st.t;rec=true;store.set('best',b)}
   const lz=st.mode==='para'?paraEnd():null;const vis=store.get('seen',{});vis[cur()]=1;store.set('seen',vis);const nx=st.spot==='view'?'lake':ORDER[ORDER.indexOf(st.mode)+1];
   $('#res h2').textContent=lz?lz[0]:nx?`${a.to} 도착`:'그린델발트로 돌아왔어요';$('#resb').textContent=lz?lz[1]:st.mode==='train'?'Coop이 있는 Eiger+ 앞 광장이에요. 정면에 솟은 절벽이 아이거 북벽이에요':race?`${fmt(st.t)}, 최고 ${Math.round(st.max*3.6)} km/h${rec?(old?`. 이전 기록보다 ${(old-st.t).toFixed(1)}초 빨라요`:'. 첫 기록이에요'):st.cut?'. 중간부터 달려서 기록에는 남지 않아요':`. 최고 기록은 ${fmt(old)}`}`:st.mode==='glider'?`놓이는 순간부터 최고 ${Math.round(st.max*3.6)} km/h까지 날았어요`:st.spot==='view'?'정면에 솟은 봉우리가 아이거, 왼쪽으로 돌아보면 베터호른이에요':st.mode==='walk'?'정면 오른쪽에 솟은 봉우리가 아이거예요':'해발 2,166 m, 그린델발트보다 1,100 m 높은 곳이에요';
@@ -443,7 +440,7 @@ async function boot(){try{
   cable=cableway(scene);walkT=cliffWalk(scene,T,Q);zip=zipline(scene);glide=gliderLine(scene);valley(scene);rail=railway(scene,Q,T);roadsT=roadworks(scene,rail);term=vbahn(scene);cars=new Traffic(scene,roadsT,{n:small||qName==='low'?26:36,near:small||qName==='low'?90:150,far:small||qName==='low'?520:900});busBays(cars);carParks(cars);center(scene);houses(scene,[...cable.stations,{x:-811,z:2069,r:3},{x:185,z:-1742,r:14},{x:915,z:-1650,r:14},{x:187.5,z:-1725.6,r:12},{x:878,z:-1612,r:14},{x:69.7,z:-1780.3,r:9},{x:114.6,z:-1789.8,r:9},{x:143,z:-1914.4,r:9},{x:-2149.4,z:-2755.1,r:8},...TOWN]);{const m=MODELS.summit;m.position.set(75,2165,-1785);m.updateMatrixWorld(true);scene.add(m);roofGrass(scene,m,Math.round(4200*Q.grass))}fences(scene);cartStart(scene);lakes=new Lakes(R,scene,Q,terrain,sky);spots.lake=lakeWalk();spots.view=firstView(scene,Q.grass);{const h=shelter(scene);buildBenches(scene);mirror.push(h)}rocks(scene,T,NAT);{const E=spots.lake,free=E.free,flat=(x,z)=>free(x,z)&&shore(x,z)>5&&gravel(x,z)>3.2&&!nearBench(x,z);herd=new Cows(scene,COW,T.cow,{ok:flat,herds:LAKECOWS});E.free=(x,z)=>free(x,z)&&!herd.at(x,z);mirror.push(...herd.lod.map(l=>l.m))}field=sites(scene);
   for(const k of['cart','bike']){roads[k]=new Road(k);const r=roads[k];for(let km=500;km<r.len;km+=500){r.place(km,5.2+r.extra(km)*1.6,tmp);signpost(scene,tmp.x,tmp.z,r.T.dir(km,tmp2).x?Math.atan2(-tmp2.x,-tmp2.z):0,k==='cart'?'Bort':'Grindelwald',`${k==='cart'?'Mountain Cart':'Trottibike'} · ${((r.len-km)/1000).toFixed(1)} km`,{bg:'#b3202a',ink:'#fff'})}}
   await new Promise(r=>setTimeout(r,10));trees=new Trees(R,scene,Q,T);grass=new Grass(scene,Q,NAT,T);
-  hiker=new Rider();mirror.push(hiker.root);cart=new Cart();bike=new Bike();harness=new Harness();eagle=new Eagle();wing=new Wing();scene.add(wing.root);scene.add(eagle.root);myCabin=new THREE.Group();{const c=cabin();myCabin.add(c);myCabin.door=c.door}train=new Train(scene,rail);arrival=new Arrival({train,rail,cars,rider:hiker,snd});arrival.company(Rider,clone,MODELS.hiker);scene.add(cart.root,bike.root,harness.root,myCabin);[cart,bike,harness,eagle,wing].forEach(o=>o.root.visible=false);myCabin.visible=false;
+  hiker=new Rider();mirror.push(hiker.root);cart=new Cart();bike=new Bike();harness=new Harness();eagle=new Eagle();wing=new Wing();scene.add(wing.root);scene.add(eagle.root);myCabin=new THREE.Group();{const c=cabin();myCabin.add(c);myCabin.door=c.door}train=new Train(scene,rail);arrival=new Arrival({train,rail,cars,rider:hiker,snd});scene.add(cart.root,bike.root,harness.root,myCabin);[cart,bike,harness,eagle,wing].forEach(o=>o.root.visible=false);myCabin.visible=false;
   flakes=new Snowfall(scene,{low:2600,mid:4500,high:7000}[qName]||(small?2600:touch?4500:7000));weather(wx,true);setHour(P.has('h')?+P.get('h'):hour,true);scene.add(hiker.root);hiker.pose('stand');pos.copy(walkT.at(walkT.len-1,tmp));
   // the three fellow riders of the glider are made from the rider: here, not in the moment one sets off
   {const r=hiker.root,at=r.parent,v=r.visible;r.visible=true;eagle.body.add(r);hiker.gear(true);hiker.pose('fly');eagle.crew(hiker,i=>prone(i,0),0);r.removeFromParent();at?.add(r);r.position.set(0,0,0);r.rotation.set(0,0,0);r.visible=v}
@@ -452,6 +449,6 @@ async function boot(){try{
   $('#go').onclick=()=>{snd.start();go('gondola')};$('#mair').onclick=()=>aloft(false);
   town();term.load(R,cam).catch(e=>console.warn(e));cars.load(R,cam).catch(e=>console.warn(e));
   const h=window.claude?.hot;h?.snapshot?.(()=>({m:cur(),s:st.s,t:st.t}));const re=d=>{if(!back&&d?.m&&info(d.m))resume(d)};h?.ready?h.ready(re):re(h?.data);
-  window.G={rail:()=>rail,streets:()=>roadsT,term:()=>term,cars:()=>cars,train:()=>train,arrival:()=>arrival,STOPS,TOWN,warm,coach,rate,myCabin,air,aloft,weather,flakes,wing,field,target,MV,sit,gravel,benches,spots,lakes,shore,herd,rider,guard,FENCE,cart,bike,harness,roadDist,reflect:()=>reflect(R,sky),st,key,cam,step,camera,render,start,R,scene,roads,cable,zip:()=>zip,glide:()=>glide,eagle,setAuto:v=>auto=v,walk:()=>walkT,Rider,ANKLE,setHour,sky,clock,U,trees,terrain,grass,pos,height,W,hiker,hud,setAssist:v=>assist=v}}
+  window.G={rail:()=>rail,streets:()=>roadsT,term:()=>term,cars:()=>cars,train:()=>train,arrival:()=>arrival,people,STOPS,TOWN,warm,coach,rate,myCabin,air,aloft,weather,flakes,wing,field,target,MV,sit,gravel,benches,spots,lakes,shore,herd,rider,guard,FENCE,cart,bike,harness,roadDist,reflect:()=>reflect(R,sky),st,key,cam,step,camera,render,start,R,scene,roads,cable,zip:()=>zip,glide:()=>glide,eagle,setAuto:v=>auto=v,walk:()=>walkT,Rider,ANKLE,setHour,sky,clock,U,trees,terrain,grass,pos,height,W,hiker,hud,setAssist:v=>assist=v}}
   catch(e){console.error(e);fail('불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.')}}
 requestAnimationFrame(frame);boot();

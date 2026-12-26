@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import {V3,height,lam} from './world.js';
 import {later} from './models.js';
 import {STOPS} from './rail.js';
-import {furnish,company} from './inside.js';
+import {furnish} from './inside.js';
 const J=9.25,BOG=[-20.3,-6.2,6.2,20.3],NOSE=24.9,damp=(a,b,k,d)=>a+(b-a)*(1-Math.exp(-k*d));
 const SEAT=new V3(-.96,1.12,5.60),EYE=new V3(-.90,2.36,5.72),CAB=new V3(-.30,2.42,22.95);
 /** where the ride begins: coming up the valley, before Schwendi */

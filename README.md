@@ -1,4 +1,6 @@
-# 그린델발트 피르스트
+# 피르스트의 하루
+
+그린델발트 피르스트 (Grindelwald First)
 
 ![클리프 워크](preview.jpg)
 

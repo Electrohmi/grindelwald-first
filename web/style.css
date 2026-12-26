@@ -21,7 +21,9 @@ h1,h2,p{margin:0}em{font-style:italic;font-weight:500}.row{display:flex;gap:10px
 .ready #load{--d:133%}.lift #load{pointer-events:none;background:none}.lift #load img,.lift #load:after{opacity:0;transition:opacity 2.4s .3s ease-in-out}.lift #load .in{opacity:0;transform:translateY(12px);transition:opacity .9s,transform .9s}
 #load .in{position:relative;z-index:1;padding:0 max(28px,env(safe-area-inset-right)) max(44px,calc(env(safe-area-inset-bottom) + 28px)) max(36px,env(safe-area-inset-left));width:min(760px,100%)}
 #load .ch{width:52px;height:52px;margin-bottom:18px}
-#load h1{font:600 clamp(42px,8.4vw,80px)/1 var(--serif);letter-spacing:-.025em;margin-bottom:16px;text-shadow:0 2px 24px rgba(0,20,40,.35)}
+@font-face{font-family:Title;src:url(icons/title.woff2) format('woff2');font-weight:700}/* Noto Serif KR (OFL), only the letters of the title */
+#load h1{font:700 clamp(40px,8vw,76px)/1.1 Title,var(--serif);letter-spacing:-.02em;margin-bottom:16px;text-shadow:0 2px 24px rgba(0,20,40,.35)}
+#load h1 em{display:block;font:italic 500 .44em/1.2 var(--serif);letter-spacing:0;margin-bottom:.35em}
 #load p{min-height:24px;margin-bottom:14px}#load .row button{min-height:54px;padding:0 26px}
 #bar{height:4px;background:rgba(255,255,255,.3);border-radius:3px;overflow:hidden;width:min(360px,100%)}#bar i,.pb i{display:block;height:100%;background:var(--y);transform:scaleX(0);transform-origin:left}
 

@@ -1,0 +1,30 @@
+{
+ "name": "피르스트의 하루",
+ "short_name": "피르스트",
+ "description": "곤돌라와 산악열차를 타고, 절벽길과 호숫가를 걷고, 글라이더로 날아 내려오는 스위스 그린델발트 피르스트의 하루. 실제 지형으로 만든 3D 게임이에요.",
+ "lang": "ko",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#36467f",
+ "theme_color": "#36467f",
+ "icons": [
+  {
+   "src": "icons/icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "icons/icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icons/icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}

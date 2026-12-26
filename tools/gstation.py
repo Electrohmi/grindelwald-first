@@ -88,7 +88,7 @@ for w in walls(D):
         r=rows(w,y0,fh,5,1.9,1.05,1.35,.85,1,WF)
         for f,g,s,b in r:
             if g: blk(OX,w.at((w.u0+w.u1)/2,y0+f*fh+1.5,.012),w.u,w.u1-w.u0-2.4,1.5,.02)
-        lettering('derby hotel',1.05,w,(w.u0+w.u1)/2,y0+3.93*fh,RED,.12);rows(w,y0,fh,1,2.6,2.1,2.2,.2,0,BROWN,1);continue
+        lettering('dorfblick hotel',.66,w,(w.u0+w.u1)/2,y0+3.93*fh,RED,.12);rows(w,y0,fh,1,2.6,2.1,2.2,.2,0,BROWN,1);continue
     if north and w.y1>A(1047):
         east=w.c[0]+O[0]>-1480;bay=4.6 if east else 3.4;r=rows(w,y0,fh,6,bay,2.5 if east else 2.3,1.9,.25,1,WF,2,skip=(lambda u,f:False))
         balconies(w,r,y0,fh,OX,1.25,(2,3,4,5),'solid',flow=.8)
@@ -110,7 +110,7 @@ for w in walls(R_):
     balconies(w,[(f,g[1::3] if len(g)>3 else g[:1],s,b) for f,g,s,b in r],y0,fh,IRON,1.1,(2,3,4),'iron',slab=YELL2,flow=.5,join=False)
     for y in(A(1033.4),A(1046.1)):
         if w.has((w.u0+w.u1)/2,y): blk(YELL2,w.at((w.u0+w.u1)/2,y,.10),w.u,L,.3,.24)
-    if near(w,-1445.2,2178.5,3): lettering('REGINA',1.3,w,(w.u0+w.u1)/2,A(1047.3),WHT,.2)
+    if near(w,-1445.2,2178.5,3): lettering('EDELWEISS',.8,w,(w.u0+w.u1)/2,A(1047.3),WHT,.2)
 # ---------- cream chalet with red shutters beside the hotel
 C_=B['441580'];roofs(C_,TILE,.28,BROWN);y0=A(1032.6);fh=2.8
 for w in walls(C_):

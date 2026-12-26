@@ -6,7 +6,7 @@ import {Floor,rivers,stream} from './floor.js';
 import {Train,FROM} from './train.js';
 import {folk} from './folk.js';
 import {Arrival} from './arrive.js';
-import {survey,center} from './center.js';
+import {survey,center,hotels} from './center.js';
 import {roadworks,busBays,carParks} from './roads.js';
 import {vbahn} from './vbahn.js';
 import {Traffic} from './traffic.js';
@@ -430,7 +430,7 @@ function land(){const f=$('#fade');f.classList.add('on');setTimeout(()=>{air.hid
 const TOWN=[[-1437,2184],[-1441,2150],[-1502,2166],[-1520,2158],[-1389,2123],[-1366,2128],[-1348,2125],[-1480,2163],[-2634,2033],[-2537,2129],[-2406,2200],[-2326,2224],[-1298,2180],[-1296,2223]].map(([x,z])=>({x,z,r:2.5}));
 const LAKECOWS=[[-2030,-2745,30,3],[-2202,-2718,16,4],[-2124,-2772,14,2],[-2360,-2982,20,3],[-2412,-3012,14,3],[-2000,-2808,16,3],[-2640,-2898,16,4],[-2202,-2496,20,4],[-2094,-2562,16,3]]; // x, z, spread, how many
 const SP=new THREE.Sphere(new V3(),7),inSight=p=>{SP.center.copy(p);return frus.intersectsSphere(SP)};
-async function town(n=0){try{const m=await later('grindelwald');m.position.set(-1460,1034,2140);m.updateMatrixWorld(true);m.traverse(o=>{if(o.isMesh&&/^(leaf|flower|iron|brown|slat)/.test(o.material.name)){cull.push(o);o.geometry.computeBoundingSphere();o.userData.at=o.geometry.boundingSphere.clone().applyMatrix4(o.matrixWorld);o.userData.range=480}});await R.compileAsync?.(m,cam,scene).catch(()=>{});scene.add(m)}catch(e){if(n<3)setTimeout(()=>town(n+1),4000*(n+1))}}
+async function town(n=0){try{const m=await later('grindelwald');m.position.set(-1460,1034,2140);m.updateMatrixWorld(true);m.traverse(o=>{if(o.isMesh&&/^(leaf|flower|iron|brown|slat)/.test(o.material.name)){cull.push(o);o.geometry.computeBoundingSphere();o.userData.at=o.geometry.boundingSphere.clone().applyMatrix4(o.matrixWorld);o.userData.range=480}});await R.compileAsync?.(m,cam,scene).catch(()=>{});scene.add(m);hotels(scene)}catch(e){if(n<3)setTimeout(()=>town(n+1),4000*(n+1))}}
 async function boot(){try{
   resize();const n=p=>{$('#load').style.setProperty('--d',Math.min(118,26+p*92)+'%');$('#bar i').style.transform=`scaleX(${Math.min(.94,p*.94)})`;$('#load p').textContent=`알프스를 내려받는 중 ${Math.min(94,Math.round(p*94))}%`};
   const [T,,,NAT,COW]=await Promise.all([(async()=>{const[gravel,grass,rock,fir,leaf,bark,turf,cow,setts]=await Promise.all([tex('data/t_gravel.webp'),tex('data/t_grass.webp'),tex('data/t_rock.webp'),tex('data/t_fir.webp',1,false),tex('data/t_leaf.webp',1,false),tex('data/t_bark.webp',1),tex('data/t_turf.webp',0,false),tex('data/t_cow.webp',1),tex('data/t_setts.webp')]);return{gravel,grass,rock,fir,leaf,bark,turf,cow,setts}})(),load(R,Q,n),loadModels(),fetch('models/nature.json').then(r=>{if(!r.ok)throw new Error('nature');return r.json()}),fetch('models/cow.json').then(r=>{if(!r.ok)throw new Error('cow');return r.json()})]);

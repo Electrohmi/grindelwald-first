@@ -19,6 +19,7 @@
 - 기차 안: `tools/train.py`가 좌석, 손잡이, 테이블, 천장, 칸막이 문, 선반 짐까지 모델로 만들고, `inside.js`가 천 무늬와 바닥 무늬, 다음 역 화면, 노선도, 함께 탄 사람들(`freeze()`로 굳힌 주인공 모델에 다른 옷 색)을 입힘. 다시 만들기: `python tools/train.py out.glb` → `gltfpack -i out.glb -o t.glb -kn -km` → `tools/pack.py`
 - 종점에서 내리기: `arrive.js`의 `Arrival`. 문이 열리면 일어나 통로와 계단, 문, 승강장, 역 앞, 횡단보도 셋(`center.js`의 `WALK`, `CROSS`)을 지나 광장 난간까지 약 230 m를 걷고 아이거를 바라보며 끝남. `traffic.js`의 `crossing()`과 `busy()`로 차와 사람이 서로 기다림. 검사: `node tests/arrive.cjs`
 - Eiger+(Coop)와 광장: `center.js`. 윤곽과 높이는 swissBUILDINGS3D(`houses.json` 470, 1048), 재료와 구성은 공개된 건축 설명([architectes.ch](https://architectes.ch/fr/pdf/61930), [architekturbibliothek.ch](https://www.architekturbibliothek.ch/bauwerk/zentrumsueberbauung-3/))을 따름. 사진을 보고 맞춘 것이 아니라서 가구, 간판 위치, 진열창은 추정. `survey()`가 땅을 그리기 전에 포장 구역을 넣고 시야를 가리는 나무를 뺌
+- 호텔과 상점 이름은 지어낸 것(`center.js`의 `NAMES`, `street.js`). `tools/unletter.py`는 `grindelwald.json`에 새겨진 옛 이름을 원자료 없이 지움. 출처와 비공식 게임 안내는 여정 메뉴 맨 아래(`index.html`)에 둠
 - 승객과 보행자: `folk.js`. 서로 다른 열 사람을 `tools/people.py`가 MakeHuman의 몸, 옷, 머리(CC0, npm 패키지 ara3d-data 1.4.0)로 만든다. 호텔과 상점 앞 인도는 `center.js`의 `street()`가 도로 경계에서 건물까지 평평하게 깐다. 벤치, 화단, 자전거 거치대는 추정한 것이다.
 - `node tests/corridor.cjs cart|bike`: every half metre of a course, does a building, awning, rock, sign, tree or the ground reach into the space a rider can use?
 - `node tests/clock.cjs`: a browser may hand out a frame time that lies before the last one; is the camera still behind the rider?

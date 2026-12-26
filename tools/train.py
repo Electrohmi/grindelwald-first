@@ -6,7 +6,7 @@ import bpy
 out=sys.argv[1];shot=sys.argv[2] if len(sys.argv)>2 else None;reset()
 BLUE=mat('blue',0x16306f,.32);YEL=mat('yellow',0xf2c31a,.35);GREY=mat('grey',0x7d8184,.5);LG=mat('door',0xb9c4cb,.4);WHITE=mat('white',0xe9edef,.45);BLK=mat('black',0x0d0f11,.55);DARK=mat('under',0x23262a,.8);STEEL=mat('steel',0x8b8f91,.45,.6)
 TINT=mat('tint',0x10161b,.06,0,.60);TINT.use_backface_culling=True;CAB=mat('tintcab',0x0c1115,.06,0,.80);CAB.use_backface_culling=True
-LINE=mat('lining',0xd3d6d4,.7);CEIL=mat('ceiling',0xeceeed,.7);FLOOR=mat('floor',0x3c4146,.85);SEAT=mat('fabric',0x24498c,.95);SEAT2=mat('fabric2',0x17305f,.95);SHELL=mat('shell',0x8d9296,.6);RUB=mat('rubber',0x17191b,.8);POLE=mat('pole',0xe3b71c,.4);TABLE=mat('table',0xa98457,.5);LAMP=mat('lamp',0xfff6dc,.3);LED=mat('led',0xff7a1a,.4);RED=mat('first',0xb02a2a,.9)
+LINE=mat('lining',0xd3d6d4,.7);CEIL=mat('ceiling',0xeceeed,.7);FLOOR=mat('floor',0x3c4146,.85);SEAT=mat('fabric',0x24498c,.95);SEAT2=mat('fabric2',0x1c3f8f,.95);SHELL=mat('shell',0x8d9296,.6);RUB=mat('rubber',0x17191b,.8);POLE=mat('pole',0xe3b71c,.4);TABLE=mat('table',0xa98457,.5);LAMP=mat('lamp',0xfff6dc,.3);LED=mat('led',0xff7a1a,.4);RED=mat('first',0x8f2327,.9);RED2=mat('firstin',0xa93034,.9);LEATH=mat('leather',0x22262d,.55);DADO=mat('dado',0x6f7b84,.75);CEIL2=mat('ceilpanel',0xf4f5f4,.6);GO=mat('ledgo',0x39d353,.4);REDS=mat('alarm',0xc8161d,.5);GLASSD=mat('tintdoor',0x35424a,.08,0,.42)
 W=1.325;WI=1.215
 def mesh(v,f,m,sm=False):
     me=bpy.data.meshes.new('m');me.from_pydata([P(*p) for p in v],[],f);me.update();o=obj(me,m)
@@ -58,15 +58,64 @@ def door(q,zc,w,y0,y1,wins,name,h=2.0):
         if name: group(f'{name}{"ab"[k>0]}',g,(0,0,zc))
         else: STAT.extend(g)
 def seat(x,y,z,d,first=False):
-    m,m2=(RED,SEAT2) if first else(SEAT,SEAT2)
-    return[box(.44,.11,.46,x,y+.43,z+d*.02,m,.03,seg=1),box(.43,.62,.10,x,y+.78,z-d*.25,m,.03,rx=-d*.14,seg=1),box(.30,.17,.09,x,y+1.16,z-d*.305,m2,.03,rx=-d*.14,seg=1),box(.45,.72,.035,x,y+.78,z-d*.305,SHELL,.01,rx=-d*.14,seg=1),box(.40,.07,.30,x,y+.33,z,SHELL,0)]
+    """an upholstered seat with bolsters, a leather head piece and a hard shell; the one on the aisle has an arm rest and a handle to hold on to"""
+    m,m2=(RED,LEATH) if first else(SEAT,LEATH);b=lambda w,h,dd,X,Y,Z,mt,r=.03,rx=0,sg=2: box(w,h,dd,x+X,y+Y,z+d*Z,mt,r,rx=-d*rx,seg=sg)
+    g=[b(.43,.10,.45,0,.425,.03,m,.04,-.05),b(.31,.05,.36,0,.475,.05,SEAT2 if not first else RED2,.024,-.05),          # cushion and its inset
+       b(.42,.58,.09,0,.77,-.25,m,.04,.14),b(.27,.50,.05,0,.77,-.208,SEAT2 if not first else RED2,.024,.14),            # back
+       b(.30,.18,.085,0,1.155,-.31,m2,.04,.14),b(.44,.74,.04,0,.77,-.31,SHELL,.018,.14),b(.42,.06,.42,0,.345,.02,SHELL,.02),b(.10,.32,.26,0,.16,-.02,STEEL,.02,0,1)]
+    g+=[b(.045,.15,.10,q*.165,1.15,-.275,m2,.02,.14) for q in(1,-1)]                                                   # wings of the head piece
+    if abs(x)<.7:
+        q=-1 if x>0 else 1;X=x+q*.232;g+=[box(.045,.045,.34,X,y+.665,z+d*.0,RUB,.018,seg=2),box(.03,.20,.05,X,y+.56,z-d*.15,SHELL,.008,seg=1)]
+        g.append(tube([(x+q*.20,y+1.02,z-d*.335),(x+q*.245,y+1.10,z-d*.35),(x+q*.235,y+1.22,z-d*.365),(x+q*.16,y+1.245,z-d*.365)],.014,POLE,3,2))
+    return g
 def bay(z0,z1,y,sides=(1,-1),first=False,aisle=True):
-    """four seats face to face on either side of the aisle, a little table at the window, a rack above"""
-    r=[]
+    """four seats face to face on either side of the aisle, a little table at the window with a socket and a bin below, a rack above"""
+    r=[];zm=(z0+z1)/2
     for q in sides:
         for x in((.96,.50) if aisle and not first else (.90,)): r+=seat(q*x,y,z0+.33,1,first)+seat(q*x,y,z1-.33,-1,first)
-        r+=[box(.26,.025,.46,q*1.08,y+.72,(z0+z1)/2,TABLE,.01,seg=1),box(.05,.10,.10,q*1.19,y+.66,(z0+z1)/2,STEEL,0)]
+        r+=[box(.27,.022,.46,q*1.075,y+.72,zm,TABLE,.010,seg=2),box(.275,.012,.465,q*1.075,y+.704,zm,STEEL,.004,seg=1),box(.05,.12,.10,q*1.19,y+.64,zm,STEEL,0)]
+        r+=[box(.10,.22,.20,q*1.155,y+.36,zm,SHELL,.02,seg=1),box(.012,.05,.16,q*1.100,y+.43,zm,RUB,0),box(.014,.07,.13,q*1.205,y+.60,zm+.16,WHITE,.004,seg=1),box(.010,.030,.030,q*1.195,y+.60,zm+.135,RUB,0),box(.010,.018,.03,q*1.195,y+.60,zm+.185,RUB,0)]
     return r
+def fittings(z0,z1,y,wins,sides=(1,-1)):
+    """along the walls: a darker panel with a heater grille below the windows, sills, coat hooks between them"""
+    g=[]
+    for q in sides:
+        g+=[box(.012,.46,z1-z0,q*1.206,y+.33,(z0+z1)/2,DADO,0),box(.02,.014,z1-z0,q*1.204,y+.565,(z0+z1)/2,STEEL,0),box(.07,.13,z1-z0,q*1.18,y+.075,(z0+z1)/2,SHELL,.012,seg=1)]
+        g+=[box(.008,.012,z1-z0-.1,q*1.143,y+.05+.028*k,(z0+z1)/2,RUB,0) for k in range(3)]
+        W_=sorted((a,b,c,d) for a,b,c,d in wins if a>=z0-.2 and b<=z1+.2)
+        for a,b,c,d in W_: g.append(box(.05,.018,b-a+.06,q*1.185,c-.062,(a+b)/2,LINE,.006,seg=1))
+        for (a,b,c,d),(e,_,_,_) in zip(W_,W_[1:]):
+            z=(b+e)/2
+            if e-b<.5: g+=[box(.03,.03,.03,q*1.195,d-.25,z,STEEL,.006,seg=1),bar((q*1.19,d-.25,z),(q*1.15,d-.22,z),.008,STEEL,2)]
+    return g
+def bag(x,y,z,c,w=.26,h=.24,d=.42): m=mat('bag%06x'%c,c,.9);return[box(w,h,d,x,y+h/2,z,m,.06,seg=2),box(w*.6,.03,.04,x,y+h+.01,z,RUB,.01,seg=1),box(w*1.02,.02,d*.9,x,y+h*.55,z,RUB,0)]
+def portal(z,y,q=1):
+    """a wall across the car that follows the ceiling, with a sliding glass door in the middle"""
+    top=min(y+2.0,2.94);g=[]
+    for f in(-1,1):
+        for s in(1,-1): g.append(facing(mesh([(s*.44,y,z+f*.022),(s*WI,y,z+f*.022),(s*WI,2.93,z+f*.022),(s*1.0,3.085,z+f*.022),(s*.75,3.145,z+f*.022),(s*.44,3.145,z+f*.022)],[(0,1,2,3,4,5)],LINE),(0,0,f)))
+        g.append(facing(quad((-.44,top,z+f*.022),(.44,top,z+f*.022),(.44,3.145,z+f*.022),(-.44,3.145,z+f*.022),LINE),(0,0,f)))
+        g+=[facing(quad((s*.44,y,z+f*.026),(s*WI,y,z+f*.026),(s*WI,y+.56,z+f*.026),(s*.44,y+.56,z+f*.026),DADO),(0,0,f)) for s in(1,-1)]
+    g+=[box(.05,top-y,.09,s*.455,(top+y)/2,z,STEEL,.01,seg=1) for s in(1,-1)]+[box(.96,.05,.09,0,top+.02,z,STEEL,.01,seg=1)]
+    g+=[box(.86,top-y-.03,.014,0,(top+y)/2,z,GLASSD,0),box(.86,.10,.03,0,y+.06,z,STEEL,.006,seg=1),box(.86,.05,.03,0,top-.03,z,STEEL,.006,seg=1)]+[box(.04,top-y,.032,s*.41,(top+y)/2,z,STEEL,.006,seg=1) for s in(1,-1)]
+    g+=[box(.03,.34,.07,-.33,y+1.02,z,POLE,.012,seg=2)]+[box(.80,.035,.018,0,y+h,z,WHITE,0) for h in(.92,1.42)]
+    return g
+def ceiling(z0,z1):
+    """a panel down the middle between the lamps, with slots for the air and loudspeakers"""
+    g=[box(.74,.018,z1-z0-.1,0,3.128,(z0+z1)/2,CEIL2,.004,seg=1)]
+    for q in(1,-1): g+=[box(.020,.006,z1-z0-.3,q*.30,3.117,(z0+z1)/2,RUB,0),box(.012,.03,z1-z0-.3,q*.54,3.122,(z0+z1)/2,STEEL,0),box(.012,.03,z1-z0-.3,q*.70,3.122,(z0+z1)/2,STEEL,0)]
+    n=max(1,round((z1-z0)/2.4))
+    for k in range(n):
+        z=z0+(k+.5)*(z1-z0)/n;g+=[box(.74,.008,.012,0,3.116,z+1.1,RUB,0),lathe([(0,0),(.0,.085)],mat('vent',0x4c5053,.8),0,0,0,14)]
+        o=g[-1];o.data.transform(Matrix.Translation(P(0,3.115,z))@Matrix.Rotation(math.pi/2,4,'Y'))
+    return g
+def vestibule(z,q,y=.42):
+    """beside a door: the button in its ring, the red emergency handle, a rail, the notice"""
+    g=[]
+    for k in(-1,1):
+        Z=z+k*.80;g+=[box(.014,.16,.10,q*1.207,y+1.02,Z,RUB,.01,seg=1),box(.02,.055,.055,q*1.20,y+1.04,Z,GO,.02,seg=2),bar((q*1.15,y+.55,z+k*.76),(q*1.15,y+1.75,z+k*.76),.016,POLE,3)]
+    g+=[box(.03,.17,.12,q*1.20,y+1.62,z+.86,REDS,.008,seg=1),box(.04,.03,.09,q*1.19,y+1.62,z+.86,WHITE,.006,seg=1),box(.05,.05,1.30,q*1.17,y+.02,z,POLE,0)]
+    return g
 def rack(z0,z1,q,y):
     return [box(.36,.012,z1-z0,q*1.02,y,(z0+z1)/2,mat('glass',0xd8e4e8,.1,0,.35),0),bar((q*.84,y+.02,z0),(q*.84,y+.02,z1),.016,STEEL,2)]+[box(.36,.03,.02,q*1.02,y-.02,z,STEEL,0) for z in(z0+.02,(z0+z1)/2,z1-.02)]
 def shellcar(z0,z1,high,wins,doors,bog,roofz=None):
@@ -174,8 +223,7 @@ def bellows(z):
         w=1.24-(k&1)*.05;t=z-.24+.12*k;g+=[box(.10,2.75,.07,q*w,1.75,t,RUB,0) for q in(1,-1)]+[box(2*w,.10,.07,0,3.12,t,RUB,0),box(2*w,.08,.07,0,.38,t,RUB,0)]
     return g
 STAT=[];TXT=None
-def ends(z,high):
-    y=1.10 if high else .42;return[box(.52,3.02-y,.05,q*.96,(3.02+y)/2,z,LINE,0) for q in(1,-1)]+[box(1.42,3.0-(y+2.0),.05,0,(3.0+y+2.0)/2,z,LINE,0)]
+def ends(z,high): return portal(z,1.10 if high else .42)
 def name(q,z,s): return[text(s,.30,q*(W+.010),.86,z,WHITE,ry=q*math.pi/2)]
 def peaks(q,z): return[facing(mesh([(q*(W+.010),.93,z+k*.24-.11),(q*(W+.010),.93,z+k*.24+.11),(q*(W+.010),1.13,z+k*.24)],[(0,1,2)],WHITE),(q,0,0)) for k in(-1,0,1)]
 D=lambda c,anim:(c,1.34,.34,2.70,(.45,.22),anim)
@@ -187,6 +235,14 @@ def doors(L):
 g=shellcar(-9.0,9.0,[(-9.0,-3.45),(3.45,9.0)],HW((-8.3,-6.95),(-6.68,-5.33),(-5.05,-3.70),(3.70,5.05),(5.33,6.68),(6.95,8.3))+LW((-3.35,-2.0),(2.0,3.35)),L:=[D(0,'d2')],[-6.2,6.2])
 for a in(-8.35,-6.72,-5.08,3.65,5.28,6.92): g+=bay(a,a+1.46,1.10)
 for q in(1,-1): g+=rack(-8.8,-3.6,q,2.94)+rack(3.6,8.8,q,2.94)+[bar((q*.55,.42,z),(q*.55,3.1,z),.018,POLE,3) for z in(-.75,.75)]+seat(q*.96,.42,1.5,-1)+seat(q*.96,.42,-1.5,1)
+CW=HW((-8.3,-6.95),(-6.68,-5.33),(-5.05,-3.70),(3.70,5.05),(5.33,6.68),(6.95,8.3));g+=fittings(-8.9,-3.5,1.10,CW)+fittings(3.5,8.9,1.10,CW)+ceiling(-8.9,8.9)
+for q in(1,-1): g+=vestibule(0,q)
+g+=bag(1.02,2.955,5.0,0x9c2f26)+bag(1.0,2.955,7.2,0x2f4a3a,.28,.15,.5)+bag(-1.02,2.955,8.0,0x2b2f38,.25,.14,.45)+bag(-1.02,2.955,-5.2,0xb07a2a,.24,.14,.4)+bag(1.02,2.955,-7.3,0x31567f,.26,.14,.5)
+for e in(1,-1): # screens for the journey, hung over the steps, and one on the wall at the end (the picture: web/js/train.js)
+    g+=[box(1.10,.34,.05,0,2.90,e*3.12,RUB,.012,seg=1)]+[box(.03,.08,.03,q*.4,3.09,e*3.12,STEEL,0) for q in(1,-1)]+[box(.60,.36,.03,-.86,2.52,e*8.915,RUB,.012,seg=1),box(.62,.44,.012,.86,2.50,e*8.918,STEEL,.004,seg=1)]
+# a fire extinguisher and a bin by the steps
+g+=[lathe([(-.17,0),(-.17,.055),(.13,.055),(.17,.02),(.17,0)],REDS,0,0,0,14)];o=g[-1];o.data.transform(Matrix.Translation(P(1.12,.80,-2.35))@Matrix.Rotation(math.pi/2,4,'Y'))
+g+=[box(.16,.42,.24,-1.12,.80,-2.35,STEEL,.02,seg=1),box(.10,.02,.16,-1.12,1.015,-2.35,RUB,0)]
 g+=ends(-8.95,1)+ends(8.95,1)+boxes([(-6.3,-4.4,1.5,.36),(-3.9,-1.6,1.7,.42),(-1.2,1.2,1.5,.34),(1.6,3.9,1.7,.42),(4.4,6.3,1.5,.36)])+panto(7.7,1,True)+panto(-7.7,-1,False)
 doors(L);g+=STAT;STAT.clear();group('car2',g)
 TXT=(10.9,13.75)
@@ -194,6 +250,7 @@ TXT=(10.9,13.75)
 g=shellcar(9.5,21.6,[(17.55,21.6)],LW((9.95,11.4),(11.65,13.1),(13.35,14.8)),L:=[D(16.05,'d3'),(19.35,2.3,1.02,2.86,(.62,.30),'l3')],[20.3])
 for a in(10.0,11.55,13.1): g+=bay(a,a+1.46,.42)
 for q in(1,-1): g+=rack(9.7,14.8,q,2.62)+peaks(q,17.72)+[bar((q*.55,.42,z),(q*.55,3.1,z),.018,POLE,3) for z in(15.3,16.8)]+name(q,12.3 if q<0 else 12.3,'Berner Oberland-Bahn')
+g+=fittings(9.6,14.9,.42,LW((9.95,11.4),(11.65,13.1),(13.35,14.8)))+ceiling(9.6,21.5)+vestibule(16.05,1)+vestibule(16.05,-1)
 g+=ends(9.55,0)+boxes([(10.2,12.3,1.7,.40),(12.8,14.2,1.4,.30),(14.6,16.9,1.7,.36),(17.5,20.1,1.7,.42)])+bellows(9.25)+nose(1);doors(L);g+=STAT;STAT.clear();group('car3',g,(0,0,9.25))
 TXT=None
 # ---- rear car, first class behind the cab
@@ -201,6 +258,7 @@ g=shellcar(-21.6,-9.5,[(-21.6,-17.35)],HW((-21.35,-19.75),(-19.45,-17.85))+LW((-
 for a in(-21.4,-19.6): g+=bay(a,a+1.6,1.10,first=True)
 for a in(-13.1,-11.45): g+=bay(a,a+1.46,.42)
 for q in(1,-1): g+=rack(-13.1,-9.8,q,2.62)+peaks(q,-16.6)+[bar((q*.55,.42,z),(q*.55,3.1,z),.018,POLE,3) for z in(-13.85,-15.35)]
+g+=fittings(-13.2,-9.6,.42,LW((-13.1,-11.65),(-11.4,-9.95)))+ceiling(-21.5,-9.6)+vestibule(-14.6,1)+vestibule(-14.6,-1)
 g+=ends(-9.55,0)+boxes([(-12.3,-10.2,1.7,.40),(-14.2,-12.8,1.4,.30),(-16.9,-14.6,1.7,.36),(-20.1,-17.5,1.7,.42)])+bellows(-9.25)+nose(-1)+[box(1.0,2.3,1.6,.68,1.57,-16.35,LINE,.05)];doors(L);g+=STAT;STAT.clear();group('car1',g,(0,0,-9.25))
 for i,z in enumerate((-20.3,-6.2,6.2,20.3)): bogie(z,f'b{i}')
 if shot:

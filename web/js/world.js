@@ -53,7 +53,7 @@ export const gravel=(x,z)=>U.uLakeN.value.image.data[(Math.round((z+3350)/1.25)*
 /** metres to the nearest lake shore, negative on the water; 32 away from the lakes */
 export const shore=(x,z)=>lakeK(x,z)>0?bil(W.shore,LAKE,x,z):32;
 export function height(x,z){
-  if(W.floor&&inValley(x,z))return floorAt(x,z);
+  if(W.floor&&inValley(x,z))return W.deck?.(x,z)??floorAt(x,z); // the raised pavement of center.js lies over the drawn ground
   const e=Math.min(x+2000,2000-x,z+3000,3000-z);if(e<=0)return wide(x,z);
   const c=bil(W.core,CORE,x,z);if(e>=60)return c;const k=e/60;return c*k+wide(x,z)*(1-k)}
 // ---- the floor of the valley from Schwendi to the main street: heights every 2 m and a drawn map of what lies where (tools/ground.py), shown by floor.js. The terrain under it is let down

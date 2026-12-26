@@ -12,10 +12,10 @@ export async function loadModels(prog){const L=new GLTFLoader().register(p=>{p.t
 const late={};export const later=f=>late[f]??=one(new GLTFLoader().register(p=>{p.textureLoader=new THREE.TextureLoader(p.options.manager);return{name:'plain-images'}}),f).catch(e=>{delete late[f];throw e});
 async function one(L,f,prog){const r=await fetch(`models/${f}.json`);if(!r.ok)throw new Error(f);const t=atob((await r.json()).glb),u=new Uint8Array(t.length);for(let i=0;i<t.length;i++)u[i]=t.charCodeAt(i);const b=u.buffer;prog&&prog({bytes:b.byteLength});const g=await L.parseAsync(b,'');const seen=new Map();
     g.scene.traverse(o=>{if(!o.isMesh)return;o.castShadow=o.receiveShadow=true;if(!seen.has(o.material))seen.set(o.material,dress(o.material,f));o.material=seen.get(o.material);if(o.material.transparent)o.castShadow=false});g.scene.updateMatrixWorld(true);return MODELS[f]=g.scene}
-const DRY=/^(hiker|cart|bike|cabin|flyer|glider|train)$/;function dress(m,f){if(old)m.envMap=old.texture;if(m.name==='seat')m.color.set(0xcdb981); // the carts at First have cream seats
+const DRY=/^(hiker|cart|bike|cabin|flyer|glider|train|people)$/;function dress(m,f){if(old)m.envMap=old.texture;if(m.name==='seat')m.color.set(0xcdb981); // the carts at First have cream seats
   if(m.name==='hair'||m.name==='brow'){m.alphaTest=m.name==='brow'?.12:.45;m.transparent=false;m.side=THREE.DoubleSide;m.depthWrite=true}if(m.name==='glass'){m.transparent=true;m.depthWrite=false;m.side=THREE.DoubleSide;m.envMapIntensity=1.5}else m.envMapIntensity=m.metalness>.4?.95:.38;
   if(f==='cabin'&&m.name==='white')m.side=THREE.FrontSide;if(m.name.startsWith('tint')){m.envMapIntensity=1.2;m.side=THREE.FrontSide;m.transparent=true;m.depthWrite=false}if(f==='train'&&(m.name==='lamp'||m.name==='led'||m.name==='screen')){m.emissive.copy(m.color);m.emissiveIntensity=m.name==='led'?1.4:.7}if(f==='train'&&(m.name==='lining'||m.name==='ceiling')){m.emissive.copy(m.color);m.emissiveIntensity=.10}
-  if(m.name==='skin'||m.name==='suit'||m.name==='glove'||m.name.startsWith('pack'))m.envMapIntensity=.25;shiny.push(m);if(/^(turf|roofgravel|slate|sheet|pavers)$/.test(m.name))m.shadowSide=THREE.BackSide; // a roof drawn into the shadow map from above shades itself in stripes
+  if(m.name==='skin'||m.name==='suit'||m.name==='glove'||m.name==='folk'||m.name.startsWith('pack'))m.envMapIntensity=.25;shiny.push(m);if(/^(turf|roofgravel|slate|sheet|pavers)$/.test(m.name))m.shadowSide=THREE.BackSide; // a roof drawn into the shadow map from above shades itself in stripes
   return env(m,m.name==='turf'||m.name==='roofgravel'?ROOF:DRY.test(f)?{key:'glb',snow:'0.'}:{key:'glb'})}
 /** reflections: a small blurred copy of the current sky, refreshed when the sun moves */
 let pm;export function reflect(R,sky){pm??=new THREE.PMREMGenerator(R);const s=new THREE.Scene(),t=R.toneMapping;R.toneMapping=THREE.NoToneMapping;const m=new THREE.Mesh(sky.mesh.geometry,sky.mesh.material);m.frustumCulled=false;s.add(m);const g=new THREE.Mesh(new THREE.CircleGeometry(600,24).rotateX(-Math.PI/2).translate(0,-30,0),new THREE.MeshBasicMaterial({color:0x46553a}));s.add(g);
@@ -56,7 +56,8 @@ function even(G){const o={n:G.n},H=G.n/2;for(const w of['walk','run']){const A=G
   const f=Math.min(...B.ank_l.map(v=>v[1]),...B.ank_r.map(v=>v[1]));for(const k of['hip','ank_l','ank_r'])B[k]=B[k].map(v=>[v[0],v[1]-f,v[2]])}return o}
 export class Rider{
   constructor(model=MODELS.hiker){this.root=new THREE.Group();this.in=new THREE.Group();this.root.add(this.in);this.in.add(model);this.root.updateMatrixWorld(true);this.b={};this.rest={};const g=model;g.traverse(o=>{if(o.isBone)this.b[o.name]=o;if(o.isSkinnedMesh)o.frustumCulled=false});
-    this.helmet=node(g,'helmet');this.hair=node(g,'hair');this.pack=node(g,'pack');this.straps=node(g,'straps');g.traverse(o=>{if(o.isMesh&&o.material.name==='glove')this.glove=o;if(o.isMesh&&o.material.name==='skin')this.skin=o.material});this.gloveM=this.glove.material;
+    for(const n of['helmet','hair','pack','straps'])this[n]=g.getObjectByName(n)??new THREE.Object3D(); // the other travellers (folk.js) have neither helmet nor gloves
+    g.traverse(o=>{if(o.isMesh&&o.material.name==='glove')this.glove=o;if(o.isMesh&&o.material.name==='skin')this.skin=o.material});this.gloveM=this.glove?.material;
     for(const[k,o]of Object.entries(this.b))this.rest[k]={q:o.quaternion.clone(),p:o.getWorldPosition(new V3()),w:o.getWorldQuaternion(new THREE.Quaternion()),pw:o.parent.getWorldQuaternion(new THREE.Quaternion())};
     const R=this.rest;this.hip=R.pelvis.p.clone();this.side=['l','r'].map((s,i)=>{const p=k=>R[k+'_'+s].p,f=p('middle_01').clone().sub(p('hand')),l=p('index_01').clone().sub(p('pinky_01'));return{s:i?-1:1,k:s,hand0:basis(f,l),shoulder:p('upperarm').clone()}});
     // curl the fingers round a bar: turn every joint about the knuckle line
@@ -68,7 +69,7 @@ export class Rider{
     this.o={};this.pose('stand')}
   /** arms alone, over whatever the body is doing */
   reach(H){const rq=this.rq;this.side.forEach((S,i)=>{const h=H[i];this.limb('upperarm_'+S.k,'lowerarm_'+S.k,'hand_'+S.k,h.p,h.pole.clone().applyQuaternion(rq));this.orient(this.b['hand_'+S.k],rq.clone().multiply(basis(h.f,h.l)).multiply(S.hand0.clone().invert()).multiply(this.rest['hand_'+S.k].w))})}
-  gear(h){this.helmet.visible=h;this.glove.material=h?this.gloveM:this.skin}
+  gear(h){this.helmet.visible=h;if(this.glove)this.glove.material=h?this.gloveM:this.skin}
   pose(n){this.kind=n;this.pack.visible=n==='stand'||n==='bike';this.straps.visible=this.pack.visible||n==='para'}
   /** turn a bone about an axis given in the rest pose of the body; carries its parents' motion */
   bend(k,ax,an){const r=this.rest[k];q.setFromAxisAngle(ax,an);q2.copy(r.pw).invert();this.b[k].quaternion.premultiply(q3.copy(q2).multiply(q).multiply(r.pw))}

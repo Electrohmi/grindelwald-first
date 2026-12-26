@@ -1,8 +1,7 @@
-// What the model of the train (tools/train.py) cannot carry: the weave of the seats, the speckled floor, the screens that name the next stop, the map of the line and a few people who are travelling too.
+// What the model of the train (tools/train.py) cannot carry: the weave of the seats, the speckled floor, the screens that name the next stop and the map of the line. Who else travels: folk.js.
 import * as THREE from 'three';
 import {V3,mulberry,env} from './world.js';
 import {STOPS} from './rail.js';
-import {shiny} from './models.js';
 const canvas=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return[c,c.getContext('2d')]};
 const texture=(c,rep)=>{const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;if(rep)t.wrapS=t.wrapT=THREE.RepeatWrapping;return t};
 /** moquette: a fine weave with small brighter dashes in rows, every other row shifted. One tile is 16 cm */
@@ -34,15 +33,3 @@ export function furnish(cars){const T={fabric:[weave(),.16],floor:[speckle(),.6]
   const B=cars[1],wide=screen(1024,316),tall=screen(700,400),map=lineMap(),on=(t,w,h,x,y,z,back,dim=1)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),env(new THREE.MeshBasicMaterial({map:t,color:new THREE.Color(dim,dim,dim)}),{key:'inscreen'}));m.position.set(x,y,z);if(back)m.rotation.y=Math.PI;m.name='inside';B.add(m)};
   for(const e of[1,-1]){on(wide,1.05,.30,0,2.90,e*3.12+.027,0,.8);on(wide,1.05,.30,0,2.90,e*3.12-.027,1,.8);on(tall,.56,.32,-.86,2.52,e*8.897,e>0,.8);on(map,.58,.40,.86,2.50,e*8.909,e>0,.62)}
   let was='';const show=(i,here)=>{const k=i+'|'+here;if(k===was)return;was=k;wide.show(i,here);tall.show(i,here)};show(1,false);return show}
-const SEATED=[[.96,5.61,0,0xb98a2c,[1.5,1.05,.7]],[.50,6.41,1,0x2c6f78,[.35,.3,.3]],[-.96,8.05,1,0x6a7040,[.8,.6,.45]],[-.50,-7.71,0,0x9a9ea6,[1.3,.9,.6]]]; // x, z, facing back, colour of the clothes, of the hair
-/** the rider as he is posed now, frozen into plain geometry in his own frame */
-export function freeze(rider){const inv=new THREE.Matrix4(),v=new V3(),m=new THREE.Matrix4(),L=[];rider.root.updateWorldMatrix(true,false);rider.root.updateMatrixWorld(true);inv.copy(rider.root.matrixWorld).invert();
-  rider.root.traverse(o=>{if(!o.isMesh)return;for(let q=o;q&&q!==rider.root;q=q.parent)if(!q.visible)return;const G=o.geometry.clone(),A=G.attributes.position,P=new Float32Array(A.count*3);m.multiplyMatrices(inv,o.matrixWorld);if(o.isSkinnedMesh)o.skeleton.update();
-    for(let k=0;k<A.count;k++){v.fromBufferAttribute(A,k);if(o.isSkinnedMesh)o.applyBoneTransform(k,v);v.applyMatrix4(m);v.toArray(P,k*3)}for(const n of['normal','skinIndex','skinWeight','tangent'])G.deleteAttribute(n);G.setAttribute('position',new THREE.BufferAttribute(P,3));G.boundingBox=G.boundingSphere=null;G.computeVertexNormals();L.push([G,o.material])});return L}
-/** one of those, somewhere, in clothes of his own */
-export function person(L,at,x,y,z,yaw,s,h,cast){const p=new THREE.Group();p.position.set(x,y,z);p.rotation.y=yaw;for(const[G,M]of L){const q=new THREE.Mesh(G,dye(M,s,h));q.receiveShadow=true;q.castShadow=!!cast;p.add(q)}at.add(p);return p}
-/** the others in the car */
-export function company(L,car){const g=new THREE.Group();for(const[x,z,back,s,h]of SEATED)person(L,g,x,1.12,z,back?Math.PI:0,s,h);car.add(g);return g}
-/** the same person in other clothes: the coloured parts of the suit get another colour with the same folds, the hair its own shade */
-export function dye(M,s,h){if(M.name==='suit'){const c=new THREE.Color(s);const m=M.clone();env(m,{key:'suit'+s,fc:`{vec3 c=vec3(${[c.r,c.g,c.b].map(v=>v.toFixed(4)).join()})*(diffuseColor.r*4.2+.05);diffuseColor.rgb=mix(diffuseColor.rgb,c,step(.03,diffuseColor.r-diffuseColor.b));}`});m.envMap=M.envMap;shiny.push(m);return m}
-  if(M.name==='hair'||M.name==='brow'){const m=M.clone();env(m,{key:'hair'});m.envMap=M.envMap;shiny.push(m);m.color.multiply(new THREE.Color(...h));return m}return M}

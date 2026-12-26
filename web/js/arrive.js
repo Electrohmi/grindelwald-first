@@ -1,4 +1,4 @@
-// The end of the train ride: the doors open at Grindelwald, one gets up, goes down the steps and out, along the platform, past the station and the Coop, over the crossings and on to the square with the Eiger.
+// The end of the train ride: the doors open at Grindelwald, one gets up, goes down the steps and out, along the platform, past the station and the supermarket, over the crossings and on to the square with the Eiger.
 import * as THREE from 'three';
 import {V3,height} from './world.js';
 import {Track} from './build.js';

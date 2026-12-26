@@ -37,8 +37,8 @@ export function roadworks(scene,rail){
   for(const[k,s]of D.cross){const r=A[k],i=r.idx(s),w=r.w/2-.15,n=Math.floor(w*2/1);zeb.push([r,i]);const di=1.75/(r.len/(r.n-1));for(let j=0;j<n;j++){const d=-w+j*(2*w/n)+.12;mark(r,Math.max(0,i-di),Math.min(r.n-1,i+di),d,d+.52,0xd9b92c)}}
   for(const r of A){if(!mainly(r)||r.ring||r.c!==9)continue;const u=r.len/(r.n-1);for(let s=4;s<r.len-6;s+=9){const i=s/u,p=r.at(i+.4),t=zeb.find(q=>q[0]===r&&Math.abs(q[1]-i)*u<7);if(!t&&!other(r,p.x,p.z,3.2))mark(r,i,i+3/u,-.06,.06,0xe9e8e2)}
     if(r.x[r.n>>1]<-2560)for(const k of[-1,1])for(const[a,b]of runs(r,i=>{const p=r.at(i,k*r.w/2);return!other(r,p.x,p.z,.6)}))for(let q=a;q<b;q+=40){const d=k*(r.w/2-.24);mark(r,q,Math.min(b,q+40),Math.min(d,d+.12*k),Math.max(d,d+.12*k),0xe3e2dc)}}
-  stalls(put);
-  roundabout(A,put,band);underpass(rail,add,P,band);rack(scene,add,D,P);busStation(put);
+  stalls(put);walls(add);
+  roundabout(A,put,other);crossings(rail,add,P);underpass(rail,add,P,band);rack(scene,add,D,P);busStation(put);
   // ---------- hand rails where the road runs along a drop
   for(const r of A){if(!mainly(r)||r.ring)continue;for(const s of[1,-1])for(const[a,b]of runs(r,i=>{const p=r.at(i,s*(r.w/2+2.1)),q=r.at(i,s*(r.w/2+4.6)),e=railAt(q.x,q.z);return p.y-height(q.x,q.z)>1.5&&!other(r,p.x,p.z,2)&&!built(p.x,p.z)&&!(e&&Math.abs(e[1])<3)&&!(underY(p.x,p.z)?.[1]<6)&&!high(r,i)},4)){const u=.5,g=[];for(let i=a;i<b;i+=u){const p=r.at(i,s*(r.w/2+1.82)),q=r.at(Math.min(b,i+u),s*(r.w/2+1.82));g.push(bar(v3(p.x,p.y-.3,p.z),v3(p.x,p.y+1.0,p.z),.028,0x8a9194,5));for(const h of[.52,1.0])g.push(bar(v3(p.x,p.y+h,p.z),v3(q.x,q.y+h,q.z),.024,0x8a9194,5))}if(g.length)put('rail',merge(g.map(plain)))}}
   const asphalt=lam({vertexColors:true,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2},{key:'asphalt',fc:`{vec2 p=vW.xz;float D=distance(vW,cameraPosition);vec4 a=texture2D(uNoise,p/41.),b=texture2D(uNoise,p/5.3),c=texture2D(uNoise,p/.83);float n=smoothstep(60.,8.,D);diffuseColor.rgb*=.86+.26*a.r+.10*(b.g-.5)+(c.r-.5)*.34*n;diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.80,smoothstep(.62,.66,b.r)*.35*smoothstep(160.,40.,D));}`}),
@@ -49,19 +49,32 @@ export function roadworks(scene,rail){
 const facet=g=>{const q=g.toNonIndexed();q.computeVertexNormals();return q};
 export const plain=g=>{const q=g.index?g:g;for(const k in q.attributes)if(!['position','normal','color'].includes(k))q.deleteAttribute(k);if(!q.index){const n=q.attributes.position.count,I=new Uint32Array(n);for(let i=0;i<n;i++)I[i]=i;q.setIndex(new THREE.BufferAttribute(I,1))}return q};
 const px=(x,y)=>[-1800+x/3,1850+y/3]; // read off the aerial photo
+/** retaining walls: where there is no room for a bank between a street and what stands above it (tools/plan.py). Stone blocks in courses under a coping */
+function walls(add){const mat=lam({},{key:'wall',vp:'attribute vec2 aU;varying vec2 vU;',vb:'vU=aU;',fp:`varying vec2 vU;float hs(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}`,
+    fc:`{float cap=step(9000.,vU.y);float D=distance(vW,cameraPosition),r=floor(vU.y/.36),f=vU.y/.36-r,l=.55+.55*hs(vec2(r,3.)),q=vU.x/l+hs(vec2(r,7.))*9.,c=floor(q),g=q-c,far=1.-smoothstep(.08,.30,fwidth(vU.y)/.36);
+ float tone=mix(.5,hs(vec2(c,r)),far),joint=mix(.88,smoothstep(0.,.10,f)*smoothstep(1.,.92,f)*smoothstep(0.,.05,g)*smoothstep(1.,.95,g),far);vec4 n=texture2D(uNoise,vec2(vU.x,vU.y)/7.),m=texture2D(uNoise,vec2(vU.x,vU.y)/1.1);
+ vec3 s=mix(vec3(.215,.208,.193),vec3(.375,.362,.335),tone)*(.45+.55*joint)*(.82+.36*n.g)*(.9+.2*m.r);s=mix(s,vec3(.115,.14,.07),smoothstep(.60,.74,n.b)*.5);diffuseColor.rgb=mix(s,vec3(.40,.39,.365)*(.86+.28*m.g),cap);}`});
+  for(const w of W.valley.walls){const n=w.length/6,p=[],nm=[],u=[],ix=[];let s=0;const at=(i,o,y)=>[w[i*6]+w[i*6+2]*o,y,w[i*6+1]+w[i*6+3]*o];
+    // front, underside and front of the coping, its top, its back
+    const F=[[-.02,0,0],[-.02,1,0],[-.07,1,1],[-.07,2,1],[.42,2,1],[.42,3,1]];
+    const y=(i,k)=>k===0?w[i*6+4]-.7:k===1?w[i*6+5]-.02:k===2?w[i*6+5]+.12:w[i*6+5]-.6;
+    for(let j=0;j+1<F.length;j++){const a=F[j],b=F[j+1];s=0;for(let i=0;i<n;i++){if(i)s+=Math.hypot(w[i*6]-w[i*6-6],w[i*6+1]-w[i*6-5]);const A=at(i,a[0],y(i,a[1])),B=at(i,b[0],y(i,b[1])),k=p.length/3;p.push(...A,...B);const N=j===0||j===2?[-w[i*6+2],0,-w[i*6+3]]:j===1?[0,-1,0]:j===3?[0,1,0]:[w[i*6+2],0,w[i*6+3]];nm.push(...N,...N);for(const q of[A,B])u.push(s,b[2]?9999:q[1]-900);
+        if(i){const e=[0,1,2].map(q=>p[(k-2)*3+q]-p[k*3+q]),h=[0,1,2].map(q=>B[q]-A[q]),up=(h[1]*e[2]-h[2]*e[1])*N[0]+(h[2]*e[0]-h[0]*e[2])*N[1]+(h[0]*e[1]-h[1]*e[0])*N[2]>0;up?ix.push(k,k+1,k-2,k-2,k+1,k-1):ix.push(k,k-2,k+1,k-2,k-1,k+1)}}}
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nm,3));g.setAttribute('aU',new THREE.Float32BufferAttribute(u,2));g.setIndex(ix);add(g,mat,1500,1).name='wall'}}
 /** the green island of the roundabout at the Terminal */
 function roundabout(A,put){const x=-2512.4,z=1995.8,e=3,y=height(x,z);
   put('prop',tint(new THREE.CylinderGeometry(5.1,5.2,.30,48).translate(x,y-.03,z),0x8f8c84));put('prop',tint(new THREE.CylinderGeometry(e,e+.12,.55,40).translate(x,y+.06,z),KERB));put('prop',tint(new THREE.SphereGeometry(e-.2,32,8,0,6.283,0,1.571).scale(1,.12,1).translate(x,y+.31,z),0x58813a));
-  const f=mulberry(5);for(let i=0;i<260;i++){const a=f()*6.283,d=Math.sqrt(f())*(e-.5);put('prop',tint(new THREE.OctahedronGeometry(.05+f()*.07,0).scale(1,.7,1).translate(x+Math.cos(a)*d,y+.42+(1-d*d/e/e)*(e*.10),z+Math.sin(a)*d),[0x3f7a30,0xd42b2b,0xf0ece2,0xe8c02c,0x4e8a3a][f()*5|0]))}W.island=[x,z,5]}
+  const f=mulberry(5);for(let i=0;i<260;i++){const a=f()*6.283,d=Math.sqrt(f())*(e-.5);put('prop',tint(new THREE.OctahedronGeometry(.05+f()*.07,0).scale(1,.7,1).translate(x+Math.cos(a)*d,y+.42+(1-d*d/e/e)*(e*.10),z+Math.sin(a)*d),[0x3f7a30,0xd42b2b,0xf0ece2,0xe8c02c,0x4e8a3a][f()*5|0]))}W.island=[x,z,5];
+  // where a street comes in: a narrow island between its two lanes
+  for(const r of A){if(r.ring||r.c>10)continue;for(const s of[1,-1]){const i0=s>0?0:r.n-1,p0=r.at(i0);if(Math.hypot(p0.x-x,p0.z-z)>9.5)continue;const u=r.len/(r.n-1),S=[],o=new V3();for(let d=0;d<30;d+=.5){r.at(i0+s*d/u,0,0,o);const R=Math.hypot(o.x-x,o.z-z);if(R>11.6&&R<18.2)S.push(d)}
+    const P=[],I=[],n=S.length-1;if(n<4)continue;S.forEach((d,k)=>{const w=.12+.42*Math.sin(Math.PI*Math.min(1,.12+k/n*.88))**.7*(1-k/n*.55);for(const[e,h]of[[-w,-.05],[-w,.12],[w,.12],[w,-.05]]){r.at(i0+s*d/u,e,0,o);P.push(o.x,height(o.x,o.z)+h,o.z)}if(k)for(let q=0;q<3;q++){const a=(k-1)*4+q;s>0?I.push(a,a+4,a+1,a+1,a+4,a+5):I.push(a,a+1,a+4,a+1,a+5,a+4)}});I.push(...(s>0?[0,1,2,0,2,3]:[0,2,1,0,3,2]));
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setIndex(I);g.computeVertexNormals();if(g.attributes.normal.getY(5)<0){for(let q=0;q<I.length;q+=3)[I[q+1],I[q+2]]=[I[q+2],I[q+1]];g.setIndex(I);g.computeVertexNormals()}put('prop',tint(facet(g),0xa9a69d));
+    r.at(i0+s*S[n>>1]/u,0,0,o);const y0=height(o.x,o.z);put('rail',plain(bar(v3(o.x,y0+.1,o.z),v3(o.x,y0+.95,o.z),.045,0xe9e8e4,8)));put('rail',tint(new THREE.CylinderGeometry(.27,.27,.03,20).rotateX(Math.PI/2).rotateY(r.yaw(i0)).translate(o.x,y0+1.05,o.z),0x1b4fa0))}}}
+/** where a lane crosses the track on the level: slabs between and beside the rails */
+function crossings(R,add,P){const g=[];for(const s of W.town.level)for(const[d,w]of[[0,.92],[-1.42,1.5],[1.42,1.5],[-2.5,.8],[2.5,.8]]){const p=R.at(s,d,-.075),l=5.4;for(let k=0;k<3;k++){const q=R.at(s+(k-1)*l/3,d,-.075);g.push(tint(new THREE.BoxGeometry(w,.12,l/3-.03).rotateY(R.yaw(s)).translate(q.x,q.y,q.z),0x55565a))}}if(g.length)add(merge(g.map(plain)),P,400)}
 /** the deck that carries the two tracks over Spillstattstrasse, its abutments, wing walls and railings */
 function underpass(R,add,P,band){const g=[],Y=R.at(2576).y-TOP,yaw=R.yaw(2576),B=(s,d,y,w,h,l,c)=>{const p=R.at(s,d);g.push(tint(new THREE.BoxGeometry(w,h,l).rotateY(R.yaw(s)).translate(p.x,y,p.z),c))};
   for(let s=2561;s<2592;s+=3)B(s+1.5,-2,Y-.62,9.9,1.1,3.12,0x9b988f);for(let s=2561;s<2592;s+=3)B(s+1.5,-2,Y-.045,9.0,.06,3.12,0x8a857b);
-  // walls along the road: under the deck up to its underside, beyond it as high as the ground behind
-  const U=new Way(UNDER.flat()),n=Math.floor(U.len),mid=a=>a.map((v,i)=>{let q=0,w=0;for(let k=-3;k<4;k++)if(a[i+k]!==undefined){q+=a[i+k]*(4-Math.abs(k));w+=4-Math.abs(k)}return q/w});
-  for(const k of[1,-1]){const top=[],out=[],cov=[];for(let s=0;s<=n;s++){const i=U.idx(s),p=U.at(i,k*4.35),e=railAt(p.x,p.z),f=o=>height(...xz(U.at(i,k*o)));cov.push(!!e&&e[1]>-6.9&&e[1]<2.9);out.push(f(8));top.push(Math.min(Y,Math.max(p.y+.12,Math.max(f(6.4),f(7.4))+.25)))}
-    const T=mid(top),O=mid(out),h=v=>(i,d)=>v[Math.max(0,Math.min(n,Math.round(U.s[Math.floor(i)]+(U.s[Math.min(U.n-1,Math.floor(i)+1)]-U.s[Math.floor(i)])*(i%1))))]-U.at(i).y,H=h(T);
-    for(let s=0;s<n;s++){const a=U.idx(s),b=U.idx(s+1),c=cov[s]&&cov[s+1],y=c?i=>Y-1.05-U.at(i).y:H,f=[[k*4.15,-.6,0x99968d],[k*4.15,y,0xaca9a0],[k*4.55,y,0xb5b2a8],[k*4.55,i=>y(i)-.35,CONC]];g.push(plain(band(U,a,b,k>0?f:f.reverse(),1)));
-      if(!c){const q=[[k*4.55,i=>H(i)-.06,0x4a6b2e],[k*6.4,i=>H(i)-.12,0x52742f],[k*8.6,i=>Math.min(H(i)-.12,h(O)(i)-.10),0x52742f]];if(T[s]-U.at(a).y>.5){g.push(plain(band(U,a,b,k>0?q:q.reverse(),1)));const A=U.at(a,k*4.35),B=U.at(b,k*4.35);for(const e of[.5,.95])g.push(bar(v3(A.x,T[s]+e,A.z),v3(B.x,T[s+1]+e,B.z),.022,0x3c4245,5));if(!(s&1))g.push(bar(v3(A.x,T[s]-.1,A.z),v3(A.x,T[s]+.97,A.z),.026,0x3c4245,5))}}}}
   for(const d of[-6.75,2.75]){for(let s=2562;s<=2591;s+=1.5){const p=R.at(s,d);g.push(bar(v3(p.x,Y,p.z),v3(p.x,Y+1.15,p.z),.026,0x3c4245,5))}for(let s=2562;s<2591;s+=1.5)for(const h of[.62,1.15]){const a=R.at(s,d),b=R.at(s+1.5,d);g.push(bar(v3(a.x,Y+h,a.z),v3(b.x,Y+h,b.z),.022,0x3c4245,5))}}
   add(merge(g.map(plain)),P,900,1)}
 const xz=p=>[p.x,p.z];

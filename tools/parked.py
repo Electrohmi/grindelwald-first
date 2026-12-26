@@ -5,7 +5,7 @@ import numpy as np,cv2
 from PIL import Image,ImageDraw
 from scipy import ndimage as nd
 RAW,OUT=sys.argv[1:3];X0,Z0,P,N=-3950,1330,4,18
-q=np.load(RAW+'/ground.npz');cad,rgb=q['cad'],q['rgb'];yard=np.load(RAW+'/ground2.npz')['yard'];up=lambda m,k:np.repeat(np.repeat(m,k,0),k,1)
+q=np.load(RAW+'/ground.npz');cad,rgb=q['cad'],q['rgb'];yard=np.load(RAW+'/classes.npz')['yard'];up=lambda m,k:np.repeat(np.repeat(m,k,0),k,1)
 I=cv2.GaussianBlur(rgb,(0,0),.6).astype('f4');L=I.mean(-1);sat=I.max(-1)-I.min(-1);green=(I[...,1]-np.maximum(I[...,0],I[...,2]))>9
 # room to park: paved, or its edge; not a road
 ok=nd.binary_dilation(yard,iterations=3)&(cad==1);small=cv2.medianBlur(np.where(up(ok,2),L,125).astype('u1')[::4,::4],13);base=cv2.resize(small,L.shape[::-1]).astype('f4')
@@ -42,6 +42,13 @@ for o in cars:
     v=[turn(q['a'],o['a']) for q in near(o)];v=[d for d in v if abs(d)<.42];o['n']=len(v);o['b']=o['a']+(np.median(v+[0]) if v else 0)
 wall=nd.binary_dilation(cad==3,iterations=3)
 cars=[o for o in cars if not(o['c'].mean()<75 and o['n']<3 and sum(kin(wall,o['x'],o['z'],o['a'],corners(o['x'],o['z'],o['a'],5.2,2.6)))>=2)] # what is left of a house's shadow
+import pickle,shapely;PL=pickle.load(open(RAW+'/plan.pkl','rb'));rs=np.hypot(rl[:,0][None]-np.array([o['x'] for o in cars])[:,None],rl[:,1][None]-np.array([o['z'] for o in cars])[:,None]);no=shapely.unary_union([PL['big'],PL['walk'],PL['KIND']['plat'],PL['KIND']['bed'],PL['KIND']['wet'],PL['house']]);shapely.prepare(no)
+box=lambda o:shapely.Polygon(corners(o['x'],o['z'],o['b'],4.7,1.95));cars=[o for o,j,d in zip(cars,rs.argmin(1)*3,rs.min(1)) if not(2580<j<2760 and d<34) and not no.intersects(box(o)) and box(o).intersection(PL['pav']).area>7.5]
+hold=[]
+for o in sorted(cars,key=lambda o:-o['s']-o['n']*.05): # nor half inside another
+    b=box(o).buffer(.12)
+    if not any(b.intersects(q) for q in hold): hold.append(b);o['keep']=1
+cars=[o for o in cars if o.get('keep')]
 cars=[o for o in cars if o['s']>(.44 if o['n']>1 else .52 if o['n'] else .66)]
 # stalls: from every car the line on both sides, and one more place where a row has a gap
 lines=[];seen=set()
@@ -61,7 +68,17 @@ for o in cars:
 out=[];rnd=np.random.default_rng(5)
 for o in cars:
     r,g_,b=o['c'];k='white' if min(o['c'])>150 else '';hexc=int(min(255,r*1.12))<<16|int(min(255,g_*1.12))<<8|int(min(255,b*1.12));out.append([round(o['x'],2),round(o['z'],2),round(float(-o['b']+np.pi/2+(np.pi if rnd.random()<.4 else 0)),3),hexc])
-json.dump(dict(rivers=json.load(open(RAW+'/rivers.json'))['rivers'],cars=out,stalls=lines),open(OUT+'/valley.json','w'),separators=(',',':'));print(len(out),'cars',len(lines),'lines',os.path.getsize(OUT+'/valley.json'))
+def thin(q): # points of a wall that a straight piece would miss
+    q=np.array(q).reshape(-1,6);keep=[0];i=0
+    while i<len(q)-1:
+        j=min(len(q)-1,i+6)
+        while j>i+1:
+            t=np.linspace(0,1,j-i+1)[:,None]
+            if np.abs(q[i:j+1]-(q[i]*(1-t)+q[j]*t))[:,[0,1,4,5]].max()<.05: break
+            j-=1
+        keep.append(j);i=j
+    return [round(float(v),2) for v in q[keep].ravel()]
+json.dump(dict(walls=[thin(q['p']) for q in json.load(open(RAW+'/walls_plan.json'))],rivers=json.load(open(RAW+'/rivers.json'))['rivers'],cars=out,stalls=lines),open(OUT+'/valley.json','w'),separators=(',',':'));print(len(out),'cars',len(lines),'lines',os.path.getsize(OUT+'/valley.json'))
 if len(sys.argv)>3:
     W=[]
     for i in range(4,len(sys.argv),2):

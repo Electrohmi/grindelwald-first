@@ -14,11 +14,8 @@ for k,r in json.load(open(RAW+'/roads.json')).items():
     c={8:9,20:9}.get(r['p']['objektart'],r['p']['objektart'])
     if c not in W or r['p']['belagsart']!=100: continue
     for l in r['g']['coordinates'] if r['g']['type']=='MultiLineString' else [r['g']['coordinates']]:
-        P=game(l);q=np.array(P);far=np.hypot(q[:,0][:,None]-RX[::20],q[:,1][:,None]-RZ[::20]).min(1);x,z=q.mean(0)
-        if q[:,0].min()<-3985 or q[:,0].max()>-1035: continue
-        if far.min()>(330 if c<11 else 130) and not(c<11 and -2420<x and z<2480): continue
         if k[-4:] in('8055','4395','0600'): continue # the lane behind the platform is part of the promenade
-        P=[p for p in P if p[0]>-3942 and p[1]>1336] # as far as the drawn ground goes
+        P=[p for p in game(l) if -3947<p[0]<-1009 and 1333<p[1]<2479] # as far as the drawn ground goes
         if len(P)>1: F.append([c,P])
 # the survey cuts a road at every small thing: join the pieces where only two of a kind meet
 def join(F):
@@ -50,31 +47,13 @@ for k in('695310','703012','703013','711442','711443','695309'):
 wab=even(wab,3.);wy=at(H,*wab.T);ws=np.r_[0,np.cumsum(np.hypot(*np.diff(wab,axis=0).T))];i=[k for k in range(len(wab)) if -1609<wab[k,0]<-1588];a,b=i[0]-1,i[-1]+1;wy[a:b+1]=np.interp(ws[a:b+1],ws[[a,b]],wy[[a,b]]);WB=[a,b];wy=nd.gaussian_filter1d(wy,2.5,mode='nearest')
 # heights of the roads
 def base(p):
-    y=at(H,*p.T);d=np.hypot(p[:,0]+2556,p[:,1]-1992.5);k=np.clip((34-d)/20,0,1);k=k*k*(3-2*k);top=np.interp(1537,np.arange(len(RY)),RY)+.26+6.12;y=np.where((d<12),top,y)*k+y*(1-k) # over the railway at the Terminal
+    y=at(H,*p.T);d=np.hypot(p[:,0]+2556,p[:,1]-1992.5);k=np.clip((34-d)/20,0,1);k=k*k*(3-2*k);top=np.interp(1537,np.arange(len(RY)),RY)+.26+6.12;y=top*k+y*(1-k) # over the railway at the Terminal
     s=at(D,*p.T);r=(np.hypot(p[:,0]+2283,p[:,1]-2318)<34);r|=(np.hypot(p[:,0]+3758,p[:,1]-1570)<17)|(np.hypot(p[:,0]+3485,p[:,1]-1968)<7);return np.where(r&(s-y>.5),s,y) # over the river at Grund and Schwendi, over the brook
 for r in roads: r['y']=base(r['p'])
 def side(p):
     t=np.gradient(p,axis=0);t/=np.hypot(*t.T)[:,None]+1e-9;return np.stack([-t[:,1],t[:,0]],1)
 # the middle of the carriageway and its width, measured across the drawn road (tools/ground.py): the line of the survey wanders by up to a metre
-G2=np.load(RAW+'/ground2.npz');GH=G2['G'];X0,Z0=-3950,1330;LANE=np.unpackbits(np.load(RAW+'/ground.npz')['fine']).reshape(6,1152*4,2944*4)[0].astype(bool)
-OF=G2['off'];FL=nd.binary_dilation(np.abs(OF).sum(-1)>0,iterations=3)
-def tri(x,z): # beside a wall the points of the grid have been moved: as wallAt() in world.js
-    I,J=int((x-X0)//2),int((z-Z0)//2);q=lambda j,i:(X0+i*2+OF[j,i,0],Z0+j*2+OF[j,i,1],GH[j,i])
-    for r in range(3):
-        for j in range(J-r,J+r+1):
-            for i in range(I-r,I+r+1):
-                if max(abs(i-I),abs(j-J))!=r or not(0<=j<GH.shape[0]-1 and 0<=i<GH.shape[1]-1): continue
-                for t in(((j,i),(j+1,i),(j,i+1)),((j,i+1),(j+1,i),(j+1,i+1))):
-                    a,b,c=(q(*v) for v in t);e1,f1,e2,f2=b[0]-a[0],b[1]-a[1],c[0]-a[0],c[1]-a[1];d=e1*f2-e2*f1
-                    if abs(d)<1e-6: continue
-                    u=((x-a[0])*f2-e2*(z-a[1]))/d;v=(e1*(z-a[1])-(x-a[0])*f1)/d
-                    if u>=-1e-4 and v>=-1e-4 and u+v<=1.0001: return a[2]+(b[2]-a[2])*u+(c[2]-a[2])*v
-    return GH[J,I]
-def ground(x,z):
-    x,z=np.asarray(x,float),np.asarray(z,float);y=np.array(nd.map_coordinates(GH,[(z-Z0)/2,(x-X0)/2],order=1,mode='nearest'));f=y.reshape(-1)
-    for n,(a,b) in enumerate(zip(x.ravel(),z.ravel())):
-        if 0<=(b-Z0)/2<GH.shape[0] and 0<=(a-X0)/2<GH.shape[1] and FL[int((b-Z0)/2),int((a-X0)/2)]: f[n]=tri(a,b)
-    return f.reshape(y.shape)
+X0,Z0=-3950,1330;LANE=np.unpackbits(np.load(RAW+'/ground.npz')['fine']).reshape(6,1152*4,2944*4)[0].astype(bool)
 lane=lambda x,z:LANE[np.clip(((np.asarray(z)-Z0)*4).astype(int),0,4607),np.clip(((np.asarray(x)-X0)*4).astype(int),0,11775)]
 C0=np.array([-2512.4,1995.8]);u=np.arange(0,9,.25)
 for i,r in enumerate(roads):
@@ -86,7 +65,7 @@ for i,r in enumerate(roads):
         v=np.stack([lane(p[:,0]+n[:,0]*k*t,p[:,1]+n[:,1]*k*t) for t in u],1);e.append(np.where(v[:,:5].any(1),np.array([next((u[j] for j in range(np.argmax(w[:5]),len(u)) if not w[j]),9.) for w in v]),np.nan))
     R_,L_=e;w=R_+L_;ok=np.isfinite(w)&(w>3.2)&(w<11);off=np.where(ok,(R_-L_)/2,0)
     if ok.sum()<3: continue
-    off=nd.gaussian_filter1d(nd.median_filter(np.interp(np.arange(len(p)),np.nonzero(ok)[0],off[ok]),5,mode='nearest'),1.5,mode='nearest');m=np.median(w[ok]);r['w']=round(float(np.clip(m,4.2 if r['c']>9 else 5.8,8)),1)
+    off=nd.gaussian_filter1d(nd.median_filter(np.interp(np.arange(len(p)),np.nonzero(ok)[0],off[ok]),5,mode='nearest'),1.5,mode='nearest');m=np.median(w[ok]);r['w']=round(float(np.clip(m,4.2 if r['c']>9 else 5.8,7.2 if r['c']<10 else 6.4)),1)
     r['p']=p+n*np.clip(off,-1.8,1.8)[:,None]
 # ends that belong together, together again; the way there over the next 16 metres
 V=collections.defaultdict(list)
@@ -97,18 +76,34 @@ for v in V.values():
         p=roads[i]['p'];d=m-p[e];k=np.arange(len(p))/4.;k=np.clip(1-k,0,1)
         if i in RING: p[e]=m
         else: p+=d*(k if e==0 else k[::-1])[:,None]*1.
-for r in roads: # on the ground, but on a bridge where there is one
-    p=r['p'];g=ground(*p.T);y=base(p);br=(np.hypot(p[:,0]+2556,p[:,1]-1992.5)<17)|((np.hypot(p[:,0]+2283,p[:,1]-2322)<34)|(np.hypot(p[:,0]+3758,p[:,1]-1570)<17)|(np.hypot(p[:,0]+3485,p[:,1]-1968)<7))&(y-g>.5);r['up']=br;r['y']=np.where(br,y,g+.02)
+U=np.array([[-1611.6,2063.4,1030.5],[-1606.2,2067.1,1030.1],[-1601.7,2071.9,1029.5],[-1598.3,2076.9,1029],[-1594.9,2084.4,1028.2],[-1594,2088,1027.9],[-1594.3,2092.2,1027.5],[-1595.6,2099.6,1026.7],[-1597,2104.7,1026.1],[-1599.6,2111.5,1025.4]]) # Spillstattstrasse under the railway
+uf=np.linspace(0,len(U)-1,300);UF=np.stack([np.interp(uf,np.arange(len(U)),U[:,k]) for k in range(3)],1)
+for r in roads: # a street is a graded surface: level across, its height the middle of what the survey saw across it, smoothed along it. On a bridge the deck
+    p=r['p'];n=side(p);g=np.median([at(H,*(p+n*d).T) for d in np.linspace(-.35,.35,5)*r['w']],0);d=np.hypot(p[:,0][:,None]-UF[:,0],p[:,1][:,None]-UF[:,1]);k=np.clip((3.4-d.min(1))/1.2,0,1);g=g*(1-k)+UF[d.argmin(1),2]*k
+    y=base(p);dr=np.hypot(p[:,0][:,None]-RX[1480:1600],p[:,1][:,None]-RZ[1480:1600]).min(1);r['up']=(dr<7.5)&(r['c']<11)|((np.hypot(p[:,0]+2283,p[:,1]-2322)<34)|(np.hypot(p[:,0]+3758,p[:,1]-1570)<17)|(np.hypot(p[:,0]+3485,p[:,1]-1968)<7))&(y-g>.5);r['y']=np.where(r['up']|(np.hypot(p[:,0]+2556,p[:,1]-1992.5)<36)&(r['c']<11),y,g)
+def ease(r,m): # keeps the ends
+    y=r['y'];q=np.r_[2*y[0]-y[m:0:-1],y,2*y[-1]-y[-2:-m-2:-1]] if len(y)>m+1 else None
+    if q is not None: q=nd.gaussian_filter1d(q,m/4)[m:-m];r['y']=q
+for r in roads: ease(r,8)
+ring=np.concatenate([roads[i]['y'] for i in RING]);A_=np.c_[np.ones(len(ring)),np.concatenate([roads[i]['p'] for i in RING])-C0];ab=np.linalg.lstsq(A_,ring,rcond=None)[0] # the roundabout: one tilted plane
+for i in RING: roads[i]['y']=np.c_[np.ones(len(roads[i]['p'])),roads[i]['p']-C0]@ab
+print('roundabout tilts',np.hypot(*ab[1:]).round(3))
 for v in V.values():
-    m=max(roads[i]['y'][e] for i,e in v)
-    for i,e in v: roads[i]['y'][e]=m
+    q=[(i,e) for i,e in v if i in RING] or [(i,e) for i,e in v if roads[i]['c']==min(roads[j]['c'] for j,_ in v)];m=np.mean([roads[i]['y'][e] for i,e in q])
+    for i,e in v:
+        y=roads[i]['y'];d=m-y[e];k=np.clip(1-np.arange(len(y))*4/24.,0,1);k=k*k*(3-2*k)
+        if i in RING: y[e]=m
+        else: k=np.where(np.arange(len(y))*4<max(4,min(24,len(y)*2.)),k,0);y+=d*(k if e==0 else k[::-1])
+        roads[i]['y'][e]=m
+LEVEL=[]
 for r in roads:
-    y=r['y']
-    for _ in range(6): q=y.copy();q[1:-1]=(y[:-2]+y[1:-1]*2+y[2:])/4;y=np.where(r['up'],q,y);y[[0,-1]]=r['y'][[0,-1]]
-    r['y']=y
+    p=r['p'];d=np.hypot(p[:,0][:,None]-RX[60:2600],p[:,1][:,None]-RZ[60:2600]);j=d.argmin(1)+60;m=d.min(1);i=int(m.argmin())
+    if m[i]<4 and abs(r['y'][i]-RY[j[i]])<1.1 and not r['up'][i]:
+        LEVEL.append(int(j[i]));k=np.clip((22-m)/17,0,1);k=k*k*(3-2*k);r['y']=r['y']*(1-k)+(RY[j[i]]+.22)*k
+print('level crossings at',LEVEL)
 worst=max((float(np.abs(np.diff(r['y'])/4).max()),i,r['c']) for i,r in enumerate(roads));print('steepest',worst,roads[worst[1]]['p'][0],'widths',[(r['c'],r['w']) for r in roads if r['c']<11][:40])
 def cross(x,z):
     b=min(((np.hypot(*(r['p']-[x,z]).T).min(),i,int(np.hypot(*(r['p']-[x,z]).T).argmin())) for i,r in enumerate(roads) if r['c']<11));return [b[1],b[2]*4] if b[0]<8 else None
 CR=[cross(*q) for q in((-2709,1961),(-2493,1992),(-2354.5,1964),(-2347.6,2188),(-2282.6,2240),(-1680.7,2109),(-1416.7,2152.7),(-1583,2143),(-1262,2206),(-1330,2150))];print(CR)
-json.dump(dict(roads=[dict(w=r['w'],c=r['c'],a=r['a'],b=r['b'],ring=int(i in RING),p=[round(float(v),2) for q in zip(r['p'][:,0],r['p'][:,1],r['y']) for v in q]) for i,r in enumerate(roads)],nodes=len(nodes),wab=[round(float(v),2) for q in zip(wab[:,0],wab[:,1],wy) for v in q],bridge=WB,cross=[c for c in CR if c]),open(OUT+'/town.json','w'),separators=(',',':'))
+json.dump(dict(plane=[*map(float,ab)],level=LEVEL,roads=[dict(up=[int(k) for k in np.nonzero(r['up'])[0]],w=r['w'],c=r['c'],a=r['a'],b=r['b'],ring=int(i in RING),p=[round(float(v),2) for q in zip(r['p'][:,0],r['p'][:,1],r['y']) for v in q]) for i,r in enumerate(roads)],nodes=len(nodes),wab=[round(float(v),2) for q in zip(wab[:,0],wab[:,1],wy) for v in q],bridge=WB,cross=[c for c in CR if c]),open(OUT+'/town.json','w'),separators=(',',':'))
 print('ring',RING,'wab',len(wab),WB,wy[[0,*WB,-1]],os.path.getsize(OUT+'/town.json'))

@@ -6,7 +6,7 @@ export const U={ // uniforms shared by every material
   uSun:{value:new V3(0,1,0)},uSunCol:{value:new THREE.Color(1,1,1)},uFogA:{value:new THREE.Color()},uFogB:{value:new THREE.Color()},
   uHaze:{value:1},uSnow:{value:0},uFall:{value:0},uTime:{value:0},uShade:{value:null},uNoise:{value:null},uWind:{value:1},
   uCoreH:{value:null},uMidH:{value:null},uCoreN:{value:null},uMidN:{value:null},uMask:{value:null},uCoreC:{value:null},uMidC:{value:null},
-  uTreeR:{value:70},uTreeK:{value:1},uShR:{value:90},uPave:{value:null},uLakeH:{value:null},uNearH:{value:null},uNearN:{value:null},uNearC:{value:null},uWideC:{value:null},uLakeN:{value:null},uEye:{value:new V3()},uLN:{value:30},uPx:{value:.001},uFloorH:{value:null},uFloorN:{value:null},uFloorD:{value:null},uLandA:{value:null},uLandB:{value:null},uLandC:{value:null}};
+  uTreeR:{value:70},uTreeK:{value:1},uShR:{value:90},uPave:{value:null},uLakeH:{value:null},uNearH:{value:null},uNearN:{value:null},uNearC:{value:null},uWideC:{value:null},uLakeN:{value:null},uEye:{value:new V3()},uLN:{value:30},uPx:{value:.001},uLandA:{value:null},uLandB:{value:null},uLandC:{value:null}};
 // bright, colourful picture: soft highlight roll-off that keeps hue, open shadows, livelier greens and blues
 THREE.ShaderChunk.tonemapping_pars_fragment=THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }',`vec3 CustomToneMapping(vec3 c){c*=toneMappingExposure;c=max(c,vec3(0.));
   float p=max(c.r,max(c.g,c.b));const float s=.70;if(p>s){float q=s+(1.-s)*(1.-exp(-(p-s)/(1.-s)*.62));vec3 n=c*q/p;float w=1.-1./(1.+.22*(p-q));c=mix(n,vec3(q),w);}
@@ -53,18 +53,14 @@ export const gravel=(x,z)=>U.uLakeN.value.image.data[(Math.round((z+3350)/1.25)*
 /** metres to the nearest lake shore, negative on the water; 32 away from the lakes */
 export const shore=(x,z)=>lakeK(x,z)>0?bil(W.shore,LAKE,x,z):32;
 export function height(x,z){
-  if(W.floorH&&inValley(x,z))return floorAt(x,z);
+  if(W.floor&&inValley(x,z))return floorAt(x,z);
   const e=Math.min(x+2000,2000-x,z+3000,3000-z);if(e<=0)return wide(x,z);
   const c=bil(W.core,CORE,x,z);if(e>=60)return c;const k=e/60;return c*k+wide(x,z)*(1-k)}
 // ---- the floor of the valley from Schwendi to the main street: heights every 2 m and a drawn map of what lies where (tools/ground.py), shown by floor.js. The terrain under it is let down
 export const RB={x:-3950,z:1330,w:1472,h:576};
 const inValley=(x,z)=>x>RB.x&&x<RB.x+RB.w*2-2&&z>RB.z&&z<RB.z+RB.h*2-2;
-/** exactly as drawn: two flat triangles per 2 m square */
-const floorAt=(x,z)=>{if(W.floorX[(z-RB.z>>1)*RB.w+(x-RB.x>>1)])return wallAt(x,z);const u=(x-RB.x)/2,v=(z-RB.z)/2,i=u|0,j=v|0,a=u-i,b=v-j,k=j*RB.w+i,H=W.floorH,q=H[k+1],r=H[k+RB.w];if(a+b<1){const p=H[k];return p+(q-p)*a+(r-p)*b}const s=H[k+RB.w+1];return s+(r-s)*(1-a)+(q-s)*(1-b)};
-/** beside a wall, where the points of the grid have been moved onto its line: which triangle is it? */
-function wallAt(x,z){const w=RB.w,D=W.floorD,H=W.floorH,I=x-RB.x>>1,J=z-RB.z>>1,X=k=>RB.x+k%w*2+(D[k*4]-128)/42,Z=k=>RB.z+(k/w|0)*2+(D[k*4+1]-128)/42;
-  for(const R of[0,1,2])for(let j=Math.max(0,J-R);j<=Math.min(RB.h-2,J+R);j++)for(let i=Math.max(0,I-R);i<=Math.min(w-2,I+R);i++){if(Math.max(Math.abs(i-I),Math.abs(j-J))!==R)continue;const k=j*w+i;for(const[a,b,c]of[[k,k+w,k+1],[k+1,k+w,k+w+1]]){const xa=X(a),za=Z(a),e1=X(b)-xa,f1=Z(b)-za,e2=X(c)-xa,f2=Z(c)-za,d=e1*f2-e2*f1;if(Math.abs(d)<1e-6)continue;const u=((x-xa)*f2-e2*(z-za))/d,v=(e1*(z-za)-(x-xa)*f1)/d;if(u>=-1e-4&&v>=-1e-4&&u+v<=1.0001)return H[a]+(H[b]-H[a])*u+(H[c]-H[a])*v}}
-  return H[J*w+I]}
+/** the triangle of the drawn ground that (x,z) lies in: found through a list for every 4 m square */
+function floorAt(x,z){const F=W.floor,{P,T,cell,list}=F,k=(z-RB.z>>2)*F.w+(x-RB.x>>2);let best=0,by=-1;for(let n=cell[k];n<cell[k+1];n++){const t=list[n]*3,a=T[t]*3,b=T[t+1]*3,c=T[t+2]*3,e1=P[b]-P[a],f1=P[b+2]-P[a+2],e2=P[c]-P[a],f2=P[c+2]-P[a+2],d=e1*f2-e2*f1,u=((x-P[a])*f2-e2*(z-P[a+2]))/d,v=(e1*(z-P[a+2])-(x-P[a])*f1)/d,m=Math.min(u,v,1-u-v);if(m>=-1e-5)return P[a+1]+(P[b+1]-P[a+1])*u+(P[c+1]-P[a+1])*v;if(m>by){by=m;best=P[a+1]+(P[b+1]-P[a+1])*u+(P[c+1]-P[a+1])*v}}return best}
 /** metres inside (+) or outside (-) of: 0 road, 1 road or pavement, 2 anything paved, 3 water, 4 railway, 5 wood; at most 4 either way */
 export const land=(x,z,k)=>{if(!inValley(x,z))return -4;if(k<3)return(W.land.a[((z-RB.z|0)*2944+(x-RB.x|0))*4+k]-128)/31.75;return(W.land.b[((z-RB.z>>1)*1472+(x-RB.x>>1))*4+k-3]-128)/31.75};
 /** Spillstattstrasse where it dips below the railway: [x,z,y] along its middle */
@@ -73,10 +69,19 @@ export const UNDER=[[-1611.6,2063.4,1030.5],[-1606.2,2067.1,1030.1],[-1601.7,207
 export function underY(x,z){let b=99,y=0;for(let i=1;i<UNDER.length;i++){const[p,q]=[UNDER[i-1],UNDER[i]],dx=q[0]-p[0],dz=q[1]-p[1],t=Math.max(0,Math.min(1,((x-p[0])*dx+(z-p[1])*dz)/(dx*dx+dz*dz))),d=Math.hypot(x-p[0]-dx*t,z-p[1]-dz*t);if(d<b){b=d;y=p[2]+(q[2]-p[2])*t}}return b<12?[y,b]:null}
 function layFloor(F){const L=W.rail,n=L.n,nx=L.nx=new Float32Array(n),nz=L.nz=new Float32Array(n);
   for(let i=0;i<n;i++){const a=Math.max(0,i-2),b=Math.min(n-1,i+2),dx=L.x[b]-L.x[a],dz=L.z[b]-L.z[a],l=Math.hypot(dx,dz);nx[i]=-dz/l;nz[i]=dx/l} // to the right, seen towards Grindelwald
+  // the mesh as tools/plan.py wrote it: points by squares of 128 m, then triangles
+  const D=F.d,head=new Uint32Array(D.slice(0,1664).buffer),nv=head[0],nt=head[1],P=new Float32Array(nv*3),T=new Uint32Array(nt*3),first=new Uint32Array(208);let o=1664,k=0;const at=(b,i)=>{let v=0;for(let q=0;q<b;q++)v+=D[o+q*(b===2?nv:nt)+i]*2**(8*q);return v};
+  for(let c=0;c<3;c++){k=0;for(let q=0;q<207;q++)for(let m=head[2+q];m--;k++)P[k*3+[0,2,1][c]]=c<2?at(2,k)/100+(c?RB.z+(q/23|0)*128:RB.x+q%23*128):at(2,k)/50+900;o+=nv*2}
+  {const a=o,b=o+nt*3,c=o+nt*6;let p=0;for(let i=0;i<nt;i++){o=a;const d=at(3,i);p+=d&1?-(d+1)/2:d/2;o=b;const u=at(3,i);o=c;const v=at(3,i);T[i*3]=p;T[i*3+1]=p+u;T[i*3+2]=p+v}}for(let q=0;q<207;q++)first[q+1]=first[q]+head[209+q];
   // along its edge it takes the height of the terrain around it
-  const edge=(x,z)=>Math.min(x-RB.x,RB.x+RB.w*2-2-x,z-RB.z,RB.z+RB.h*2-2-z);for(let j=0,k=0;j<RB.h;j++)for(let i=0;i<RB.w;i++,k++){const x=RB.x+i*2,z=RB.z+j*2,e=edge(x,z);if(e<30){const t=Math.max(0,e-2)/28,f=t*t*(3-2*t);F[k]=height(x,z)*(1-f)+F[k]*f}}
-  const drop=(A,g)=>{for(let j=Math.max(0,Math.ceil((RB.z-g.z)/g.s));j<g.h&&g.z+j*g.s<RB.z+RB.h*2-2;j++)for(let i=Math.max(0,Math.ceil((RB.x-g.x)/g.s));i<g.w&&g.x+i*g.s<RB.x+RB.w*2-2;i++){const x=g.x+i*g.s,z=g.z+j*g.s,e=edge(x,z);if(e<=2)continue;const k=Math.min(1,(e-2)/8),q=j*g.w+i,f=F[Math.round((z-RB.z)/2)*RB.w+Math.round((x-RB.x)/2)];A[q]=A[q]*(1-k)+Math.min(A[q],f-3-Math.min(4,e*.04))*k}};
-  drop(W.mid,MID);drop(W.core,CORE);W.floorH=F;U.uFloorH.value=ftex(F,RB.w,RB.h);U.uFloorN.value=normals(F,{w:RB.w,h:RB.h,s:2})}
+  const edge=(x,z)=>Math.min(x-RB.x,RB.x+RB.w*2-2-x,z-RB.z,RB.z+RB.h*2-2-z);for(let i=0;i<nv;i++){const x=P[i*3],z=P[i*3+2],e=edge(x,z);if(e<30){const t=Math.max(0,e-2)/28,f=t*t*(3-2*t);P[i*3+1]=height(x,z)*(1-f)+P[i*3+1]*f}}
+  // which triangles touch each square of 4 m
+  const w=RB.w/2|0,h=RB.h/2|0,cell=new Uint32Array(w*h+1),over=f=>{for(let t=0;t<nt;t++){const a=T[t*3]*3,b=T[t*3+1]*3,c=T[t*3+2]*3,x0=Math.min(P[a],P[b],P[c]),x1=Math.max(P[a],P[b],P[c]),z0=Math.min(P[a+2],P[b+2],P[c+2]),z1=Math.max(P[a+2],P[b+2],P[c+2]);const I=Math.min(w-1,x1-RB.x>>2),J=Math.min(h-1,z1-RB.z>>2);
+      const ax=P[a],az=P[a+2],bx=P[b],bz=P[b+2],cx=P[c],cz=P[c+2],out=(px,pz,qx,qz,X,Z)=>{const nx=pz-qz,nz=qx-px,d=(X-px)*nx+(Z-pz)*nz,r=2.01*(Math.abs(nx)+Math.abs(nz));return[d-r,d+r]};
+      for(let j=z0-RB.z>>2;j<=J;j++)for(let i=x0-RB.x>>2;i<=I;i++){if(I>(x0-RB.x>>2)&&J>(z0-RB.z>>2)){const X=RB.x+i*4+2,Z=RB.z+j*4+2,s=(bx-ax)*(cz-az)-(cx-ax)*(bz-az)>0?1:-1;let ok=true;for(const[p,q,r,u]of[[ax,az,bx,bz],[bx,bz,cx,cz],[cx,cz,ax,az]]){const m=out(p,q,r,u,X,Z);if(s>0?m[1]<0:m[0]>0){ok=false;break}}if(!ok)continue}f(j*w+i,t)}}};
+  over(q=>cell[q+1]++);for(let q=0;q<w*h;q++)cell[q+1]+=cell[q];const list=new Uint32Array(cell[w*h]),fill=cell.slice();over((q,t)=>{list[fill[q]++]=t});W.floor={P,T,first,cell,list,w};
+  const drop=(A,g)=>{for(let j=Math.max(0,Math.ceil((RB.z-g.z)/g.s));j<g.h&&g.z+j*g.s<RB.z+RB.h*2-2;j++)for(let i=Math.max(0,Math.ceil((RB.x-g.x)/g.s));i<g.w&&g.x+i*g.s<RB.x+RB.w*2-2;i++){const x=g.x+i*g.s,z=g.z+j*g.s,e=edge(x,z);if(e<=2)continue;const k=Math.min(1,(e-2)/8),q=j*g.w+i,f=floorAt(x,z);A[q]=A[q]*(1-k)+Math.min(A[q],f-3-Math.min(4,e*.04))*k}};
+  drop(W.mid,MID);drop(W.core,CORE)}
 async function landMap(u,cb){const r=await fetch(u);if(!r.ok)throw new Error(u);const b=await r.blob();cb(b.size);const im=await createImageBitmap(b),c=document.createElement('canvas');c.width=im.width;c.height=im.height;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(im,0,0);const d=new Uint8Array(g.getImageData(0,0,c.width,c.height).data.buffer),t=new THREE.DataTexture(d,c.width,c.height);im.close();t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=8;t.needsUpdate=true;return t}
 /** nearest point of the railway: [metres along it, metres beside it], or null when further than 60 m */
 export function railAt(x,z){const L=W.rail;if(!L||x<RB.x||x>-1200||z<RB.z||z>RB.z+RB.h*2)return null;let b=3600,k=-1;for(let i=0;i<L.n;i+=8){const d=(L.x[i]-x)**2+(L.z[i]-z)**2;if(d<b+3000&&d<b){b=d;k=i}}if(k<0)return null;for(let i=Math.max(0,k-9);i<=Math.min(L.n-1,k+9);i++){const d=(L.x[i]-x)**2+(L.z[i]-z)**2;if(d<b){b=d;k=i}}return[k,(x-L.x[k])*L.nx[k]+(z-L.z[k])*L.nz[k]]}
@@ -113,15 +118,15 @@ export async function load(R,Q,prog){
   {const K=la.knob,S=K.y.slice();for(let j=3;j<K.h-3;j++)for(let i=3;i<K.w-3;i++){if(K.x+i*K.d<28)continue;const M=[];for(let b=-3;b<4;b++)for(let a=-3;a<4;a++)M.push(S[(j+b)*K.w+i+a]);M.sort((a,b)=>a-b);K.y[j*K.w+i]=Math.min(S[j*K.w+i],M[24]+8)}}
   {const s=W.built=new Set();for(const h of ho){let a=1e9,b=-1e9,c=1e9,d=-1e9;for(let i=0;i<h.v.length;i+=3){a=Math.min(a,h.v[i]);b=Math.max(b,h.v[i]);c=Math.min(c,h.v[i+1]);d=Math.max(d,h.v[i+1])}for(let x=Math.floor((h.o[0]+a/100-.8)/2);x<=(h.o[0]+b/100+.8)/2;x++)for(let z=Math.floor((h.o[1]+c/100-.8)/2);z<=(h.o[1]+d/100+.8)/2;z++)s.add(x+','+z)}}let got=0;const cb=n=>prog((got+=n)/34e6);
   const dim=Q.photo,cu=[],mu=[];for(let j=0;j<6;j++)for(let i=0;i<4;i++)cu.push(`data/c${i}_${j}.webp`);for(let j=0;j<2;j++)for(let i=0;i<2;i++)mu.push(`data/m${i}_${j}.webp`);
-  const [core,mid,far,,mask,pave,trees,cc,mc,lh,lm,nc,near,wc,fh,fa,fb,fd,fc]=await Promise.all([heights('core',J.core,cb),heights('mid',J.mid,cb),heights('far',J.far,cb),heights('ring',{off:0,sc:8},cb).then(h=>{W.ring=h}),png('data/mask.png',cb),png('data/pave.png',cb),png('data/trees.png',cb),
-    photoArray(R,cu,dim,cb),photoArray(R,mu,Q.photoM,cb),heights('lake',la.h,cb),png('data/lakem.png',cb),photoArray(R,['n0','n1','n2','n3','n4','c_lake'].map(n=>`data/${n}.webp`),Q.photoN,cb),heights('near',{off:1000,sc:20},cb),photoArray(R,Array.from({length:9},(_,i)=>`data/w${i}.webp`),Q.photoW,cb),heights('valley_h',{off:0,sc:32},cb),landMap('data/valley_a.webp',cb),landMap('data/valley_b.webp',cb),landMap('data/valley_d.webp',cb),tex('data/valley_c.webp',1,false)]);U.uWideC.value=wc;
+  const [core,mid,far,,mask,pave,trees,cc,mc,lh,lm,nc,near,wc,fh,fa,fb,fc]=await Promise.all([heights('core',J.core,cb),heights('mid',J.mid,cb),heights('far',J.far,cb),heights('ring',{off:0,sc:8},cb).then(h=>{W.ring=h}),png('data/mask.png',cb),png('data/pave.png',cb),png('data/trees.png',cb),
+    photoArray(R,cu,dim,cb),photoArray(R,mu,Q.photoM,cb),heights('lake',la.h,cb),png('data/lakem.png',cb),photoArray(R,['n0','n1','n2','n3','n4','c_lake'].map(n=>`data/${n}.webp`),Q.photoN,cb),heights('near',{off:1000,sc:20},cb),photoArray(R,Array.from({length:9},(_,i)=>`data/w${i}.webp`),Q.photoW,cb),png('data/valley.png',cb),landMap('data/valley_a.webp',cb),landMap('data/valley_b.webp',cb),tex('data/valley_c.webp',1,false)]);U.uWideC.value=wc;
   W.near=near;U.uNearH.value=ftex(near,1921,1281);U.uNearN.value=normals(near,NEAR);U.uNearC.value=nc;lakes(lh,lm);
   for(const[i,j,h]of cl.post)core[j*CORE.w+i]=h; // the rock face mesh stands in front of these
   for(let j=452;j<459;j++)for(let i=808;i<814;i++)if(Math.hypot(i*2.5-2026.8,j*2.5-1138.4)<5.6){const k=j*CORE.w+i;core[k]=Math.min(core[k],2182.8)} // under the concrete of the First View platform
   for(let j=453;j<=457;j++)for(let i=809;i<=813;i++)core[j*CORE.w+i]-=.5; // and under its finer rock
   // inside the station on First the ground lies under its floor: the survey runs up the slope through the back of the hall
   for(let j=460;j<500;j++)for(let i=820;i<850;i++){const x=-2000+i*2.5-84.9,z=-3000+j*2.5+1810.1,e=x*.9856+z*.1689,s=-x*.1689+z*.9856;if(e>-10.2&&e<8.8&&s>-9.3&&s<10.4)core[j*1601+i]=Math.min(core[j*1601+i],2165.4)}
-  W.core=core;W.mid=mid;W.far=far;W.treesPng=trees;W.land={a:fa.image.data,b:fb.image.data};U.uLandA.value=fa;U.uLandB.value=fb;U.uLandC.value=fc;W.floorD=fd.image.data;fd.magFilter=fd.minFilter=THREE.NearestFilter;fd.generateMipmaps=false;U.uFloorD.value=fd;{const w=RB.w,X=W.floorX=new Uint8Array(w*RB.h),D=W.floorD;for(let k=0;k<X.length;k++)if(D[k*4]!==128||D[k*4+1]!==128)for(let j=-3;j<3;j++)for(let i=-3;i<3;i++){const q=k+j*w+i;if(q>=0&&q<X.length)X[q]=1}}layFloor(fh);
+  W.core=core;W.mid=mid;W.far=far;W.treesPng=trees;W.land={a:fa.image.data,b:fb.image.data};U.uLandA.value=fa;U.uLandB.value=fb;U.uLandC.value=fc;layFloor(fh);
   const m=new Uint8Array(mask.w*mask.h*4);for(let i=0,n=mask.w*mask.h;i<n;i++){m[i*4]=mask.d[i*3];m[i*4+1]=mask.d[i*3+1];m[i*4+2]=mask.d[i*3+2];m[i*4+3]=255}W.mask=m;
   {const w=W.world?.routes?.walk??W.routes?.walk;if(!w)console.error('walk route missing');else for(let q=-9;q<11;q++){const p=q<0?[w.x[0]+(w.x[0]-w.x[1])*-q,w.z[0]+(w.z[0]-w.z[1])*-q]:[w.x[q],w.z[q]];const ci=Math.round((p[0]+2000)/2.5),cj=Math.round((p.at(-1)+3000)/2.5);for(let j=cj-3;j<=cj+3;j++)for(let i=ci-3;i<=ci+3;i++){const k=(j*1601+i)*4;m[k]=Math.min(m[k],16*(.6+Math.hypot(i*2.5-2000-p[0],j*2.5-3000-p.at(-1))))}}} // no grass on the footpath to the cliff
   // gravel lane round the First Glider's lower station, traced on the 10 cm aerial photo (the road data leave it out)

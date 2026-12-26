@@ -33,12 +33,18 @@ export class Traffic{
   /** metres to whatever is ahead: a vehicle, or a junction that is not free yet */
   gap(c){let off=-c.s,best=1e3,vo=0;const reach=c.v*c.v/3.2+14;for(let j=c.i;j<c.q.length&&off<reach+c.l;j++){const l=c.q[j];
       for(const o of l.cars){if(o===c)continue;let x=-1e9,u=0;for(let k=0;k<o.q.length;k++){if(o.q[k]===l){let a=o.s;for(let m=o.i;m<k;m++)a-=o.q[m].len;for(let m=k;m<o.i;m++)a+=o.q[m].len;x=a;break}}const g=off+x-(c.l+o.l)/2;if(off+x>0&&g<best&&(off+x>.01||o.id<c.id)){best=g;vo=o.v}}
+      for(const[z,s]of l.zebra||[]){const x=off+s-c.l/2;if(z.on&&x>.4&&x-1.2<best&&c.v*c.v/2/8<x){best=Math.max(0,x-1.2);vo=0}}
       if(l.f&&!l.cars.has(c)&&off-c.l/2<reach){ // a junction ahead, not yet ours
         const stop=off-c.l/2-1.2;if(stop>=best)break;let ok=l.hit.every(h=>!h.cars.size);if(ok&&l.ring&&!l.e.r.ring)for(const h of this.round)for(const o of h.cars)if(o!==c&&(c.l>6||o.l>6))ok=false;if(ok)for(const o of l.f.cars){const b=this.pos(o,l.f)-o.l/2;if(b<c.l+2.5&&o.v<3){ok=false;break}}
         if(ok&&l.hit.length&&!l.e.r.ring)for(const h of l.hit)if(h.e.r.ring||h.e.main&&!l.e.main)for(const o of h.e.cars)if(o.q[o.i+1]===h&&h.e.len-o.s<o.v*2.2+4){ok=false;break}
         if(ok)l.cars.add(c);else{if(stop<best){best=Math.max(0,stop);vo=0}break}}
       off+=l.len}
     return[best,vo]}
+  /** a place where people cross, from a to b: which lanes it cuts, and where. While `on`, cars stop in front of it */
+  crossing(a,b){const L=[];for(const l of[...this.E,...this.C])for(let i=1;i<l.p.length;i++){const p=l.p[i-1],q=l.p[i],rx=q.x-p.x,rz=q.z-p.z,sx=b[0]-a[0],sz=b[1]-a[1],d=rx*sz-rz*sx;if(Math.abs(d)<1e-6)continue;const t=((a[0]-p.x)*sz-(a[1]-p.z)*sx)/d,u=((a[0]-p.x)*rz-(a[1]-p.z)*rx)/d;if(t>=0&&t<=1&&u>=0&&u<=1){L.push([l,l.s[i-1]+(l.s[i]-l.s[i-1])*t]);break}}
+    const c={L,on:false};for(const[l,s]of L)(l.zebra??=[]).push([c,s]);return c}
+  /** is a car on the crossing, or too close to stop for it */
+  busy(c){for(const o of this.cars){if(!o.live)continue;let off=-o.s;for(let m=0;m<o.i;m++)off-=o.q[m].len;for(const l of o.q){for(const[k,s]of l.zebra||[]){if(k!==c)continue;const D=off+s;if(D+o.l/2>-1&&D-o.l/2<(o.v>.3?o.v*o.v/6.4+1.2:.6))return true}off+=l.len;if(off>60)break}}return false}
   pos(o,l){let a=o.s,k=o.q.indexOf(l);if(k<0)return 1e9;for(let m=o.i;m<k;m++)a-=o.q[m].len;for(let m=k;m<o.i;m++)a+=o.q[m].len;return a}
   drop(c){for(const l of c.q)l.cars.delete(c);c.q=[];c.live=false}
   step(dt,me,see){const G=9.81;for(const c of this.cars){if(!c.live){if(!this.place(c,me,see))continue}

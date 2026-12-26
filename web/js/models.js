@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import {GLTFLoader} from '../lib/loaders/GLTFLoader.js';
 import {V3,env} from './world.js';
 import {ROOF} from './roof.js';
-export const MODELS={};const shiny=[];let old;
+export const MODELS={};export const shiny=[];let old;
 const FILES=['hiker','cart','bike','cabin','pylon','station','flyer','glider','summit','glide_station','terminal'];
 export async function loadModels(prog){const L=new GLTFLoader().register(p=>{p.textureLoader=new THREE.TextureLoader(p.options.manager);return{name:'plain-images'}}); // no fetch of blob: addresses
   const trees=fetch('models/tree.json').then(r=>{if(!r.ok)throw new Error('tree');return r.json()}).then(j=>{for(const k in j)MODELS['tree_'+k]=spruce(j[k])});
@@ -55,7 +55,7 @@ function even(G){const o={n:G.n},H=G.n/2;for(const w of['walk','run']){const A=G
   B.hip=mix(A.hip,A.hip,[-1,1,1]);for(const k of['pu','cu'])B[k]=mix(A[k],A[k],[-1,1,1],1);for(const k of['pl','cl'])B[k]=mix(A[k],A[k],[1,-1,-1],1);
   const f=Math.min(...B.ank_l.map(v=>v[1]),...B.ank_r.map(v=>v[1]));for(const k of['hip','ank_l','ank_r'])B[k]=B[k].map(v=>[v[0],v[1]-f,v[2]])}return o}
 export class Rider{
-  constructor(){this.root=new THREE.Group();this.in=new THREE.Group();this.root.add(this.in);this.in.add(MODELS.hiker);this.root.updateMatrixWorld(true);this.b={};this.rest={};const g=MODELS.hiker;g.traverse(o=>{if(o.isBone)this.b[o.name]=o;if(o.isSkinnedMesh)o.frustumCulled=false});
+  constructor(model=MODELS.hiker){this.root=new THREE.Group();this.in=new THREE.Group();this.root.add(this.in);this.in.add(model);this.root.updateMatrixWorld(true);this.b={};this.rest={};const g=model;g.traverse(o=>{if(o.isBone)this.b[o.name]=o;if(o.isSkinnedMesh)o.frustumCulled=false});
     this.helmet=node(g,'helmet');this.hair=node(g,'hair');this.pack=node(g,'pack');this.straps=node(g,'straps');g.traverse(o=>{if(o.isMesh&&o.material.name==='glove')this.glove=o;if(o.isMesh&&o.material.name==='skin')this.skin=o.material});this.gloveM=this.glove.material;
     for(const[k,o]of Object.entries(this.b))this.rest[k]={q:o.quaternion.clone(),p:o.getWorldPosition(new V3()),w:o.getWorldQuaternion(new THREE.Quaternion()),pw:o.parent.getWorldQuaternion(new THREE.Quaternion())};
     const R=this.rest;this.hip=R.pelvis.p.clone();this.side=['l','r'].map((s,i)=>{const p=k=>R[k+'_'+s].p,f=p('middle_01').clone().sub(p('hand')),l=p('index_01').clone().sub(p('pinky_01'));return{s:i?-1:1,k:s,hand0:basis(f,l),shoulder:p('upperarm').clone()}});

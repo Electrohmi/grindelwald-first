@@ -1,8 +1,9 @@
 // The blue and yellow train of the Berner Oberland-Bahn (models/train, tools/train.py): three cars that bend round the curves on their bogies, doors, driving from stop to stop, and the views from it.
 import * as THREE from 'three';
-import {V3,height} from './world.js';
+import {V3,height,lam} from './world.js';
 import {later} from './models.js';
 import {STOPS} from './rail.js';
+import {furnish,company} from './inside.js';
 const J=9.25,BOG=[-20.3,-6.2,6.2,20.3],NOSE=24.9,damp=(a,b,k,d)=>a+(b-a)*(1-Math.exp(-k*d));
 const SEAT=new V3(-.96,1.12,5.60),EYE=new V3(-.90,2.36,5.72),CAB=new V3(-.30,2.42,22.95);
 /** where the ride begins: coming up the valley, before Schwendi */
@@ -13,7 +14,9 @@ export class Train{
   load(R,cam){return this.loading??=Promise.all([later('train')]).then(async([m])=>{const at=n=>m.getObjectByName(n);
     for(const[i,n,z]of[[0,'car1',-J],[1,'car2',0],[2,'car3',J]]){const g=this.cars[i];g.rotation.set(0,0,0);g.position.set(0,0,z);g.updateMatrixWorld(true);g.attach(at(n))}
     this.root.updateMatrixWorld(true);this.doors=[];for(const[n,i,w]of[['d1',0,.60],['d2',1,.60],['d3',2,.60]])for(const s of'ab'){const o=at(n+s);this.cars[i].attach(o);this.doors.push({o,p:o.position.clone(),d:(s==='b'?1:-1)*w})}for(const s of'ab')this.cars[2].attach(at('l3'+s));
-    this.bog=BOG.map((z,i)=>{const o=at('b'+i),g=new THREE.Group();g.position.set(0,0,z);this.root.add(g);g.updateMatrixWorld(true);g.attach(o);return g});
+    // the step that slides out below each door on the side of the platforms
+    this.sills=[[0,-5.35],[1,0],[2,6.80]].map(([i,z])=>{const o=new THREE.Mesh(new THREE.BoxGeometry(.44,.035,1.26),lam({color:0xb9bcbe},{key:'sill',snow:'0.'}));o.position.set(-1.0,.385,z);o.receiveShadow=true;this.cars[i].add(o);return o});
+    this.bog=BOG.map((z,i)=>{const o=at('b'+i),g=new THREE.Group();g.position.set(0,0,z);this.root.add(g);g.updateMatrixWorld(true);g.attach(o);return g});this.show=furnish(this.cars);
     this.root.visible=true;await R?.compileAsync?.(this.root,cam,this.scene).catch(()=>{});this.root.visible=this.on;this.ready=true;if(this.last!=null)this.place(this.last)}).catch(e=>{this.loading=null;throw e})}
   board(hiker){this.on=true;this.root.visible=true;this.told=null;this.cars[1].add(hiker.root);hiker.root.position.copy(SEAT);hiker.root.rotation.set(0,0,0);hiker.pose('bench');this.rider=hiker;if(!this.ready)this.load().catch(()=>{})}
   leave(){this.on=false;this.root.visible=false}
@@ -24,18 +27,18 @@ export class Train{
     B.localToWorld(a.set(0,0,J));R.at(c+20.3,0,0,b);C.position.copy(a);set(C,a,b,-this.sway*.6);
     B.localToWorld(b.set(0,0,-J));R.at(c-20.3,0,0,a);A.position.copy(b);set(A,a,b,-this.sway*.6);
     this.bog?.forEach((g,i)=>{R.at(c+BOG[i],0,0,g.position);R.at(c+BOG[i]-1.2,0,0,a);R.at(c+BOG[i]+1.2,0,0,b);set(g,a,b)})}
-  open(k){this.doors?.forEach(d=>{const out=Math.min(1,k*4),go=Math.max(0,(k-.2)/.8);d.o.position.set(d.p.x-.07*out,d.p.y,d.p.z+d.d*go)})}
+  open(k){this.doors?.forEach(d=>{const out=Math.min(1,k*4),go=Math.max(0,(k-.2)/.8);d.o.position.set(d.p.x-.07*out,d.p.y,d.p.z+d.d*go)});this.sills?.forEach(o=>o.position.x=-1.0-.36*Math.min(1,k*3))}
   /** the speed allowed at s, with the stop at e in mind */
   limit(s,e){const v=s<1452?15.3:s<1560?10.5:s<2440?9.6:7.5;return Math.min(v,Math.sqrt(2*.62*Math.max(0,e-s)),Math.max(0,e-s)*1.1+.06)}
   step(st,w,dt,o){if(st.nx==null){st.nx=STOPS.findIndex((q,i)=>i&&q.s>st.s+.6);if(st.nx>0)st.v=this.limit(st.s,STOPS[st.nx].s)} // wherever one gets in, it is under way; Schwendi is a request stop and it runs through
     const q=STOPS[st.nx]||null,last=STOPS.at(-1);
     if(!st.done)st.t+=w;
-    if(st.dw>0){st.dw=Math.max(0,st.dw-w);st.v=0;const want=st.dw>1.9?1:0;if(want!==this.want){this.want=want;o.snd.tick(want?900:760,.22,.16);o.snd.tick(180,.16,.4)}st.door=damp(st.door??1,want,want?2.6:3.4,w);if(st.door<.02&&!want)st.door=0;if(!q){st.dw=Math.max(st.dw,2.5);if(st.door>.9)o.finish()}else if(st.dw===0){st.door=0;o.say(`다음 역은 ${q.ko}${q===last?', 종점이에요':'이에요'}`)}}
+    if(st.dw>0){st.dw=Math.max(0,st.dw-w);st.v=0;const want=st.dw>1.9?1:0;if(want!==this.want){this.want=want;o.snd.tick(want?900:760,.22,.16);o.snd.tick(180,.16,.4)}st.door=damp(st.door??1,want,want?2.6:3.4,w);if(st.door<.02&&!want)st.door=0;if(!q){st.dw=Math.max(st.dw,2.5);if(st.door>.9&&!st.out)o.arrive()}else if(st.dw===0){st.door=0;o.say(`다음 역은 ${q.ko}${q===last?', 종점이에요':'이에요'}`)}}
     else if(q){const e=q.s,v=this.limit(st.s,e);st.v=v>st.v?Math.min(v,st.v+.62*w):Math.max(v,st.v-1.35*w);st.v=Math.max(st.v,.05);const n=Math.min(e,st.s+st.v*w);if(e-n<.03){st.s=e;st.v=0;st.nx=q===last?-1:st.nx+1;st.dw=q===last?9:8;st.door=0;this.want=0;o.say(q===last?'그린델발트역, 종점이에요':`${q.ko}역이에요`)}else{const j=Math.floor(st.s/12.5)!==Math.floor(n/12.5);if(j&&st.v>2)o.snd.tick(130+Math.random()*30,.12*Math.min(1,st.v/9),.09);st.s=n}}
     else{st.dw=3;st.v=0}
     this.sway=st.v>.5?(Math.sin(st.s*.31)*.0030+Math.sin(st.s*.117)*.0035)*Math.min(1,st.v/9):damp(this.sway,0,2,dt);
     this.place(st.s);this.open(st.door||0);const c=this.cars[1];o.pos.copy(c.position);o.fwd.set(Math.sin(c.rotation.y),0,Math.cos(c.rotation.y));st.head=c.rotation.y;
-    const g=document.querySelector('#rt'),t=q?(st.dw>0?`${STOPS[STOPS.indexOf(q)-1]?.ko||'슈벤디'}역`:`다음 역 ${q.ko}`):'그린델발트역';if(this.told!==t){this.told=t;g.textContent=t}}
+    const g=document.querySelector('#rt'),t=st.out?'아이거 전망 광장까지 걷기':q?(st.dw>0?`${STOPS[STOPS.indexOf(q)-1]?.ko||'슈벤디'}역`:`다음 역 ${q.ko}`):'그린델발트역';this.show?.(q?(st.dw>0?Math.max(1,STOPS.indexOf(q)-1):STOPS.indexOf(q)):STOPS.length-1,st.dw>0||!q);if(this.told!==t){this.told=t;g.textContent=t}}
   camera(cam,st,dt){const por=cam.aspect<.9,B=this.cars[1],C=this.cars[2],snap=st.snap,view=st.view;let fov;const drag=st.drag;
     this.rider.root.visible=view===2;
     // the last picture: from the promenade across the track, the train in front of the hotels

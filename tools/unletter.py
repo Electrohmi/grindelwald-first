@@ -1,4 +1,4 @@
-"""Take the real hotel and shop names off web/models/grindelwald.json: python3 tools/unletter.py
+"""Take the real hotel and shop names off web/models/grindelwald.json, and the company stickers off cabin.json: python3 tools/unletter.py
 Every letter is a connected piece of its own. Its triangles are folded to a point, so sizes and offsets in the file stay as they are.
 The names shown instead are boards in web/js/center.js (`hotels`). gstation.py already writes the new names: after a rebuild with it, neither is needed."""
 import base64,json,os,struct
@@ -33,4 +33,29 @@ for p in j['meshes'][0]['primitives']:
     for i,s in enumerate(todo):
         print(s,len(hit[i]),[len(c[0]) for c in hit[i]])
         for c,_,_ in hit[i]: ix[c]=ix[c[0]][0]
+d['glb']=base64.b64encode(bytes(g)).decode();json.dump(d,open(F,'w'))
+
+# the two company stickers on the ends of the gondola cabin; cable.py no longer makes them
+F=os.path.join(os.path.dirname(F),'cabin.json');d=json.load(open(F));g=bytearray(base64.b64decode(d['glb']));n=struct.unpack('<I',g[12:16])[0];j=json.loads(g[20:20+n]);base=28+n
+for p in j['meshes'][0]['primitives']:
+    name=j['materials'][p['material']]['name']
+    if name=='plate': # the shade the stickers left in the baked light
+        def at(k,t,w): A=j['accessors'][p['attributes'][k]];v=j['bufferViews'][A['bufferView']];return np.ndarray((A['count'],w),t,g,base+v.get('byteOffset',0)+A.get('byteOffset',0),(v.get('byteStride',np.dtype(t).itemsize*w),np.dtype(t).itemsize))
+        P=at('POSITION','<f4',3);m=(abs(P[:,0])<.45)&(abs(P[:,2])>.9)&(P[:,1]>-4.2)&(P[:,1]<-3.85);at('COLOR_0','u1',4)[m,:3]=255;print('plate, lightened',m.sum())
+    if name not in('lime','orangeband','black'): continue
+    A=j['accessors'][p['attributes']['POSITION']];v=j['bufferViews'][A['bufferView']];P=np.ndarray((A['count'],3),'<f4',g,base+v.get('byteOffset',0)+A.get('byteOffset',0),(v.get('byteStride',12),4))
+    I=j['accessors'][p['indices']];iv=j['bufferViews'][I['bufferView']];ix=np.ndarray((I['count']//3,3),'<u2',g,base+iv.get('byteOffset',0)+I.get('byteOffset',0))
+    k=np.unique(np.round(P/.0005).astype(int),axis=0,return_inverse=True)[1].ravel();par=list(range(k.max()+1))
+    def root(x):
+        while par[x]!=x: par[x]=par[par[x]];x=par[x]
+        return x
+    for q in k[ix]: a=root(q[0]);par[root(q[1])]=a;par[root(q[2])]=a
+    C=defaultdict(list)
+    for t,q in enumerate(k[ix]): C[root(q[0])].append(t)
+    m=0
+    for c in C.values():
+        V=P[ix[c].ravel()];lo,hi=V.min(0),V.max(0)
+        if (hi-lo).max()>.6 or (hi-lo).max()==0 or lo[1]<-4.18 or hi[1]>-3.86 or max(abs(lo[0]),abs(hi[0]))>.36 or min(abs(lo[2]),abs(hi[2]))<.9: continue
+        ix[c]=ix[c[0]][0];m+=1
+    print(name,len(C),'pieces, removed',m)
 d['glb']=base64.b64encode(bytes(g)).decode();json.dump(d,open(F,'w'))

@@ -108,11 +108,15 @@
 
 ## 도로, 터미널, 차량
 
-- 골짜기 바닥(슈벤디~마을 중심, 2.9 × 1.15 km)은 항공사진을 깔지 않고 그립니다. `tools/ground.py RAW web/data`가 공식 지적도(도로, 인도, 물, 철길, 숲의 경계)와 SWISSIMAGE(주차장과 포장된 마당, 풀밭 색조), 고도 자료를 읽어 `valley_h.png`(2 m 높이)와 `valley_a/b/c.webp`(경계까지의 거리, 풀밭 색)로 만듭니다. `floor.js`가 풀밭, 아스팔트, 인도, 옹벽, 자갈밭을 셰이더로 그립니다
+- 골짜기 바닥(슈벤디~마을 중심, 2.9 × 1.15 km)은 항공사진을 깔지 않고 설계도처럼 그립니다
+  1. `tools/ground.py RAW web/data`: 공식 지적도, SWISSIMAGE, 고도 자료에서 무엇이 어디 있는지 읽습니다 (중간 결과와 풀밭 색 `valley_c.webp`)
+  2. `tools/town.py RAW web/data`: swissTLM3D로 도로 중심선, 폭, 높이, 다리, 건널목을 정합니다 (`town.json`)
+  3. `tools/plan.py RAW web/data`: 도로, 인도, 자갈밭, 승강장, 강의 윤곽을 매끈한 선으로 만들고, 그 사이 땅을 완만한 비탈로 깎고, 자리가 모자란 곳에만 옹벽을 세웁니다. 삼각형의 변이 윤곽선을 그대로 따라가므로 톱니가 생기지 않습니다 (`valley.png` 지형, `valley_a/b.webp` 경계까지의 거리). `pip install shapely triangle numba` 필요
+  4. `floor.js`가 이 지형을 풀밭, 아스팔트, 인도, 자갈밭으로 칠합니다
 - 강: 물길마다 가운데 선, 폭, 수면 높이를 재서 따로 만든 수면이 하류로 흐릅니다 (`floor.js`의 `rivers`)
 - 주차된 차와 주차선: `tools/parked.py RAW web/data`가 항공사진에서 차의 자리, 방향, 색을 찾아 `valley.json`에 씁니다
-- 도로 중심선, 폭, 다리: `tools/town.py RAW web/data`가 swissTLM3D에서 `town.json`을 만듭니다. `roads.js`는 다리, 차선, 횡단보도, 회전교차로, 버스 정류장, 지하차도, 톱니 선로만 만듭니다
-- 순서: `rail.py` → `ground.py` → `town.py` → `parked.py`
+- `roads.js`는 다리, 옹벽, 건널목 상판, 차선, 횡단보도, 회전교차로, 버스 정류장, 지하차도, 톱니 선로만 만듭니다
+- 순서: `rail.py` → `ground.py` → `town.py` → `plan.py` → `parked.py`
 - 그린델발트 터미널: `tools/vbahn.py` → `models/vbahn.json`. `vbahn.js`가 아이거 익스프레스와 멘리헨 케이블을 움직임
 - 차량: `tools/cars.py GLB_DIR OUT.glb`가 무료 모델 8종을 가까운 모습과 먼 모습으로 정리 → `models/cars.json`. `traffic.js`가 차로, 교차로 양보, 앞차 간격을 계산
 - 곤돌라: 모든 캐빈이 하나의 시간표를 따르므로 간격이 일정하고, 일시정지하면 함께 멈춤

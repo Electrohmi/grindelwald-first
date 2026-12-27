@@ -6,7 +6,8 @@ export const U={ // uniforms shared by every material
   uSun:{value:new V3(0,1,0)},uSunCol:{value:new THREE.Color(1,1,1)},uFogA:{value:new THREE.Color()},uFogB:{value:new THREE.Color()},
   uHaze:{value:1},uSnow:{value:0},uFall:{value:0},uTime:{value:0},uShade:{value:null},uNoise:{value:null},uWind:{value:1},
   uCoreH:{value:null},uMidH:{value:null},uCoreN:{value:null},uMidN:{value:null},uMask:{value:null},uCoreC:{value:null},uMidC:{value:null},
-  uTreeR:{value:70},uTreeK:{value:1},uShR:{value:90},uPave:{value:null},uLakeH:{value:null},uNearH:{value:null},uNearN:{value:null},uNearC:{value:null},uWideC:{value:null},uLakeN:{value:null},uEye:{value:new V3()},uLN:{value:30},uPx:{value:.001},uLandA:{value:null},uLandB:{value:null},uLandC:{value:null}};
+  uTreeR:{value:70},uTreeK:{value:1},uShR:{value:90},uPave:{value:null},uLakeH:{value:null},uNearH:{value:null},uNearN:{value:null},uNearC:{value:null},uWideC:{value:null},uLakeN:{value:null},uEye:{value:new V3()},uLN:{value:30},uPx:{value:.001},uLandA:{value:null},uLandB:{value:null},uLandC:{value:null},
+  uTown:{value:0},tGrain:{value:null},tNear:{value:null},uNearM:{value:new THREE.Matrix4()},uNearS:{value:new THREE.Vector2(1024,.03)}}; // town.js
 // bright, colourful picture: soft highlight roll-off that keeps hue, open shadows, livelier greens and blues
 THREE.ShaderChunk.tonemapping_pars_fragment=THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }',`vec3 CustomToneMapping(vec3 c){c*=toneMappingExposure;c=max(c,vec3(0.));
   float p=max(c.r,max(c.g,c.b));const float s=.70;if(p>s){float q=s+(1.-s)*(1.-exp(-(p-s)/(1.-s)*.62));vec3 n=c*q/p;float w=1.-1./(1.+.22*(p-q));c=mix(n,vec3(q),w);}
@@ -203,18 +204,38 @@ if(!LFB.includes('tsh.r'))console.error('light chunk changed');
 const LIE='smoothstep(.42,.78,wn.y+(texture2D(uNoise,vW.xz/2.7).g-.5)*.4)',SNOW=`
 if(uSnow>0.){vec3 wn=normalize(transpose(mat3(viewMatrix))*normal);float sc=clamp(COVER,0.,1.)*uSnow;if(sc>0.)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.76,.80,.86)*(.90+.16*texture2D(uNoise,vW.xz/9.).r),sc);}
 `;
+/** Close by in the town (town.js, uTown): grain on asphalt and plaster, calmer colours. h.grain says where a material has it ('0.': nowhere) */
+const TOWNP='uniform float uTown;uniform sampler2D tGrain;uniform mat4 uNearM;uniform vec2 uNearS;\n#if defined(USE_SHADOWMAP)&&defined(SHADOWMAP_TYPE_PCF)\nuniform sampler2DShadow tNear;\n#endif\n',
+ GRAIN=`
+if(uTown>0.){vec3 wn=normalize(transpose(mat3(viewMatrix))*normal),an=abs(wn),gx=dFdx(vW),gy=dFdy(vW);float up=smoothstep(.55,.65,an.y),gk=uTown*(WHERE)*smoothstep(42.,5.,distance(vW,cameraPosition));
+ vec2 gq=an.y>.6?vW.xz:an.x>an.z?vW.zy:vW.xy;vec2 g1=texture2D(tGrain,gq/.7).rg,g2=texture2D(tGrain,mat2(.8,.6,-.6,.8)*gq/1.9).rg;float gh=mix(g1.g*.6+g2.g*.4,g1.r*.65+g2.r*.35,up)*2.-1.;
+ diffuseColor.rgb*=1.+gh*gk*mix(.30,.62,up);diffuseColor.rgb*=1.-.20*gk*smoothstep(.5,.75,texture2D(uNoise,gq/vec2(7.1,9.3)+.17).g);
+ vec3 r1=cross(gy,wn),r2=cross(wn,gx);float dt=dot(gx,r1);wn=normalize(abs(dt)*wn-sign(dt)*(dFdx(gh)*r1+dFdy(gh)*r2)*.0045*gk);normal=normalize((viewMatrix*vec4(wn,0.)).xyz);}
+`,CALM='if(uTown>0.)gl_FragColor.rgb=mix(vec3(dot(gl_FragColor.rgb,vec3(.25,.65,.10))),gl_FragColor.rgb,1.-.17*uTown);\n';
+/** the sharp shadow where it reaches, the wide one beyond */
+const SHARP=LFC.replace(/(getShadow\( directionalShadowMap.*\)) : 1\.0;/,'nearShade($1) : 1.0;'),NEARF=`
+#if defined(USE_SHADOWMAP)&&defined(SHADOWMAP_TYPE_PCF)
+float nearShade(float wide){if(uTown<=0.)return wide;vec3 n=normalize(cross(dFdx(vW),dFdy(vW)));n*=sign(dot(n,uSun)+1e-5);vec4 c=uNearM*vec4(vW+n*uNearS.y,1.);vec2 e=min(c.xy,1.-c.xy);float k=uTown*smoothstep(0.,.08,min(e.x,e.y));return k>0.?mix(wide,getShadow(tNear,vec2(uNearS.x),1.,-.00004,1.2,c),k):wide;}
+#else
+float nearShade(float wide){return wide;}
+#endif
+`;
+if(!SHARP.includes('nearShade(getShadow( directional'))console.error('shadow chunk changed');
+/** what one sees from the streets of the town; the land, the trees and the grass do without */
+const TOWNKEY=/^(floor|plates|asphalt|roadline|wabbed|yellow|wall|houses|paint|glb|env|folk|card|shopglass|sail|suit|roof|gloss)/,SMOOTH=/pane|glass|tint|leaf|flower|screen|lamp|led|sign|hair|brow|skin/;
 /** Wrap any built-in material with the alpine atmosphere. h: {vp,vm,vb,fp,fc,fn,uniforms} GLSL hooks */
 export function env(m,h={}){
+  const town=TOWNKEY.test(h.key||'env'),grain=!town||h.snow==='0.'||m.transparent||m.metalness>.4||SMOOTH.test(m.name)?'0.':h.grain||'1.';
   m.onBeforeCompile=s=>{Object.assign(s.uniforms,U,h.uniforms||{});
     s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\n'+FOGV+(h.vp||''))
       .replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\n'+(h.vn||'')).replace('#include <begin_vertex>','#include <begin_vertex>\n'+(h.vb||''))
       .replace('#include <project_vertex>','#include <project_vertex>\n'+(h.vm||'')+'\nvW=transpose(mat3(viewMatrix))*mvPosition.xyz+cameraPosition;');
-    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\n'+FOGF+(h.fp||''))
+    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\n'+FOGF+(town?TOWNP:'')+(h.fp||''))
       .replace('#include <map_fragment>','#include <map_fragment>\nvec2 tsh='+(h.sh||'terrainShade(vW)')+';'+(h.fc||''))
-      .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+(h.fn||'')+(h.snow==='0.'?'':SNOW.replace('COVER',h.snow||LIE)))
-      .replace('#include <lights_fragment_begin>',LFC).replace('#include <aomap_fragment>','#include <aomap_fragment>\n#if defined(USE_LAMBERT)||defined(LAMBERT)||defined(STANDARD)\nreflectedLight.indirectDiffuse*=tsh.g;\n#endif\n')
-      .replace('#include <opaque_fragment>',(h.fe||'')+'\n#include <opaque_fragment>\ngl_FragColor.rgb=haze(gl_FragColor.rgb,vW);')};
-  m.customProgramCacheKey=()=>(h.key||'env')+(h.snow==='0.'?'dry':'')+m.type;return m}
+      .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+(h.fn||'')+(grain==='0.'?'':GRAIN.replace('WHERE',grain))+(h.snow==='0.'?'':SNOW.replace('COVER',h.snow||LIE)))
+      .replace('#include <shadowmap_pars_fragment>','#include <shadowmap_pars_fragment>\n'+(town?NEARF:'')).replace('#include <lights_fragment_begin>',town?SHARP:LFC).replace('#include <aomap_fragment>','#include <aomap_fragment>\n#if defined(USE_LAMBERT)||defined(LAMBERT)||defined(STANDARD)\nreflectedLight.indirectDiffuse*=tsh.g;\n#endif\n')
+      .replace('#include <opaque_fragment>',(h.fe||'')+'\n#include <opaque_fragment>\n'+(town?CALM:'')+'gl_FragColor.rgb=haze(gl_FragColor.rgb,vW);')};
+  m.customProgramCacheKey=()=>(h.key||'env')+(h.snow==='0.'?'dry':'')+(grain==='0.'?'':'g')+m.type;return m}
 export const lam=(o,h)=>env(new THREE.MeshLambertMaterial(o),h);
 export const std=(o,h)=>env(new THREE.MeshStandardMaterial({roughness:.8,...o}),h);
 

@@ -44,7 +44,7 @@ export class Floor{
   constructor(scene,T){const{P,T:I,first}=W.floor,n=P.length/3,N=new Float32Array(n*3);
     for(let t=0;t<I.length;t+=3){const a=I[t]*3,b=I[t+1]*3,c=I[t+2]*3,x1=P[b]-P[a],y1=P[b+1]-P[a+1],z1=P[b+2]-P[a+2],x2=P[c]-P[a],y2=P[c+1]-P[a+1],z2=P[c+2]-P[a+2];let x=y1*z2-z1*y2,y=z1*x2-x1*z2,z=x1*y2-y1*x2;const l=y/(x*x+y*y+z*z+1e-9)*Math.sqrt(y);x*=l;y*=l;z*=l;for(const k of[a,b,c]){N[k]+=x;N[k+1]+=y;N[k+2]+=z}}
     for(let i=0;i<n;i++){const l=Math.hypot(N[i*3],N[i*3+1],N[i*3+2])||1;N[i*3]/=l;N[i*3+1]/=l;N[i*3+2]/=l}
-    const mat=this.mat=lam({},{key:'floor',uniforms:{tGrass:{value:T.grass}},snow:'smoothstep(.40,.70,wn.y+(texture2D(uNoise,vW.xz/37.).g-.5)*.34)*(1.-.62*ro)*(1.-.35*max(ya,pa))*(1.-bank*.6)',
+    const mat=this.mat=lam({},{key:'floor',grain:'hardK',uniforms:{tGrass:{value:T.grass}},snow:'smoothstep(.40,.70,wn.y+(texture2D(uNoise,vW.xz/37.).g-.5)*.34)*(1.-.62*ro)*(1.-.35*max(ya,pa))*(1.-bank*.6)',
       vp:'varying vec3 vC,vG;',vb:'vG=normal;vC=transformed-cameraPosition;',fp:MAP+MEADOW,fc:DRAW,fn:'normal=normalize((viewMatrix*vec4(nW,0.)).xyz);'});
     this.first=first;this.box=[];const v=new V3();for(let k=0;k<207;k++){const B=new THREE.Box3();for(let t=first[k]*3;t<first[k+1]*3;t++)B.expandByPoint(v.fromArray(P,I[t]*3));this.box.push(B)}
     const p=new THREE.BufferAttribute(P,3),q=new THREE.BufferAttribute(N,3),ix=new THREE.BufferAttribute(I,1);this.runs=[];

@@ -3,13 +3,14 @@ import * as THREE from 'three';
 import {V3,height} from './world.js';
 import {Track} from './build.js';
 import {WALK,CROSS,LOOK} from './center.js';
+import {Walls} from './walls.js';
 const damp=(a,b,k,d)=>a+(b-a)*(1-Math.exp(-k*d)),turn=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a)),ease=k=>{k=Math.max(0,Math.min(1,k));return k*k*(3-2*k)};
 const AT=2718,NOSE=24.9,PACE=1.72;
 /** the way through the middle car, in its own frame: from the seat to the aisle, down the steps, out at the door */
 const CAR=[[-.80,6.01],[-.10,5.96],[0,5.3],[0,3.5],[0,2.4],[0,.9],[-.30,.22],[-.95,0],[-1.95,0]],DOOR=-1.33;
 const stepY=z=>z>3.45?1.10:z>3.19?.95:z>2.93?.78:z>2.67?.61:.44;
 export class Arrival{
-  constructor({train,rail,cars,rider,snd}){Object.assign(this,{train,rail,cars,rider,snd});this.others=[];this.cross=CROSS.map(([a,b])=>cars.crossing(a,b))}
+  constructor({train,rail,cars,rider,snd}){Object.assign(this,{train,rail,cars,rider,snd});this.others=[];this.walls=new Walls();this.cross=CROSS.map(([a,b])=>cars.crossing(a,b))}
   /** the train stands at the end of the line: lay the way out from where its doors are now */
   plan(){const B=this.train.cars[1],R=this.rail,v=(x,z)=>new V3(x,0,z);B.updateMatrixWorld(true);const s=AT-NOSE,on=(a,d)=>R.at(a,d,0).setY(0);
     const lead=[on(s+1.2,2.9),on(s+4.5,3.35),on(s+13,3.35),on(2718,3.3),on(2724.5,2.4)],mine=[...CAR.map(([x,z])=>B.localToWorld(new V3(x,0,z)).setY(0)),...lead,...WALK.map(p=>v(...p))];
@@ -49,8 +50,10 @@ export class Arrival{
     else{const c=ease(st.crane),z=st.zoom||1,at=this.roof(R.position.x,R.position.z),open=ease((at.s-2723)/13),far=view===2?1.35+1.15*open:1; // from further away only once clear of the roof
       st.cy=st.cy==null||snap?st.head:st.cy+turn(st.cy,st.head)*(1-Math.exp(-(c?1.6:2.6)*dt));const a=st.cy+st.yaw,D0=((por?5.0:4.1)+1.5*c)*z*far,h=(1.95-.35*c)*(view===2?1.1+1.1*open:1),el=Math.max(-.25,Math.min(1.25,Math.atan2(h-.4,D0)-st.pitch));p.set(R.position.x-Math.sin(a)*Math.cos(el)*D0,R.position.y+.95+Math.sin(el)*D0,R.position.z-Math.cos(a)*Math.cos(el)*D0);p.y=Math.max(p.y,height(p.x,p.z)+.55);
       const under=q=>{let u=this.roof(q.x,q.z);if(at.s>2650&&u.s>2650&&u.s<2721){if(u.d<1.75&&at.d>1.9){const k=(at.d-1.75)/(at.d-u.d);q.x=R.position.x+(q.x-R.position.x)*k;q.z=R.position.z+(q.z-R.position.z)*k}q.y=Math.min(q.y,u.y+3.1)}};under(p); // never above the roof nor inside the train
-      if(snap)cam.position.copy(p);else{const m=10;cam.position.set(damp(cam.position.x,p.x,m,dt),damp(cam.position.y,p.y,m*.7,dt),damp(cam.position.z,p.z,m,dt));under(cam.position)}
+      // nor inside a house: in at once when a wall comes between, out again slowly
+      const eye=E2.copy(R.position);eye.y+=1.45;const k=this.walls.free(eye,p),L=eye.distanceTo(p);st.reach=snap||st.reach==null?k*L:Math.min(k*L,st.reach+dt*Math.max(2.5,L*.6));if(st.reach<L)p.lerpVectors(eye,p,st.reach/L);else st.reach=L;
+      if(snap)cam.position.copy(p);else{const m=10;cam.position.set(damp(cam.position.x,p.x,m,dt),damp(cam.position.y,p.y,m*.7,dt),damp(cam.position.z,p.z,m,dt));under(cam.position);const q=this.walls.free(eye,cam.position);if(q<1)cam.position.lerpVectors(eye,cam.position,q)}if(cam.position.distanceTo(eye)<.75)R.visible=false; // too close to be anything but a back
       const ah=1.5+18*c;cam.lookAt(t.set(R.position.x+Math.sin(a)*ah,R.position.y+1.35+(por?5.2:6.4)*c,R.position.z+Math.cos(a)*ah));fov=(por?72:58)}
     cam.fov=snap?fov:damp(cam.fov,fov,4,dt);cam.near=near;cam.updateProjectionMatrix();cam.updateMatrixWorld();st.snap=false;st.to=null}
 }
-const A=new V3(),D=new V3(),E=new V3(),F=new V3();
+const A=new V3(),D=new V3(),E=new V3(),F=new V3(),E2=new V3();

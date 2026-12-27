@@ -1,7 +1,7 @@
 // The blue and yellow train of the Berner Oberland-Bahn (models/train, tools/train.py): three cars that bend round the curves on their bogies, doors, driving from stop to stop, and the views from it.
 import * as THREE from 'three';
 import {V3,height,lam} from './world.js';
-import {later} from './models.js';
+import {later,uCar} from './models.js';
 import {STOPS} from './rail.js';
 import {furnish} from './inside.js';
 const J=9.25,BOG=[-20.3,-6.2,6.2,20.3],NOSE=24.9,damp=(a,b,k,d)=>a+(b-a)*(1-Math.exp(-k*d));
@@ -13,6 +13,7 @@ export class Train{
   /** the model comes when somebody wants to ride */
   load(R,cam){return this.loading??=Promise.all([later('train')]).then(async([m])=>{const at=n=>m.getObjectByName(n);
     for(const[i,n,z]of[[0,'car1',-J],[1,'car2',0],[2,'car3',J]]){const g=this.cars[i];g.rotation.set(0,0,0);g.position.set(0,0,z);g.updateMatrixWorld(true);g.attach(at(n))}
+    {let q=null;this.cars[1].updateMatrixWorld(true);this.cars[1].traverse(o=>{if(!q&&o.isMesh&&o.material.name==='blue')q=o});const e=this.cars[1].matrixWorld.clone().invert().multiply(q.matrixWorld).elements;uCar.value.set(e[12],e[13],e[14],e[0])} // one grid for the whole model
     this.root.updateMatrixWorld(true);this.doors=[];for(const[n,i,w]of[['d1',0,.60],['d2',1,.60],['d3',2,.60]])for(const s of'ab'){const o=at(n+s);this.cars[i].attach(o);this.doors.push({o,p:o.position.clone(),d:(s==='b'?1:-1)*w})}for(const s of'ab')this.cars[2].attach(at('l3'+s));
     // the step that slides out below each door on the side of the platforms
     this.sills=[[0,-5.35],[1,0],[2,6.80]].map(([i,z])=>{const o=new THREE.Mesh(new THREE.BoxGeometry(.44,.035,1.26),lam({color:0xb9bcbe},{key:'sill',snow:'0.'}));o.position.set(-1.0,.385,z);o.receiveShadow=true;this.cars[i].add(o);return o});

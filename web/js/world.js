@@ -222,7 +222,7 @@ float nearShade(float wide){return wide;}
 `;
 if(!SHARP.includes('nearShade(getShadow( directional'))console.error('shadow chunk changed');
 /** what one sees from the streets of the town; the land, the trees and the grass do without */
-const TOWNKEY=/^(floor|plates|asphalt|roadline|wabbed|yellow|wall|houses|paint|glb|env|folk|card|shopglass|sail|suit|roof|gloss)/,SMOOTH=/pane|glass|tint|leaf|flower|screen|lamp|led|sign|hair|brow|skin/;
+const TOWNKEY=/^(floor|plates|asphalt|roadline|wabbed|yellow|wall|houses|paint|glb|train|env|folk|card|shopglass|sail|suit|roof|gloss)/,SMOOTH=/pane|glass|tint|leaf|flower|screen|lamp|led|sign|hair|brow|skin/;
 /** Wrap any built-in material with the alpine atmosphere. h: {vp,vm,vb,fp,fc,fn,uniforms} GLSL hooks */
 export function env(m,h={}){
   const town=TOWNKEY.test(h.key||'env'),grain=!town||h.snow==='0.'||m.transparent||m.metalness>.4||SMOOTH.test(m.name)?'0.':h.grain||'1.';

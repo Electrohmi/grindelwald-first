@@ -8,6 +8,17 @@ BLUE=mat('blue',0x16306f,.32);YEL=mat('yellow',0xf2c31a,.35);GREY=mat('grey',0x7
 TINT=mat('tint',0x10161b,.06,0,.60);TINT.use_backface_culling=True;CAB=mat('tintcab',0x0c1115,.06,0,.80);CAB.use_backface_culling=True
 LINE=mat('lining',0xd3d6d4,.7);CEIL=mat('ceiling',0xeceeed,.7);FLOOR=mat('floor',0x3c4146,.85);SEAT=mat('fabric',0x24498c,.95);SEAT2=mat('fabric2',0x1c3f8f,.95);SHELL=mat('shell',0x8d9296,.6);RUB=mat('rubber',0x17191b,.8);POLE=mat('pole',0xe3b71c,.4);TABLE=mat('table',0xa98457,.5);LAMP=mat('lamp',0xfff6dc,.3);LED=mat('led',0xff7a1a,.4);RED=mat('first',0x8f2327,.9);RED2=mat('firstin',0xa93034,.9);LEATH=mat('leather',0x22262d,.55);DADO=mat('dado',0x6f7b84,.75);CEIL2=mat('ceilpanel',0xf4f5f4,.6);GO=mat('ledgo',0x39d353,.4);REDS=mat('alarm',0xc8161d,.5);GLASSD=mat('tintdoor',0x35424a,.08,0,.42)
 W=1.325;WI=1.215
+BOXG=mat('roofbox',0x979b9c,.55);SEAM=mat('seam',0x0b1330,.7);VENT=mat('vent',0x4c5053,.8)
+ROOF=[(W,3.10),(1.313,3.16),(1.283,3.225),(1.232,3.295),(1.155,3.362),(1.05,3.42),(.91,3.465),(.72,3.500),(.48,3.524),(.24,3.536),(0,3.54)] # the edge of the roof to its middle
+def across(y):
+    """half the width of the body at this height"""
+    if y<=ROOF[0][1]: return W
+    for (a,b),(c,d) in zip(ROOF,ROOF[1:]):
+        if y<=d: return a+(c-a)*(y-b)/(d-b)
+    return 0
+def over(z0,z1,m,up=0,n=(0,1,0)):
+    """a skin over the roof from z0 to z1, up above it"""
+    pr=[(x,y+up) for x,y in ROOF]+[(-x,y+up) for x,y in ROOF[-2::-1]];k=len(pr);return smooth(facing(mesh([(x*(1+up*.6),y,z) for z in(z0,z1) for x,y in pr],[(i,i+1,k+i+1,k+i) for i in range(k-1)],m),n),50)
 def mesh(v,f,m,sm=False):
     me=bpy.data.meshes.new('m');me.from_pydata([P(*p) for p in v],[],f);me.update();o=obj(me,m)
     return smooth(o,30) if sm else o
@@ -118,12 +129,48 @@ def vestibule(z,q,y=.42):
     return g
 def rack(z0,z1,q,y):
     return [box(.36,.012,z1-z0,q*1.02,y,(z0+z1)/2,mat('glass',0xd8e4e8,.1,0,.35),0),bar((q*.84,y+.02,z0),(q*.84,y+.02,z1),.016,STEEL,2)]+[box(.36,.03,.02,q*1.02,y-.02,z,STEEL,0) for z in(z0+.02,(z0+z1)/2,z1-.02)]
-def shellcar(z0,z1,high,wins,doors,bog,roofz=None):
+PR=ROOF+[(-x,y) for x,y in ROOF[-2::-1]]
+def closing(z,f):
+    """the end of a car towards the next one: a wall behind the bellows, up to the roof"""
+    n=len(PR);g=[facing(mesh([(x,y,z) for x,y in PR],[tuple(range(n))],GREY),(0,0,f))]
+    for q in(1,-1): g+=[box(.33,2.78,.03,q*(W-.165),1.71,z-f*.005,BLUE,0),bar((q*1.20,1.0,z+f*.05),(q*1.20,2.3,z+f*.05),.013,STEEL,2)]
+    return g
+def skin(z0,z1,wins,dh,bog,first=False):
+    """what breaks up the painted sides: joints between the sheets, hatches with their catches, buttons and rails beside the doors, signs"""
+    g=[]
+    for q in(1,-1):
+        X=q*(W+.004);busy=[(a-.06,b+.06) for a,b,_,_ in wins]+[(a-.10,b+.10) for a,b,_,_ in dh]
+        flat=lambda a,b,c,d,m,x=X: facing(quad((x,c,a),(x,c,b),(x,d,b),(x,d,a),m),(q,0,0))
+        z=z0+.9
+        while z<z1-.3:
+            t=next((z+d for d in(0,.15,-.15,.3,-.3,.45,-.45,.6,-.6) if z0+.1<z+d<z1-.1 and not any(a<z+d<b for a,b in busy)),None)
+            if t is not None: g.append(flat(t-.005,t+.005,.82 if any(abs(t-b)<1.75 for b in bog) else .33,3.08,SEAM))
+            z+=1.75
+        free=[];p=z0+.1
+        for a,b in sorted([(a-.12,b+.12) for a,b,_,_ in dh]+[(b-1.80,b+1.80) for b in bog])+[(z1-.1,0)]:
+            while a-p>.75:
+                e=min(a,p+1.25);free.append((p,e));p=e+.10
+            p=max(p,b)
+        for a,b in free: # hatches in the skirt
+            for c,d,u,v in((a,b,.415,.423),(a,b,.772,.780),(a,a+.008,.415,.78),(b-.008,b,.415,.78)): g.append(flat(c,d,u,v,SEAM))
+            g+=[box(.014,.028,.050,q*(W+.006),.735,z,STEEL,.004,seg=1) for z in(a+.14,b-.14)]
+            if (b-a)>.9 and int(a*7)%2: g+=[box(.016,.014,(b-a)*.5,q*(W+.005),.50+.035*k,(a+b)/2,VENT,0) for k in range(6)]
+        for a,b,y0,y1 in dh:
+            c=b+.19;g+=[box(.020,.135,.085,q*(W+.006),1.36,c,RUB,.012,seg=1),box(.022,.050,.050,q*(W+.014),1.375,c,GO,.018,seg=2)]
+            g+=[tube([(q*(W+.002),.98,a-.12),(q*(W+.055),1.03,a-.12),(q*(W+.055),1.70,a-.12),(q*(W+.002),1.75,a-.12)],.013,STEEL,2,2)]
+            g+=[box(.05,.028,b-a-.04,q*(W+.018),y0-.035,(a+b)/2,STEEL,.006,seg=1)]                                    # the step plate
+            g.append(text('1' if first and b<z0+7.5 else '2',.24,q*(W+.010),2.52,a-.17,BLUE,ry=q*math.pi/2))
+        for a,b in zip([z0]+[x+1.8 for x in bog],[x-1.8 for x in bog]+[z1]): # what hangs below the floor
+            p=a+.15
+            while b-p>.7:
+                l=min(b-p-.1,.9+.5*((int(p*10)%5)/5));g+=[box(.30,.24,l,q*1.06,.235,p+l/2,DARK,.02,seg=1),box(.02,.13,.035,q*1.215,.235,p+.12,STEEL,0),box(.02,.13,.035,q*1.215,.235,p+l-.12,STEEL,0)];p+=l+.16
+    return g
+def shellcar(z0,z1,high,wins,doors,bog,first=False):
     """z0..z1 the straight part; high: stretches with the raised floor; doors (centre, width, y0, y1, windows, animated)"""
     g=[];ho=[(a,b,c,d) for a,b,c,d in wins];dh=[(c-w/2,c+w/2,y0,y1) for c,w,y0,y1,_,_ in doors]
     for q in(1,-1):
         cut=[(b-1.72,b+1.72,.0,.82) for b in bog]
-        g+=sheet(q*W,z0,z1,[(.32,1.60,BLUE),(1.60,2.76,YEL),(2.76,3.13,BLUE)],ho+dh+cut,q)
+        g+=sheet(q*W,z0,z1,[(.32,1.60,BLUE),(1.60,2.76,YEL),(2.76,3.10,BLUE)],ho+dh+cut,q)
         for a,b,c,d in wins: g+=window(q,a,b,c,d)
         g+=[box(.03,.66,3.44,q*(W-.075),.72,b,DARK,0) for b in bog]
         # two white lines low on the side, broken in places as on the real cars
@@ -138,9 +185,10 @@ def shellcar(z0,z1,high,wins,doors,bog,roofz=None):
         g+=sheet(q*WI,z0,z1,[(.42,2.98,LINE)],ho+dh,-q);g.append(box(.03,.10,z1-z0,q*1.19,2.95,(z0+z1)/2,CEIL,0))
         for a,b,c,d in dh: g+=[box(.12,d-c,.03,q*1.27,(c+d)/2,z,LINE,0) for z in(a-.012,b+.012)]+[box(.14,.03,b-a,q*1.26,d+.01,(a+b)/2,LINE,0),box(.05,.05,b-a+.1,q*(W+.01),d+.05,(a+b)/2,RUB,0)]
     # roof, ceiling, floor
-    cr=[(W,2.95),(W,3.13),(1.27,3.20),(1.03,3.46),(.8,3.52),(0,3.54)];pr=[(x,y) for x,y in cr[1:]]+[(-x,y) for x,y in cr[-2:0:-1]];n=len(pr)
-    v=[(x,y,z) for z in(z0,z1) for x,y in pr];g.append(facing(mesh(v,[(k,k+1,n+k+1,n+k) for k in range(n-1)],GREY),(0,1,0)))
-    for q in(1,-1): g.append(bar((q*(W-.01),3.13,z0),(q*(W-.01),3.13,z1),.035,BLUE,2))
+    g.append(over(z0,z1,GREY))
+    for q in(1,-1): g+=[box(.035,.030,z1-z0,q*(W+.012),3.112,(z0+z1)/2,GREY,.008,seg=1),box(.012,.012,z1-z0,q*(W+.004),3.088,(z0+z1)/2,SEAM,0)] # the gutter
+    k=max(2,round((z1-z0)/1.5))
+    for a in range(1,k): z=z0+(z1-z0)*a/k;g+=[over(z-.028,z+.028,GREY,.012)]+[facing(mesh([(x*(1+u*.6),y+u,z+f*.028) for u in(0,.012) for x,y in PR],[(b,b+1,len(PR)+b+1,len(PR)+b) for b in range(len(PR)-1)],GREY),(0,0,f)) for f in(1,-1)] # the sheets overlap
     cl=[(WI,2.92),(1.0,3.08),(.75,3.14),(-.75,3.14),(-1.0,3.08),(-WI,2.92)];v=[(x,y,z) for z in(z0,z1) for x,y in cl];g.append(facing(mesh(v,[(k,k+1,6+k+1,6+k) for k in range(5)],CEIL),(0,-1,0)))
     for q in(1,-1): g.append(box(.14,.02,z1-z0-.3,q*.62,3.13,(z0+z1)/2,LAMP,0))
     p=z0
@@ -154,8 +202,8 @@ def shellcar(z0,z1,high,wins,doors,bog,roofz=None):
                 for q in(1,-1): g+=[bar((q*.52,1.08,e),(q*.52,2.95,e),.018,POLE,3),box(.66,1.0,.012,q*.87,1.62,e,mat('glass',0xd8e4e8,.1,0,.35),0)]
         p=b
     for a,b in zip([z0]+[x+1.8 for x in bog],[x-1.8 for x in bog]+[z1]):
-        if b-a>.5: g.append(box(2.3,.26,b-a,0,.27,(a+b)/2,DARK,.02,seg=1))
-    return g
+        if b-a>.5: g.append(box(1.9,.24,b-a,0,.28,(a+b)/2,DARK,.02,seg=1))
+    return g+skin(z0,z1,wins,dh,bog,first)
 def bogie(z,n):
     g=[]
     for a in(-1.27,1.27):
@@ -164,9 +212,26 @@ def bogie(z,n):
         for q in(1,-1): g+=[box(.16,.24,.30,q*.84,.42,z+a,DARK,.02,seg=1),box(.12,.10,.30,q*.86,.60,z+a,STEEL,.02,seg=1)]
     for q in(1,-1): g+=[box(.12,.20,2.2,q*.84,.62,z,DARK,.03,seg=1),lathe([(-.12,0),(-.12,.17),(.12,.17),(.12,0)],RUB,q*.80,.80,z,14),box(.08,.10,.7,q*.80,.20,z,STEEL,.01,seg=1)]
     g.append(box(1.5,.18,.5,0,.66,z,DARK,.03,seg=1));group(n,g,(0,0,z))
-def boxes(L): 
+def boxes(L):
+    """what stands on the roof: cases with louvres along the sides and fans or a grating on top, cables between them, a plank to walk on"""
     g=[]
-    for a,b,w,h in L: g+=[box(w,h,b-a,0,3.50+h/2,(a+b)/2,GREY,.06),box(w-.3,.02,b-a-.3,0,3.51+h,(a+b)/2,mat('vent',0x4c5053,.8),0)]
+    for n,(a,b,w,h) in enumerate(L):
+        l=b-a;m=(a+b)/2;g+=[box(w-.10,.08,l-.10,0,3.53,m,DARK,.01,seg=1),box(w,h-.05,l,0,3.55+(h-.05)/2,m,BOXG,.035,seg=2),box(w+.03,.022,l+.03,0,3.52+h,m,BOXG,.008,seg=1)]
+        k=max(2,int(l/.55))
+        for q in(1,-1):
+            for i in range(k):
+                z=a+l*(i+.5)/k;d=l/k-.12
+                if (i+n)%3: g+=[box(.012,h-.16,d,q*(w/2+.001),3.55+(h-.05)/2,z,VENT,0)]+[box(.022,.012,d,q*(w/2+.008),3.60+.045*t,z,BOXG,0,rz=-q*.6) for t in range(max(2,int((h-.15)/.045)))]
+                else: g+=[box(.010,h-.18,.012,q*(w/2+.002),3.55+(h-.05)/2,z+e*d/2,SEAM,0) for e in(1,-1)]+[box(.016,.03,.06,q*(w/2+.004),3.60,z,STEEL,.004,seg=1)]
+            g+=[box(.03,.05,.05,q*(w/2-.10),3.545+h,z,STEEL,.008,seg=1) for z in(a+.12,b-.12)]
+        if n%2: # fans
+            for i in range(max(1,int(l/.85))):
+                z=a+l*(i+.5)/max(1,int(l/.85));o=lathe([(0,0),(.012,.05),(.012,.30),(.035,.31),(.035,.345),(0,.35)],VENT,0,0,0,20);o.data.transform(Matrix.Translation(P(0,3.532+h,z))@Matrix.Rotation(-math.pi/2,4,'Y'));g.append(o)
+                g+=[box(.62,.010,.016,0,3.556+h,z,BOXG,0,ry=t*math.pi/3) for t in range(3)]
+        else: g+=[box(w-.36,.014,.05,0,3.536+h,a+.2+.13*i,VENT,0) for i in range(int((l-.35)/.13))]
+        for q in(1,-1): g.append(box(.06,.035,.12,q*(w/2+.05),3.50,m,STEEL,.006,seg=1))
+    for (a,b,w,h),(c,d,e,f) in zip(sorted(L),sorted(L)[1:]):
+        if c-b<3: g+=[tube([(x,3.60,b-.03),(x*1.02,3.565,b+(c-b)*.3),(x*.98,3.565,b+(c-b)*.7),(x,3.60,c+.03)],r,RUB,2,2) for x,r in((.42,.026),(.34,.018),(-.40,.022))]
     return g
 def panto(z,d,up):
     g=[box(1.2,.10,1.3,0,3.62,z,DARK,.02,seg=1)]+[lathe([(-.03,.0),(-.03,.05),(.18,.05),(.18,0)],RED,q*.45,3.57,z+e,8) for q in(1,-1) for e in(-.5,.5)]
@@ -176,42 +241,52 @@ def panto(z,d,up):
     g+=[bar((q*.42,y-.05,z+d*.12-.16),(q*.42,y-.05,z+d*.12+.16),.016,STEEL,2) for q in(1,-1)];return g
 def nose(s):
     """the end with the driver's cab; s=1 at the Grindelwald end"""
-    ZB=21.6;pf=[(.34,24.22),(.62,24.38),(.95,24.44),(1.25,24.43),(1.74,24.34),(1.80,24.31),(2.1,24.13),(2.5,23.86),(2.94,23.52),(3.02,23.45),(3.12,23.33),(3.28,23.05),(3.40,22.72),(3.49,22.2),(3.53,ZB)]
-    fx=[0,.2,.4,.6,.72,.775,.84,.90,.95,.985,1];fx=[-a for a in fx[:0:-1]]+fx;R=.85;N=3.2
-    wy=lambda y:W if y<=2.95 else W-.055*(y-2.95)/.25 if y<3.2 else 1.27-.24*(y-3.2)/.26 if y<3.46 else 1.03-.23*(y-3.46)/.07
-    zz=lambda f,z:z-min(R,max(0,z-ZB))*(1-(1-abs(f)**N)**(1/N));by={}
+    ZB=21.6;kn=[(.34,24.22),(.62,24.38),(.95,24.44),(1.25,24.43),(1.74,24.34),(2.1,24.13),(2.5,23.86),(2.94,23.52),(3.12,23.33),(3.28,23.05),(3.40,22.72),(3.49,22.2),(3.54,ZB)]
+    # a smooth line through these, with a row wherever a colour or the edge of the roof begins
+    h=[(b[0]-a[0]) for a,b in zip(kn,kn[1:])];d=[(b[1]-a[1])/(b[0]-a[0]) for a,b in zip(kn,kn[1:])];sl=[d[0]]+[0 if a*b<=0 else 2*a*b/(a+b) for a,b in zip(d,d[1:])]+[d[-1]*1.6]
+    def prof(y):
+        k=max(0,min(len(h)-1,sum(1 for a in kn[1:-1] if y>=a[0])));t=(y-kn[k][0])/h[k];return kn[k][1]*(1+2*t)*(1-t)**2+h[k]*sl[k]*t*(1-t)**2+kn[k+1][1]*t*t*(3-2*t)+h[k]*sl[k+1]*t*t*(t-1)
+    ys=sorted({.34,1.25,1.55,1.77,1.79,1.80,2.94,3.02,3.28,*[y for _,y in ROOF],.62,.95,1.4,1.74,1.95,2.1,2.3,2.5,2.7,2.85,3.45,3.482,3.512,3.53});pf=[(y,prof(y)) for y in ys]
+    fx=[0,.2,.4,.6,.72,.775,.84,.89,.93,.96,.98,.992,1];fx=[-a for a in fx[:0:-1]]+fx;R=.85;N=3.2;wy=lambda y:max(.02,across(y))
+    zz=lambda f,z:z-min(R,max(0,z-ZB))*(1-(1-abs(f)**N)**(1/N));V=[];F=[];Mt=[];MS=[BLUE,YEL,BLK,CAB,GREY]
     pt=lambda i,f:(f*wy(pf[i][0]),pf[i][0],s*zz(f,pf[i][1]))
+    def put(m,*c): n=len(V);V.extend(c);F.append((n,n+1,n+2,n+3));Mt.append(MS.index(m))
     for i in range(len(pf)-1):
         y=(pf[i][0]+pf[i+1][0])/2
         for a,b in zip(fx,fx[1:]):
             f=abs(a+b)/2
             m=BLUE if y<1.25 else (YEL if y<1.77 else BLK if y<1.80 else CAB if y<2.94 else GREY if y<3.02 or y>3.28 else BLK if f<.72 else GREY) if f<.775 else GREY
-            L=by.setdefault(m,([],[]));n=len(L[0]);L[0].extend([pt(i,a),pt(i,b),pt(i+1,b),pt(i+1,a)]);L[1].append((n,n+1,n+2,n+3))
-    g=[]
-    for m,(v,f) in by.items():
-        o=facing(mesh(v,f,m),(0,.35,s));bm=bmesh.new();bm.from_mesh(o.data);bmesh.ops.remove_doubles(bm,verts=bm.verts,dist=.0004);bm.to_mesh(o.data);bm.free();g.append(smooth(o,35))
-    # the cheeks between the rounded front and the straight side
+            put(m,pt(i,a),pt(i,b),pt(i+1,b),pt(i+1,a))
+        # and on between the rounded front and the straight side
+        e=[max(ZB,p[1]-R) for p in pf[i:i+2]]
+        if max(e)>ZB+1e-6:
+            for q in(1,-1):
+                for a,b,m in((0,1,GREY if y>1.25 else BLUE),(1,2,GREY if y>3.10 else YEL if 1.55<y<1.79 else BLUE)):
+                    t=lambda k,u:(q*wy(pf[i+k][0]),pf[i+k][0],s*(e[k] if u==0 else max(ZB,e[k]-.22) if u==1 else ZB));put(m,t(0,a),t(0,b),t(1,b),t(1,a))
+    me=bpy.data.meshes.new('nose');me.from_pydata([P(*p) for p in V],[],F);o=obj(me,None)
+    for m in MS: me.materials.append(m)
+    me.polygons.foreach_set('material_index',Mt);me.update()
+    for p in me.polygons:
+        c=p.center
+        if p.normal.dot(P(c.x/W,.5,s))<0: p.flip()
+    bm=bmesh.new();bm.from_mesh(me);bmesh.ops.remove_doubles(bm,verts=bm.verts,dist=.0004);bmesh.ops.dissolve_degenerate(bm,edges=bm.edges,dist=.0002);bm.to_mesh(me);bm.free();g=[smooth(o,40)]
     for q in(1,-1):
-        by={}
-        for i in range(len(pf)-1):
-            (y0,z0),(y1,z1)=pf[i],pf[i+1];ym=(y0+y1)/2;e0,e1=max(ZB,z0-R),max(ZB,z1-R)
-            for a,b,m in((0,.16,GREY if ym>1.25 else BLUE),(.16,1,GREY if ym>3.13 else YEL if 1.55<ym<1.79 else BLUE)):
-                if e0==ZB and e1==ZB: continue
-                t=lambda e,k:e+(ZB-e)*(k if k!=.16 else min(1,.22/max(.01,e-ZB)));L=by.setdefault(m,([],[]));n=len(L[0]);L[0].extend([(q*wy(y0),y0,s*t(e0,a)),(q*wy(y0),y0,s*t(e0,b)),(q*wy(y1),y1,s*t(e1,b)),(q*wy(y1),y1,s*t(e1,a))]);L[1].append((n,n+1,n+2,n+3))
-        g+=[facing(mesh(v,f,m),(q,0,0)) for m,(v,f) in by.items()]
         c=[(21.80,1.86),(23.18,1.86),(23.10,2.12),(22.86,2.48),(22.52,2.80),(22.38,2.86),(21.80,2.86)];x=q*(W+.007);g.append(facing(mesh([(x,y,s*z) for z,y in c],[tuple(range(7))],CAB),(q,0,0)))
         co=[(21.74,1.80),(23.28,1.80),(23.17,2.16),(22.91,2.54),(22.55,2.87),(22.40,2.92),(21.74,2.92)];g.append(facing(mesh([(x,y,s*z) for z,y in co]+[(x,y,s*z) for z,y in c],[(k,(k+1)%7,7+(k+1)%7,7+k) for k in range(7)],RUB),(q,0,0)))
         g+=[box(.03,1.02,.05,q*(W+.012),2.36,s*22.40,RUB,0),box(.05,.05,.30,q*(W+.10),2.42,s*22.9,RUB,.01),box(.09,.36,.20,q*(W+.18),2.36,s*22.98,RUB,.04)]
         for y0,y1 in((.93,1.05),(.84,.875)): g.append(facing(quad(*[(q*(W+.008),y,s*z) for y,z in((y0,ZB),(y0,23.2),(y1,23.2),(y1,ZB))],WHITE),(q,0,0)))
         # lamps, coupler, fenders
-        for k,(x,m) in enumerate(((.84,LAMP),(.62,LAMP))): g+=[tubez(q*x,1.50,s*(zz(x/W,24.38)-.05),s,.105,.10,RUB),tubez(q*x,1.50,s*(zz(x/W,24.38)+.0),s,.075,.06,m)]
+        for k,(x,m) in enumerate(((.84,LAMP),(.62,LAMP))): g+=[tubez(q*x,1.50,s*(zz(x/W,24.38)-.02),s,.105,.16,RUB),tubez(q*x,1.50,s*(zz(x/W,24.38)+.045),s,.080,.05,m)]
         g+=[box(.42,.30,.35,q*.80,.62,s*24.22,DARK,.05)]+[box(.40,.025,.04,q*.80,.52+.07*k,s*24.42,GREY,0) for k in range(4)]
     g+=[box(.34,.28,.55,0,.62,s*24.60,DARK,.05),box(.22,.16,.30,0,.62,s*24.92,STEEL,.03),box(2.3,.14,.3,0,.27,s*24.05,GREY,.04),box(.55,.24,.30,0,.86,s*24.30,DARK,.03)]
     for k in(-1,0,1): g.append(facing(mesh([(k*.17-.075,1.05,s*(24.45)),(k*.17+.075,1.05,s*24.45),(k*.17,1.17,s*24.45)],[(0,1,2)],WHITE),(0,0,s)))
     g.append(text('322',.17,-s*.58,1.03,s*(zz(.50,24.44)+.03),WHITE,ry=(0 if s>0 else math.pi)-.10))
     g.append(text('R61  Grindelwald',.13,0,3.09,s*23.42,LED,ry=0 if s>0 else math.pi,rx=0))
+    # wipers at rest, a rail for the shunter, hoses
+    F2=lambda x,y,u=0:(x,y,s*(zz(x/wy(y),prof(y))+u))
+    for q in(1,-1): g+=[bar(F2(q*.10,1.83,.03),F2(q*.62,1.99,.035),.011,RUB,2),bar(F2(q*.28,1.86,.022),F2(q*.92,2.06,.022),.014,RUB,2),bar(F2(q*.55,1.36,.05),F2(q*.98,1.36,.05),.014,STEEL,2),tube([(q*.28,.80,s*24.40),(q*.30,.52,s*24.62),(q*.27,.44,s*24.52),(q*.25,.62,s*24.36)],.022,RUB,3,2)]
     # the cab
-    g+=[box(2.44,.04,3.0,0,1.08,s*22.9,FLOOR,0),box(2.42,2.02,.05,0,2.1,s*21.62,LINE,0),box(2.0,.5,.45,0,1.42,s*23.55,mat('desk',0x33373b,.8),.08,rx=-s*.12),box(2.0,.05,.95,0,1.79,s*23.62,mat('desk',0x33373b,.8),.02  ,rx=0)]
+    g+=[box(2.44,.04,2.2,0,1.08,s*22.65,FLOOR,0),box(2.42,2.02,.05,0,2.1,s*21.62,LINE,0),box(2.0,.5,.45,0,1.42,s*23.55,mat('desk',0x33373b,.8),.08,rx=-s*.12),box(2.0,.05,.95,0,1.79,s*23.62,mat('desk',0x33373b,.8),.02  ,rx=0)]
     SC=mat('screen',0x1d4a63,.3)
     for x in(-.42,0,.42): g+=[box(.32,.22,.03,x,1.91,s*23.66,RUB,.01,rx=-s*.5),box(.27,.17,.01,x,1.915,s*23.635,SC,0,rx=-s*.5)]
     g+=[box(.05,.16,.05,q*.72,1.86,s*23.35,RUB,.01) for q in(1,-1)]+[box(2.2,.05,1.3,0,3.0,s*22.25,CEIL,0)]
@@ -223,7 +298,7 @@ def bellows(z):
         w=1.24-(k&1)*.05;t=z-.24+.12*k;g+=[box(.10,2.75,.07,q*w,1.75,t,RUB,0) for q in(1,-1)]+[box(2*w,.10,.07,0,3.12,t,RUB,0),box(2*w,.08,.07,0,.38,t,RUB,0)]
     return g
 STAT=[];TXT=None
-def ends(z,high): return portal(z,1.10 if high else .42)
+def ends(z,high): return closing(z+(.05 if abs(z)<9 else -.05)*(1 if z>0 else -1),1 if (abs(z)<9)==(z>0) else -1)+ portal(z,1.10 if high else .42)
 def name(q,z,s): return[text(s,.30,q*(W+.010),.86,z,WHITE,ry=q*math.pi/2)]
 def peaks(q,z): return[facing(mesh([(q*(W+.010),.93,z+k*.24-.11),(q*(W+.010),.93,z+k*.24+.11),(q*(W+.010),1.13,z+k*.24)],[(0,1,2)],WHITE),(q,0,0)) for k in(-1,0,1)]
 D=lambda c,anim:(c,1.34,.34,2.70,(.45,.22),anim)
@@ -254,10 +329,10 @@ g+=fittings(9.6,14.9,.42,LW((9.95,11.4),(11.65,13.1),(13.35,14.8)))+ceiling(9.6,
 g+=ends(9.55,0)+boxes([(10.2,12.3,1.7,.40),(12.8,14.2,1.4,.30),(14.6,16.9,1.7,.36),(17.5,20.1,1.7,.42)])+bellows(9.25)+nose(1);doors(L);g+=STAT;STAT.clear();group('car3',g,(0,0,9.25))
 TXT=None
 # ---- rear car, first class behind the cab
-g=shellcar(-21.6,-9.5,[(-21.6,-17.35)],HW((-21.35,-19.75),(-19.45,-17.85))+LW((-13.1,-11.65),(-11.4,-9.95)),L:=[D(-14.6,'d1')],[-20.3])
+g=shellcar(-21.6,-9.5,[(-21.6,-17.35)],HW((-21.35,-19.75),(-19.45,-17.85))+LW((-13.1,-11.65),(-11.4,-9.95)),L:=[D(-14.6,'d1')],[-20.3],first=True)
 for a in(-21.4,-19.6): g+=bay(a,a+1.6,1.10,first=True)
 for a in(-13.1,-11.45): g+=bay(a,a+1.46,.42)
-for q in(1,-1): g+=rack(-13.1,-9.8,q,2.62)+peaks(q,-16.6)+[bar((q*.55,.42,z),(q*.55,3.1,z),.018,POLE,3) for z in(-13.85,-15.35)]
+for q in(1,-1): g+=rack(-13.1,-9.8,q,2.62)+peaks(q,-16.6)+[box(.012,.055,3.75,q*(W+.006),2.93,-19.6,YEL,0)]+[bar((q*.55,.42,z),(q*.55,3.1,z),.018,POLE,3) for z in(-13.85,-15.35)]
 g+=fittings(-13.2,-9.6,.42,LW((-13.1,-11.65),(-11.4,-9.95)))+ceiling(-21.5,-9.6)+vestibule(-14.6,1)+vestibule(-14.6,-1)
 g+=ends(-9.55,0)+boxes([(-12.3,-10.2,1.7,.40),(-14.2,-12.8,1.4,.30),(-16.9,-14.6,1.7,.36),(-20.1,-17.5,1.7,.42)])+bellows(-9.25)+nose(-1)+[box(1.0,2.3,1.6,.68,1.57,-16.35,LINE,.05)];doors(L);g+=STAT;STAT.clear();group('car1',g,(0,0,-9.25))
 for i,z in enumerate((-20.3,-6.2,6.2,20.3)): bogie(z,f'b{i}')

@@ -57,7 +57,7 @@ def cab(lo=False):
     # floor, ceiling, benches with rounded cushions, hand rails
     body+=[box(1.50,.05,1.62,0,F-.025,0,mat('floorplate',0x8d9294,.5,.5),.02),box(1.16,.03,1.34,0,F+1.985,0,LIN,.01),box(1.36,.05,1.52,0,F+2.05,0,SIL,.02)]
     for s in(1,-1):
-        body+=[box(1.36,.09,.40,0,F+.44,s*.64,BEN,.035,seg=4),box(1.32,.34,.06,0,F+.68,s*.855,BEN,.028,rx=s*.10,seg=4),box(1.30,.36,.05,0,F+.20,s*.52,LIN,.01),bar((-.55,F+1.93,s*.42),(.55,F+1.93,s*.42),.012,ALU)]
+        body+=[box(1.36,.09,.40,0,F+.44,s*.64,BEN,.035,seg=4),box(1.32,.34,.06,0,F+.68,s*.855,BEN,.028,rx=s*.10,seg=4),box(1.30,.36,.05,0,F+.20,s*.52,LIN,.01)]
         for x in(-.225,.225): body.append(box(.008,.012,.36,x,F+.488,s*.64,BK,0))
         # doors: rubber round both leaves, seam, guide rail and step
         for z in(-.70,-.035,.035,.70): body.append(tube([on(s,z,.05+.86*i/12) for i in range(13)],.011 if abs(z)>.5 else .008,BK,2,1))

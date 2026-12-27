@@ -39,6 +39,8 @@ add('cabin_lo','silver',-2.291,.70,1.,24,True,[(1.,235),(0.,200)])
 def part(mat): return next(p for p in j['meshes'][0]['primitives'] if j['materials'][p['material']]['name']==mat)['attributes']
 P=data[part('black')['POSITION']];x=abs(P[:,0]);m=(P[:,1]>-2.603)&(P[:,1]<-2.576)&(abs(P[:,2])>.8)
 for at,by in((.411,.022),(.542,.036)): q=m&(abs(x-at)<.0045);P[q,2]+=np.sign(P[q,2])*by;print('frame',q.sum())
+# two grab rails hung in the air right under the ceiling and read as a stray line across it: gone
+q=next(p for p in j['meshes'][0]['primitives'] if j['materials'][p['material']]['name']=='alu');P=data[q['attributes']['POSITION']];I=data[q['indices']].reshape(-1,3);m=((abs(P[:,1]+2.42)<.014)&(abs(abs(P[:,2])-.42)<.014))[I].all(1);data[q['indices']]=I[~m].reshape(-1,1);print('rails',m.sum())
 # baked shade: single points of the lining that lay inside a neighbour came out as smudges
 A=part('liner');P=data[A['POSITION']];C=data[A['COLOR_0']];m=(P[:,1]>-3.45)&(P[:,1]<-2.39)&(C[:,0]<205);C[m,:3]=205;print('smudges',m.sum())
 # write everything back, each kind of value in a block of its own

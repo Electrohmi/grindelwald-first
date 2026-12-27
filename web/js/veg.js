@@ -15,7 +15,10 @@ function broad(seed,cards){const r=mulberry(seed),p=[],n=[],u=[],c=[],ix=[],H=[[
     const o=new V3(hx+d.x*hr*q,hy+d.y*hv*q,hz+d.z*hr*q),m=new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(r()*6.28,r()*6.28,r()*6.28)),s=.085+.045*r(),b=p.length/3,out=Math.min(1,Math.hypot(o.x/.27,(o.y-.60)/.36,o.z/.27)),e=new V3(o.x*3.2,(o.y-.55)*2,o.z*3.2).multiplyScalar(.55).addScaledVector(d,.55);
     for(const[x,y]of[[-1,-1],[1,-1],[1,1],[-1,1]]){const v=new V3(x*s,y*s,0).applyMatrix4(m).add(o);p.push(v.x,v.y,v.z);n.push(e.x,e.y+.3,e.z);u.push(x*.5+.5,y*.5+.5);const sh=(.30+.62*out*out)*(.78+.30*d.y);c.push(sh,sh,sh)}ix.push(b,b+1,b+2,b,b+2,b+3)}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(n,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(u,2));g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));g.setIndex(ix);return g}
-const trunk=(r0,r1,h)=>{const g=new THREE.CylinderGeometry(r1,r0,h,7,1,true).translate(0,h/2-.01,0);return g};
+// trunks: thickness at the foot and at the top, height, how deep the crown shades them. The model and the picture draw the same one
+const STEM=[[.0135,.002,.95,.20],[.0145,.002,.95,.15],[.024,.012,.6,.30],[.0125,.002,.95,.15]],FLARE=.55,FLH=.018;
+const trunk=([r0,r1,h])=>{const g=new THREE.CylinderGeometry(1,1,h,12,6,true).translate(0,h/2-.01,0),p=g.attributes.position,u=g.attributes.uv,Y=[0,.012,.03,.06,.14,.4,1];
+  for(let i=0;i<p.count;i++){const t=Y[Math.round(u.getY(i)*6)],y=t*h-.01,r=(r0+(r1-r0)*t)*(1+FLARE*Math.exp(-Math.max(0,y)/FLH));p.setXYZ(i,p.getX(i)*r,y,p.getZ(i)*r);u.setY(i,t)}return g};
 
 // two forms of one tree fade into each other through complementary dithers, so nothing ever switches in one frame
 const THIN=.45; // how many of its branchlets a tree still has when the pictures take over
@@ -50,11 +53,11 @@ export class Trees{
     const few=g=>{const q=new THREE.BufferGeometry();for(const k in g.attributes)q.setAttribute(k,g.attributes[k]);q.setIndex(new THREE.BufferAttribute(g.index.array.subarray(0,Math.ceil(g.index.count/6*THIN*1.12)*6),1));return q};
     const sm=leafM(tw,'spruce',0),sf=leafM(tw,'spruce',2),G=n=>[MODELS['tree_'+n],few(MODELS['tree_'+n])],[a,b,d]=['full','tall','slim'].map(G),br=broad(5,Math.round(fr*1.7));
     br.setAttribute('aC',new THREE.BufferAttribute(new Float32Array(br.attributes.position.count*4),4));
-    this.kinds=[[a[0],trunk(.0135,.002,.95),sm,a[1]],[b[0],trunk(.0145,.002,.95),sm,b[1]],[br,trunk(.024,.012,.6),leafM(lf,'broad')],[d[0],trunk(.0125,.002,.95),sm,d[1]]];
-    this.max=900;U.uLN.value=Math.min(Q.treeR*.6,Q.nearLod);U.uTreeK.value=Q.treeK;this.to={R:Q.treeR,K:Q.treeK};this.im=this.kinds.map(([g,t,m,mid])=>[g,t,...(mid?[mid]:[])].map((gg,i)=>{const q=new THREE.InstancedMesh(gg,i===1?bark:i===2?sf:m,this.max);q.frustumCulled=false;q.receiveShadow=true;q.count=0;q.instanceMatrix.setUsage(THREE.DynamicDrawUsage);if(i!==1)q.setColorAt(0,new THREE.Color(1,1,1));scene.add(q);return q}));
-    U.uTreeR.value=Q.treeR;this.impostor(R,scene);this.last=new V3(1e9,0,0)}
+    this.kinds=[[a[0],trunk(STEM[0]),sm,a[1]],[b[0],trunk(STEM[1]),sm,b[1]],[br,trunk(STEM[2]),leafM(lf,'broad')],[d[0],trunk(STEM[3]),sm,d[1]]];
+    this.max=900;U.uLN.value=Math.min(Q.treeR*.6,Q.nearLod);U.uTreeK.value=Q.treeK;this.to={R:Q.treeR,K:Q.treeK};this.im=this.kinds.map(([g,t,m,mid])=>[g,t,...(mid?[mid]:[])].map((gg,i)=>{const q=new THREE.InstancedMesh(gg,i===1?bark:i===2?sf:m,this.max);q.frustumCulled=false;q.receiveShadow=true;q.castShadow=i===1;q.count=0;q.instanceMatrix.setUsage(THREE.DynamicDrawUsage);if(i!==1)q.setColorAt(0,new THREE.Color(1,1,1));scene.add(q);return q}));
+    U.uTreeR.value=Q.treeR;this.impostor(R,scene,T.bark);this.last=new V3(1e9,0,0)}
   /** Pictures for the distance: each kind from sixteen sides, level and from 40 degrees above. A tree stands in them turned exactly as its model does, so that coming nearer never makes another tree of it */
-  impostor(R,scene){
+  impostor(R,scene,barkT){
     const AZ=16,EL=[5,40].map(d=>d*Math.PI/180),K=4,w=this.Q.photo>768?192:160,h=w*2,HW=[.29,.29,.40,.29],LO=[-.05,-.24],SP=1.10,rt=new THREE.WebGLRenderTarget(w*AZ,h*K*2,{generateMipmaps:false,minFilter:THREE.LinearMipmapLinearFilter,depthBuffer:false}),one=new THREE.WebGLRenderTarget(w,h,{samples:4});rt.texture.anisotropy=2; // taken one by one in a small smoothed target: a smoothed sheet of this size would need 100 MB on a phone
     // a picture holds brightness and the direction of the surface (x, z; y is always up), so the sun lights it like the model
     const pic=map=>new THREE.ShaderMaterial({side:THREE.DoubleSide,vertexColors:!!map,uniforms:{m:{value:map}},vertexShader:'varying vec2 u;varying vec3 n;varying float c;void main(){u=uv;n=normal;'+(map?'c=color.r;':'c=.03;')+'gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
@@ -62,7 +65,7 @@ export class Trees{
     const copy=new THREE.Scene(),flat=new THREE.OrthographicCamera(-1,1,1,-1,-1,1);copy.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({depthTest:false,depthWrite:false,blending:THREE.NoBlending,uniforms:{t:{value:one.texture}},vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=vec4(position,1.);}',fragmentShader:'uniform sampler2D t;varying vec2 u;void main(){gl_FragColor=texture2D(t,u);}'})));
     const cam=new THREE.OrthographicCamera(-1,1,1,-1,-3,3);
     const sets=this.kinds.map(([g,t,m,mid],k)=>{const s=new THREE.Scene();if(mid){const p=mid.attributes.position,c=mid.attributes.aC,n=Math.max(...[mid.index.array.at(-3)])+4,q=new Float32Array(p.count*3);for(let i=0;i<n;i++){const f=Math.max(0,Math.min(1,(THIN*1.12-c.getW(i))/.12))*THIN**-.46;for(let a=0;a<3;a++)q[i*3+a]=c.getComponent(i,a)+(p.getComponent(i,a)-c.getComponent(i,a))*f}g=mid.clone();g.setAttribute('position',new THREE.BufferAttribute(q,3))}
-      s.add(new THREE.Mesh(g,pic(m.map)),new THREE.Mesh(t,pic(null)));return s});
+      s.add(new THREE.Mesh(g,pic(m.map)));return s});
     const oc=R.getClearColor(new THREE.Color()),oa=R.getClearAlpha(),tm=R.toneMapping;R.toneMapping=THREE.NoToneMapping;R.setClearColor(0,0);
     for(let k=0;k<K;k++)for(let e=0;e<2;e++)for(let a=0;a<AZ;a++){const f=a/AZ*2*Math.PI,E=EL[e],D=new V3(Math.sin(f)*Math.cos(E),Math.sin(E),Math.cos(f)*Math.cos(E));cam.left=-HW[k];cam.right=HW[k];cam.bottom=LO[e];cam.top=LO[e]+SP;cam.updateProjectionMatrix();cam.position.copy(D);cam.up.set(0,1,0);cam.lookAt(0,0,0);
       const x=a*w,y=(k*2+e)*h;R.setRenderTarget(one);R.clear();R.render(sets[k],cam);rt.viewport.set(x,y,w,h);if(k===K-1&&e&&a===AZ-1)rt.texture.generateMipmaps=true;R.setRenderTarget(rt);R.autoClear=false;R.render(copy,flat);R.autoClear=true}rt.viewport.set(0,0,rt.width,rt.height);one.dispose();
@@ -73,7 +76,7 @@ export class Trees{
       dm.onBeforeCompile=q=>{q.uniforms.uEye=U.uEye;q.uniforms.uShR=U.uShR;q.vertexShader='uniform vec3 uEye;uniform float uShR;\n'+q.vertexShader.replace('#include <project_vertex>','if(distance((instanceMatrix*vec4(0.,0.,0.,1.)).xz,uEye.xz)>uShR+26.)transformed*=0.;\n#include <project_vertex>')};
       const q=new THREE.InstancedMesh(mergeGeometries(cards),m,this.max);q.instanceMatrix=a[1].instanceMatrix;q.customDepthMaterial=dm;q.frustumCulled=false;q.castShadow=true;q.count=0;scene.add(q);return q});
     const g=new THREE.PlaneGeometry(1,1).translate(0,.5,0);
-    const mat=lam({side:THREE.DoubleSide,alphaTest:.02,alphaToCoverage:true},{key:'imp',snow:'smoothstep(.30,1.05,wn.y+(texture2D(uNoise,vW.xz/1.7+vW.y).g-.5)*1.3)*.62',uniforms:{tI:{value:rt.texture}},
+    const mat=lam({side:THREE.DoubleSide,alphaTest:.02,alphaToCoverage:true},{key:'imp',snow:'smoothstep(.30,1.05,wn.y+(texture2D(uNoise,vW.xz/1.7+vW.y).g-.5)*1.3)*.62',uniforms:{tI:{value:rt.texture},tB:{value:barkT},tBm:{value:barkT.matrix},uStem:{value:STEM.map(q=>new THREE.Vector4(...q))}},
       vp:'attribute vec4 aT;attribute float aV;attribute vec2 aR;uniform float uTreeR,uTreeK;varying vec2 vP;varying float vS,vNear,vI;flat varying vec4 vA;flat varying vec4 vK;flat varying float vB;',
       vb:`{vec3 td=cameraPosition-aT.xyz-vec3(0.,aT.w*.45,0.);float L=length(td.xz);vec2 d=td.xz/max(L,.01),r=vec2(d.y,-d.x);float kd=floor(aV),rn=fract(aV),e=clamp(atan(td.y,L),0.,1.05),hw=kd==2.?.40:.29;
         // near by, every tree there is stands; far away fewer, and they come in over hundreds of metres
@@ -81,7 +84,7 @@ export class Trees{
         float wd=(.92+.16*rn)*aR.y,ce=cos(e),se=sin(e);vP=vec2((position.x*2.)*hw*(kd==2.?1.:mix(1.,.34+.5*se,position.y)),mix(-.05-.24*se,1.06*ce+.16*se,position.y));vS=vP.x/hw*.5; // a spruce needs no empty corners at the top: they cost as much as the tree
         transformed=aT.xyz+(vec3(r.x,0.,r.y)*vP.x*wd+vec3(-d.x*se,ce,-d.y*se)*vP.y)*s;
         float az=(atan(d.x,d.y)-rn*40.)/6.2831853*16.;az=mod(az,16.);vB=.25*(1.-smoothstep(110.,300.,L));vA=vec4(floor(az),fract(az),e,smoothstep(.39-.7*vB-.001,.39+.7*vB+.001,e));vK=vec4(kd,kd<.5?.20:kd<1.5?.15:kd<2.5?.27:.15,kd<.5?.085:kd<1.5?.27:kd<2.5?.2:.095,hw);vI=rn;}`,
-      fp:`uniform sampler2D tI;vec3 pN;varying vec2 vP;varying float vS,vNear,vI;flat varying vec4 vA;flat varying vec4 vK;flat varying float vB;
+      fp:`uniform sampler2D tI,tB;uniform mat3 tBm;uniform vec4 uStem[4];vec3 pN;float gT=0.;varying vec2 vP;varying float vS,vNear,vI;flat varying vec4 vA;flat varying vec4 vK;flat varying float vB;
        // (the trunk stands in the axis; the crown swells out of it gradually: a step here would break the trunk in two)
        // one picture, looked up where the front of the crown would be if the tree had been seen from there: so neighbouring pictures lie on each other
        vec4 seen(float a,float turn,float row,float e0){float ce=cos(vA.z),se=sin(vA.z),h=vP.y/ce,z=0.;for(int i=0;i<2;i++){float R=vK.y*pow(clamp((1.-h)/(1.-vK.z),0.,1.),.84)*(vK.x<1.5||vK.x>2.5?smoothstep(vK.z-.07,vK.z+.10,h):smoothstep(.31,.45,h));z=sqrt(max(0.,R*R-vP.x*vP.x))*.8;h=(vP.y+z*se)/ce;}
@@ -90,12 +93,17 @@ export class Trees{
        // far away the change from one picture to the next gets shorter, until one look-up does
        vec4 ring(float row,float e0){float s=.3926991;if(vB<=0.){float o=step(.5,vA.y);return seen(vA.x+o,(vA.y-o)*s,row,e0);}float f=smoothstep(.5-vB,.5+vB,vA.y);vec4 a=seen(vA.x,vA.y*s,row,e0),b=seen(vA.x+1.,(vA.y-1.)*s,row,e0);return mix(a,b,f);}`,
       fc:`{if(${DITHER}>=vNear)discard;vec2 dx=fwidth(vP)*${(w/.58).toFixed(1)};vec4 t=vA.w<.98?ring(0.,${EL[0].toFixed(5)}):vec4(0.);if(vA.w>.02){vec4 u=ring(1.,${EL[1].toFixed(5)});t=vA.w<.98?mix(t,u,vA.w):u;}
-        float al=t.a*(1.+max(0.,log2(max(dx.x,dx.y)))*.24);if(al<.34)discard;al=clamp((al-.5)/max(fwidth(al),.05)+.5,0.,1.);if(al<=.0)discard;
+        float al=t.a*(1.+max(0.,log2(max(dx.x,dx.y)))*.24);float aw=fwidth(al);al=al<.34?0.:clamp((al-.5)/max(aw,.05)+.5,0.,1.);
+        // the trunk is not in the pictures, where it would be a few coarse points wide: it is worked out here, round and sharp at any distance, and the leaves lie over it
+        vec4 S=uStem[int(vK.x+.5)];float ce=cos(vA.z),se=sin(vA.z),sh=vP.y/ce,sr=0.,sz=0.,sw=max(fwidth(vP.x),1e-5),sa=0.;vec2 gx=dFdx(vP),gy=dFdy(vP);if(abs(vP.x)<.045+sw){for(int i=0;i<2;i++){sr=mix(S.x,S.y,clamp((sh+.01)/S.z,0.,1.))*(1.+${FLARE.toFixed(2)}*exp(-max(sh,0.)/${FLH.toFixed(3)}));sz=sqrt(max(0.,sr*sr-vP.x*vP.x));sh=(vP.y+sz*se)/ce;}
+        sa=clamp((sr-abs(vP.x))/sw+.5,0.,1.)*min(1.,2.*sr/sw)*step(-.01,sh)*step(sh,S.z-.01);}if(max(al,sa)<=0.)discard;
         t.rgb/=max(t.a,.01); // stored multiplied by their cover, so no dark or light rim comes from the empty part
         vec2 q=t.gb*2.-1.;float a=vI*40.,g=t.r*t.r;pN=vec3(q.x*cos(a)+q.y*sin(a),sqrt(max(.02,1.-dot(q,q))),q.y*cos(a)-q.x*sin(a));
-        diffuseColor=vec4(g*mix(vec3(1.3,1.,.72),vK.x<2.?vec3(.73,1.,.21):vK.x<2.5?vec3(.56,1.,.15):vec3(.73,1.,.21),smoothstep(.015,.05,g))*mix(.74,.80,smoothstep(300.,2500.,distance(vW,cameraPosition)))*mix(vec3(.58,.86,.74),vec3(.88,1.10,.88),vI),al);}`,
+        diffuseColor=vec4(g*mix(vec3(1.3,1.,.72),vK.x<2.?vec3(.73,1.,.21):vK.x<2.5?vec3(.56,1.,.15):vec3(.73,1.,.21),smoothstep(.015,.05,g))*mix(.74,.80,smoothstep(300.,2500.,distance(vW,cameraPosition)))*mix(vec3(.58,.86,.74),vec3(.88,1.10,.88),vI),al);
+        if(sa>al){gT=(1.-al)*sa;float sx=clamp(vP.x/sr,-1.,1.);vec2 su=vec2(asin(sx)/6.2831853+vI,(sh+.01)/S.z);vec3 b=textureGrad(tB,(tBm*vec3(su,1.)).xy,mat2(tBm)*(gx/vec2(6.2831853*sr,S.z)),mat2(tBm)*(gy/vec2(6.2831853*sr,S.z))).rgb*1.15*vec3(1.05,.92,.80)+vec3(.010,.008,.006);vec3 td=normalize(vec3(cameraPosition.x-vW.x,0.,cameraPosition.z-vW.z));
+         diffuseColor=vec4(mix(b*mix(1.,.5,smoothstep(0.,S.w,sh)),diffuseColor.rgb,al),max(al,sa));pN=normalize(mix(pN,td*sqrt(1.-sx*sx)+vec3(td.z,0.,-td.x)*sx,gT));}}`,
       fn:`{vec3 c=normalize(cameraPosition-vW);c.y=0.;c=normalize(c+1e-4);vec3 r=vec3(c.z,0.,-c.x);float fk=smoothstep(200.,1500.,distance(vW,cameraPosition));vec3 n=normalize(mix(c*.55+r*vS*1.9+vec3(0.,.62,0.),c*.3+r*vS*.6+vec3(0.,.8,0.),fk));n=normalize(mix(pN,n,smoothstep(120.,700.,distance(vW,cameraPosition))));tsh.g*=mix(1.,.62,fk);normal=normalize((viewMatrix*vec4(n,0.)).xyz);}`,
-      fe:'{vec3 vd=normalize(vW-cameraPosition);outgoingLight+=diffuseColor.rgb*uSunCol*tsh.r*(.10+.34*pow(max(dot(vd,uSun),0.),3.));}'});
+      fe:'{vec3 vd=normalize(vW-cameraPosition);outgoingLight+=diffuseColor.rgb*uSunCol*tsh.r*(1.-gT)*(.10+.34*pow(max(dot(vd,uSun),0.),3.));}'});
     this.far=[];const cells=new Map();for(const c of this.cells.values())for(const t of c){const k=Math.floor(t[0]/500)+','+Math.floor(t[2]/500);let a=cells.get(k);if(!a)cells.set(k,a=[]);a.push(t)}
     const rnd=mulberry(9);for(const a of cells.values()){for(let i=a.length-1;i>0;i--){const j=rnd()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}
       const ig=new THREE.InstancedBufferGeometry();ig.index=g.index;ig.attributes={...g.attributes};const p=new Float32Array(a.length*4),v=new Float32Array(a.length),rk=new Float32Array(a.length*2);let lo=1e9,hi=0,x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;

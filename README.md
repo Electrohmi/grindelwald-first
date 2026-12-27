@@ -22,7 +22,7 @@
 - 기차 겉모습: `tools/train.py`의 `nose`(한 장으로 이은 앞부분), `skin`(이음매, 덮개, 손잡이, 단추, 등급 표시), `boxes`(지붕 장비), `closing`(차 사이 벽). 먼지와 빗물 자국은 `models.js`의 `PAINT` 셰이더. 덮개와 지붕 장비의 세부는 추정
 - Eiger+(Coop)와 광장: `center.js`. 윤곽과 높이는 swissBUILDINGS3D(`houses.json` 470, 1048), 재료와 구성은 공개된 건축 설명([architectes.ch](https://architectes.ch/fr/pdf/61930), [architekturbibliothek.ch](https://www.architekturbibliothek.ch/bauwerk/zentrumsueberbauung-3/))을 따름. 사진을 보고 맞춘 것이 아니라서 가구, 간판 위치, 진열창은 추정. `survey()`가 땅을 그리기 전에 포장 구역을 넣고 시야를 가리는 나무를 뺌
 - 역에서 광장까지의 질감과 그림자: `town.js`. 이 구간에서만 아스팔트와 회벽의 잔무늬(`tools/detail.py` → `data/t_detail.webp`, 게임에 있던 Poly Haven 스캔에서 뽑음), 둘레 22 m의 또렷한 두 번째 그림자, 덜 진한 색을 씀. 가까운 그림자가 켜진 동안 넓은 그림자는 두 프레임에 한 번 그림. 셰이더는 `world.js`의 `GRAIN`, `NEARF`, `CALM`이고 다른 곳에서는 `uTown`이 0이라 건너뜀. 주소에 `?town=0`을 붙이면 예전 모습. 검사: `node tests/sharp.cjs`
-- 호텔과 상점 이름은 지어낸 것(`center.js`의 `NAMES`, `street.js`). `tools/unletter.py`는 `grindelwald.json`에 새겨진 옛 이름을 원자료 없이 지움. 출처와 비공식 게임 안내는 여정 메뉴 맨 아래(`index.html`)에 둠
+- 호텔과 상점 이름은 지어낸 것(`center.js`의 `NAMES`, `street.js`). `tools/unletter.py`는 `grindelwald.json`에 새겨진 옛 이름을 원자료 없이 지움. `tools/lid.py`는 `cabin.json`의 뚫린 천장을 원자료 없이 막음. 출처와 비공식 게임 안내는 여정 메뉴 맨 아래(`index.html`)에 둠
 - 승객과 보행자: `folk.js`. 서로 다른 열 사람을 `tools/people.py`가 MakeHuman의 몸, 옷, 머리(CC0, npm 패키지 ara3d-data 1.4.0)로 만든다. 호텔과 상점 앞 인도는 `center.js`의 `street()`가 도로 경계에서 건물까지 평평하게 깐다. 벤치, 화단, 자전거 거치대는 추정한 것이다.
 - `node tests/corridor.cjs cart|bike`: every half metre of a course, does a building, awning, rock, sign, tree or the ground reach into the space a rider can use?
 - `node tests/clock.cjs`: a browser may hand out a frame time that lies before the last one; is the camera still behind the rider?

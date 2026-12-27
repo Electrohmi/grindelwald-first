@@ -42,6 +42,10 @@ def cab(lo=False):
     if not lo:
         s=fo.modifiers.new('s','SOLIDIFY'); s.thickness=.045; s.offset=-1; s.material_offset=3; s.material_offset_rim=6; fo=apply(fo)
     smooth(fo,50); smooth(go,80); body=[fo]
+    # the shell is open at the top: a lid closes it, and under it a ceiling that runs into the lining all round (tools/lid.py put both into the file that was already there)
+    lid=lambda h,g,m,up:grid(lambda u,q:(lambda e:(e[0]*q,h,e[2]*q))(pt(-u if up else u,(h-y0)/(y1-y0),g)),NU,4,m,cyc=True)
+    body.append(lid(F+2.059,1.,SIL,True))
+    if not lo: body.append(lid(F+1.984,.976,LIN,False))
     if lo:
         body+=[box(1.2,.05,1.3,0,F-.02,0,FL,0),box(1.4,.10,.40,0,F+.45,.62,BEN,0),box(1.4,.10,.40,0,F+.45,-.62,BEN,0),box(1.45,.02,1.5,0,F+2.045,0,SIL,0)]+[box(.10,.36,.34,s*.93,F+.02,z,GAL,0) for s in(1,-1) for z in(-.34,.34)]
         body+=[tube([(0,F+2.05,0),(0,F+2.45,0),(.34,F+2.75,0),(.34,F+3.55,0),(.05,F+4.05,0),(0,-.10,0)],.045,GAL,2,1),box(.22,.26,.80,0,-.05,0,BK,0),box(1.1,.07,.10,0,F+2.14,0,GAL,0)]
@@ -69,7 +73,7 @@ def cab(lo=False):
             body.append(tube([on(s,z-.17,.70),(q[0]+s*.10,q[1],z-.17),(q[0]+s*.10,q[1],z+.17),on(s,z+.17,.70)],.010,GAL,3,1,bez=False))
         # ends: black frame round the big window, number on the glass, the ribbon on the plate
         fr_=[on(s,-.72,B1+(TP-B1)*i/8,False) for i in range(9)]; f2=[(-x,y,z) for x,y,z in fr_]
-        body+=[tube(fr_,.012,BK,2,1),tube(f2,.012,BK,2,1),tube([fr_[0],on(s,0,B1,False),f2[0]],.012,BK,5,1),tube([fr_[-1],on(s,0,TP,False),f2[-1]],.012,BK,5,1)]
+        body+=[tube(fr_,.012,BK,2,1),tube(f2,.012,BK,2,1),tube([fr_[0],on(s,0,B1,False),f2[0]],.012,BK,5,1),tube([fr_[-1],*[on(s,x,TP,False) for x in(-.6,-.5,-.36,0,.36,.5,.6)],f2[-1]],.012,BK,2,1)]
         a=0 if s>0 else math.pi; z=lambda v:on(s,0,v,False)[2]+s*.006; y=lambda v:y0+(y1-y0)*v
         body.append(text('133',.15,s*.18,y(.475),z(.475),mat('white',0xf2f0ea,.7),a))
         for x in(-.62,.62): body.append(box(.05,.03,.62,x,F+2.085,s*.30,GAL,.006))

@@ -82,8 +82,9 @@ export class Trees{
         transformed=aT.xyz+(vec3(r.x,0.,r.y)*vP.x*wd+vec3(-d.x*se,ce,-d.y*se)*vP.y)*s;
         float az=(atan(d.x,d.y)-rn*40.)/6.2831853*16.;az=mod(az,16.);vB=.25*(1.-smoothstep(110.,300.,L));vA=vec4(floor(az),fract(az),e,smoothstep(.39-.7*vB-.001,.39+.7*vB+.001,e));vK=vec4(kd,kd<.5?.20:kd<1.5?.15:kd<2.5?.27:.15,kd<.5?.085:kd<1.5?.27:kd<2.5?.2:.095,hw);vI=rn;}`,
       fp:`uniform sampler2D tI;vec3 pN;varying vec2 vP;varying float vS,vNear,vI;flat varying vec4 vA;flat varying vec4 vK;flat varying float vB;
+       // (the trunk stands in the axis; the crown swells out of it gradually: a step here would break the trunk in two)
        // one picture, looked up where the front of the crown would be if the tree had been seen from there: so neighbouring pictures lie on each other
-       vec4 seen(float a,float turn,float row,float e0){float ce=cos(vA.z),se=sin(vA.z),h=vP.y/ce,z=0.;for(int i=0;i<2;i++){float R=vK.y*pow(clamp((1.-h)/(1.-vK.z),0.,1.),.84)*step(vK.z-.08,h);z=sqrt(max(0.,R*R-vP.x*vP.x))*.8;h=(vP.y+z*se)/ce;}
+       vec4 seen(float a,float turn,float row,float e0){float ce=cos(vA.z),se=sin(vA.z),h=vP.y/ce,z=0.;for(int i=0;i<2;i++){float R=vK.y*pow(clamp((1.-h)/(1.-vK.z),0.,1.),.84)*(vK.x<1.5||vK.x>2.5?smoothstep(vK.z-.07,vK.z+.10,h):smoothstep(.31,.45,h));z=sqrt(max(0.,R*R-vP.x*vP.x))*.8;h=(vP.y+z*se)/ce;}
          float x=vP.x*cos(turn)+z*sin(turn),zz=z*cos(turn)-vP.x*sin(turn),y=h*cos(e0)-zz*sin(e0);vec2 q=vec2(x/vK.w*.5+.5,(y-(row<.5?-.05:-.24))/1.10);if(min(q.x,q.y)<.004||max(q.x,q.y)>.996)return vec4(0.);
          vec2 k=vec2(1./16.,1./8.),dx=vec2(dFdx(vP.x)/vK.w*.5,dFdx(vP.y)/1.1),dy=vec2(dFdy(vP.x)/vK.w*.5,dFdy(vP.y)/1.1);return textureGrad(tI,(vec2(mod(a,16.),vK.x*2.+row)+q)*k,dx*k,dy*k);}
        // far away the change from one picture to the next gets shorter, until one look-up does

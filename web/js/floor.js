@@ -54,7 +54,7 @@ export class Floor{
     for(let j=0;j<h;j++)for(let i=0;i<w;i++)y[j*w+i]=height(X(i),Z(j));const at=(i,j)=>y[Math.max(0,Math.min(h-1,j))*w+Math.max(0,Math.min(w-1,i))];
     for(let j=0;j<h;j++)for(let i=0;i<w;i++){p.push(X(i),at(i,j),Z(j));const a=(at(i-1,j)-at(i+1,j))/(2*S),b=(at(i,j-1)-at(i,j+1))/(2*S),l=Math.hypot(a,1,b);n.push(a/l,1/l,b/l);
       if(i<w-1&&j<h-1){const k=Math.min(8,(Z(j)+S/2-RB.z)/128|0)*23+Math.min(22,(X(i)+S/2-RB.x)/128|0);if(this.first[k]<this.first[k+1]){const q=j*w+i;ix.push(q,q+w,q+1,q+1,q+w,q+w+1)}}}
-    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(n,3));g.setIndex(ix);const m=this.far=new THREE.Mesh(g,this.mat);m.name='floor';m.receiveShadow=true;m.renderOrder=4;m.visible=false;m.userData.live=true;scene.add(m);this.all=new THREE.Box3().setFromObject(m)}
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(n,3));g.setIndex(ix);const m=this.far=new THREE.Mesh(g,this.mat);m.name='floorfar';m.receiveShadow=true;m.renderOrder=4;m.visible=false;m.userData.live=true;scene.add(m);this.all=new THREE.Box3().setFromObject(m)}
   /** squares side by side are drawn in one go */
   update(cam,fr){let n=0;const R=this.runs,F=this.first;if(this.far.visible=this.all.distanceToPoint(cam.position)>1500){for(const m of R)m.visible=false;return}
     const put=(a,b)=>{if(n<27){R[n].geometry.setDrawRange(F[a]*3,(F[b]-F[a])*3);R[n++].visible=true}else R[26].geometry.setDrawRange(R[26].geometry.drawRange.start,F[b]*3-R[26].geometry.drawRange.start)};

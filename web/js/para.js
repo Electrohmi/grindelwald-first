@@ -25,7 +25,7 @@ function canopy(){const X=[1,.93,.86,.79,.7,.6,.5,.4,.3,.2,.12,.055,.018,0],L=[.
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(P),3));g.setAttribute('normal',new THREE.BufferAttribute(new Float32Array(N),3));g.setAttribute('color',new THREE.BufferAttribute(new Float32Array(Cc),3));g.setIndex(I);return[g,te]}
 /** the seat: a shell drawn along a line from under the knees, round the hips and up the back */
 const SIT=[[.40,-.075,.030,.17],[.36,-.085,.050,.20],[.22,-.125,.062,.215],[.06,-.165,.075,.22],[-.09,-.165,.095,.225],[-.195,-.08,.115,.225],[-.235,.08,.125,.22],[-.285,.24,.115,.205],[-.33,.39,.085,.185],[-.345,.47,.040,.15]],
-  STAND=[[-.150,-.40,.020,.17],[-.155,-.37,.032,.20],[-.165,-.32,.045,.215],[-.18,-.25,.062,.22],[-.20,-.17,.085,.225],[-.215,-.07,.110,.225],[-.222,.08,.120,.22],[-.222,.24,.110,.205],[-.205,.39,.085,.185],[-.185,.47,.040,.15]];
+  STAND=[[-.090,-.40,.020,.17],[-.095,-.37,.032,.20],[-.105,-.32,.045,.215],[-.120,-.25,.062,.22],[-.140,-.17,.085,.225],[-.155,-.07,.110,.225],[-.162,.08,.120,.22],[-.162,.24,.110,.205],[-.145,.39,.085,.185],[-.125,.47,.040,.15]];
 function seat(S){const n=20,P=[],C=[],I=[],q=new THREE.Color(0x1d2b38),y=new THREE.Color(0xf2b807);
   S.forEach(([z,h,t,w],i)=>{const a=S[Math.max(0,i-1)],b=S[Math.min(S.length-1,i+1)],dz=b[0]-a[0],dh=b[1]-a[1],l=Math.hypot(dz,dh),nz=dh/l,ny=-dz/l;for(let k=0;k<=n;k++){const f=k/n*Math.PI*2,c=Math.cos(f),s=Math.sin(f),e=(v)=>Math.sign(v)*Math.pow(Math.abs(v),.62);P.push(e(c)*w,h-ny*e(s)*t,z-nz*e(s)*t);const m=Math.abs(c)>.97?y:q;C.push(m.r,m.g,m.b)}});
   for(let i=0;i<S.length-1;i++)for(let k=0;k<n;k++){const a=i*(n+1)+k,b=a+n+1;I.push(a,b,a+1,a+1,b,b+1)}
@@ -34,7 +34,7 @@ function seat(S){const n=20,P=[],C=[],I=[],q=new THREE.Color(0x1d2b38),y=new THR
 const HOOK=[.215,.29,-.03]; // the karabiners, in front of the lowest ribs
 const riserTop=(s,r)=>v3(s*.275,.86,[.05,-.03,-.11][r]);
 export class Wing{
-  constructor(){this.root=new THREE.Group();this.body=new THREE.Group();this.top=new THREE.Group();this.root.add(this.top,this.body);this.root.rotation.order='YXZ';this.pull=[0,0];this.ends=[new V3(),new V3()];
+  constructor(){this.root=new THREE.Group();this.body=new THREE.Group();this.top=new THREE.Group();this.root.add(this.top,this.body);this.root.rotation.order='YXZ';this.pull=[0,0];this.up=[new V3(0,1,0),new V3(0,1,0)];this.ends=[new V3(),new V3()];
     const[g,te]=canopy();this.te=te;this.sail=new THREE.Mesh(g,lam({vertexColors:true,side:THREE.DoubleSide},{key:'sail',snow:'0.',fe:'{vec3 vd=normalize(vW-cameraPosition);outgoingLight+=diffuseColor.rgb*uSunCol*(.13+.16*max(0.,vd.y)+.25*pow(max(dot(vd,uSun),0.),3.));}'}));this.sail.castShadow=this.sail.receiveShadow=true;this.sail.frustumCulled=false;
     // lines: from three risers a side up to a fork, then to every fourth rib; the brake lines run from the hands to the trailing edge
     const L=[],a=new V3(),add=(p,q)=>L.push(p.x,p.y,p.z,q.x,q.y,q.z),U=[[.09,.18,.27],[.36,.45,.545],[.635,.727,.82]];
@@ -45,12 +45,13 @@ export class Wing{
     this.risers=new THREE.Mesh(merge(R),dry());this.risers.castShadow=true;this.top.add(this.sail,this.lines,this.risers);
     const H=[],sg=seat(SIT),sd=seat(STAND);sg.morphAttributes={position:[sd.attributes.position],normal:[sd.attributes.normal]};this.shell=new THREE.Mesh(sg,dry());this.shell.castShadow=this.shell.receiveShadow=true;this.shell.frustumCulled=false;this.body.add(this.shell);for(const s of[1,-1]){H.push(strap(v3(s*.205,-.06,-.12),v3(s*HOOK[0],HOOK[1],HOOK[2]),.018,.003,0x20262b),bar(v3(s*HOOK[0],HOOK[1]-.035,HOOK[2]),v3(s*HOOK[0],HOOK[1]+.03,HOOK[2]),.011,0xc3c9cc,8))}
     this.seat=new THREE.Mesh(merge(H.map(g=>{g=g.index?g.toNonIndexed():g;g.deleteAttribute('uv');return g})),dry());this.seat.castShadow=this.seat.receiveShadow=true;this.body.add(this.seat);
-    const K=[bar(v3(-.052,0,0),v3(.052,0,0),.013,0x111417,8),bar(v3(-.052,0,0),v3(0,.075,0),.006,0xe8b80c,6),bar(v3(.052,0,0),v3(0,.075,0),.006,0xe8b80c,6)];this.knob=[0,1].map(()=>{const m=new THREE.Mesh(merge(K),dry());m.castShadow=true;this.top.add(m);return m});this.brakes([0,0],true)}
+    const K=[bar(v3(0,-.062,0),v3(0,.052,0),.012,0x111417,8),bar(v3(0,-.076,0),v3(0,-.058,0),.019,0xe8b80c,10),bar(v3(0,.050,0),v3(0,.085,0),.007,0xe8b80c,6)]; // a stick on the end of the line, in the fist
+    this.knob=[0,1].map(()=>{const m=new THREE.Mesh(merge(K),dry());m.castShadow=true;this.top.add(m);return m});this.brakes([0,0],true)}
   /** where a hand holds its brake handle, in the frame of the wing: up by the riser, or drawn down beside the hip */
-  hold(i,b,o){const s=i?-1:1;return o.set(s*(.285+.08*b),.56-.40*b,.30-.06*b-.10*b*b)}
+  hold(i,b,o){const s=i?-1:1;return o.set(s*(.300+.065*b),.46-.30*b,.30-.06*b-.10*b*b)}
   brakes(b,now){const P=this.sail.geometry.attributes.position,q=this.lines.geometry.attributes.position,d=this.pull;if(!now&&Math.abs(b[0]-d[0])+Math.abs(b[1]-d[1])<.004)return;d[0]=b[0];d[1]=b[1];
     for(const[i,y,s,w]of this.te)P.array[i*3+1]=y-w*d[s]*.42;P.needsUpdate=true;let k=this.brakeAt;const f=new V3(),h=new V3(),t=new V3();
-    this.bt.forEach((T,s)=>{this.hold(s,d[s],h);h.x+=s?-.042:.042;this.knob[s].position.copy(h);h.y+=.075;f.set(0,0,0);for(const e of T)f.add(e.p);f.multiplyScalar(1/T.length).lerp(h,.36);q.setXYZ(k++,h.x,h.y,h.z);q.setXYZ(k++,f.x,f.y,f.z);for(const e of T){t.copy(e.p);t.y-=e.k*d[s]*.42;q.setXYZ(k++,f.x,f.y,f.z);q.setXYZ(k++,t.x,t.y,t.z)}});q.needsUpdate=true}}
+    this.bt.forEach((T,s)=>{this.hold(s,d[s],h);this.knob[s].position.copy(h);f.set(0,0,0);for(const e of T)f.add(e.p);f.multiplyScalar(1/T.length).lerp(h,.36);const u=this.up[s].copy(f).sub(h).normalize();this.knob[s].quaternion.setFromUnitVectors(t.set(0,1,0),u);h.addScaledVector(u,.085);q.setXYZ(k++,h.x,h.y,h.z);q.setXYZ(k++,f.x,f.y,f.z);for(const e of T){t.copy(e.p);t.y-=e.k*d[s]*.42;q.setXYZ(k++,f.x,f.y,f.z);q.setXYZ(k++,t.x,t.y,t.z)}});q.needsUpdate=true}}
 function strap(a,b,w,t,c){const d=new V3().subVectors(b,a),l=d.length(),g=new THREE.BoxGeometry(t*2,l,w*2);g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new V3(0,1,0),d.normalize())).translate((a.x+b.x)/2,(a.y+b.y)/2,(a.z+b.z)/2);return tint(g,c)}
 
 // ---- the meadows: a windsock at each, and at Bodmi the ring to aim for

@@ -47,7 +47,7 @@ export class Wing{
     this.seat=new THREE.Mesh(merge(H.map(g=>{g=g.index?g.toNonIndexed():g;g.deleteAttribute('uv');return g})),dry());this.seat.castShadow=this.seat.receiveShadow=true;this.body.add(this.seat);
     const K=[bar(v3(-.052,0,0),v3(.052,0,0),.013,0x111417,8),bar(v3(-.052,0,0),v3(0,.075,0),.006,0xe8b80c,6),bar(v3(.052,0,0),v3(0,.075,0),.006,0xe8b80c,6)];this.knob=[0,1].map(()=>{const m=new THREE.Mesh(merge(K),dry());m.castShadow=true;this.top.add(m);return m});this.brakes([0,0],true)}
   /** where a hand holds its brake handle, in the frame of the wing: up by the riser, or drawn down beside the hip */
-  hold(i,b,o){const s=i?-1:1;return o.set(s*(.285+.08*b),.80-.52*b,.30-.06*b-.10*b*b)}
+  hold(i,b,o){const s=i?-1:1;return o.set(s*(.285+.08*b),.56-.40*b,.30-.06*b-.10*b*b)}
   brakes(b,now){const P=this.sail.geometry.attributes.position,q=this.lines.geometry.attributes.position,d=this.pull;if(!now&&Math.abs(b[0]-d[0])+Math.abs(b[1]-d[1])<.004)return;d[0]=b[0];d[1]=b[1];
     for(const[i,y,s,w]of this.te)P.array[i*3+1]=y-w*d[s]*.42;P.needsUpdate=true;let k=this.brakeAt;const f=new V3(),h=new V3(),t=new V3();
     this.bt.forEach((T,s)=>{this.hold(s,d[s],h);h.x+=s?-.042:.042;this.knob[s].position.copy(h);h.y+=.075;f.set(0,0,0);for(const e of T)f.add(e.p);f.multiplyScalar(1/T.length).lerp(h,.36);q.setXYZ(k++,h.x,h.y,h.z);q.setXYZ(k++,f.x,f.y,f.z);for(const e of T){t.copy(e.p);t.y-=e.k*d[s]*.42;q.setXYZ(k++,f.x,f.y,f.z);q.setXYZ(k++,t.x,t.y,t.z)}});q.needsUpdate=true}}
@@ -107,5 +107,5 @@ export function fly(f,c,dt,auto){let say='';f.t+=dt;const gnd=height(f.x,f.z);
   f.x+=Math.sin(f.h)*f.v*dt;f.z+=Math.cos(f.h)*f.v*dt;if(f.k===1||f.k===3)f.y=f.k===1?height(f.x,f.z)+FOOT:f.y;
   f.pit=damp(f.pit||0,clamp(-dv*.055+(c.fast&&f.k===2?.05:0),-.38,.3),2.6,dt);return say}
 /** how far the wing tips over when it comes down: its nose finds the meadow ahead */
-export const lay=f=>Math.PI/2+Math.atan2(FOOT+.02-(height(f.x+Math.sin(f.h)*7.2,f.z+Math.cos(f.h)*7.2)-height(f.x,f.z)),7.2);
+export const lay=(f,low=0)=>Math.PI/2+Math.atan2(FOOT-low+.02-(height(f.x+Math.sin(f.h)*7.2,f.z+Math.cos(f.h)*7.2)-height(f.x,f.z)),7.2);
 export const target=f=>Math.hypot(f.x-DOWN[0],f.z-DOWN[1]);

@@ -66,7 +66,7 @@ function even(G){const o={n:G.n},H=G.n/2;for(const w of['walk','run']){const A=G
   const f=Math.min(...B.ank_l.map(v=>v[1]),...B.ank_r.map(v=>v[1]));for(const k of['hip','ank_l','ank_r'])B[k]=B[k].map(v=>[v[0],v[1]-f,v[2]])}return o}
 export class Rider{
   constructor(model=MODELS.hiker){this.root=new THREE.Group();this.in=new THREE.Group();this.root.add(this.in);this.in.add(model);this.root.updateMatrixWorld(true);this.b={};this.rest={};const g=model;g.traverse(o=>{if(o.isBone)this.b[o.name]=o;if(o.isSkinnedMesh)o.frustumCulled=false});
-    for(const n of['helmet','hair','pack','straps'])this[n]=g.getObjectByName(n)??new THREE.Object3D(); // the other travellers (folk.js) have neither helmet nor gloves
+    for(const n of['helmet','cap','hair','pack','straps'])this[n]=g.getObjectByName(n)??new THREE.Object3D(); // the other travellers (folk.js) have neither helmet nor cap
     g.traverse(o=>{if(o.isMesh&&o.material.name==='glove')this.glove=o;if(o.isMesh&&o.material.name==='skin')this.skin=o.material});this.gloveM=this.glove?.material;
     for(const[k,o]of Object.entries(this.b))this.rest[k]={q:o.quaternion.clone(),p:o.getWorldPosition(new V3()),w:o.getWorldQuaternion(new THREE.Quaternion()),pw:o.parent.getWorldQuaternion(new THREE.Quaternion())};
     const R=this.rest;this.hip=R.pelvis.p.clone();this.side=['l','r'].map((s,i)=>{const p=k=>R[k+'_'+s].p,f=p('middle_01').clone().sub(p('hand')),l=p('index_01').clone().sub(p('pinky_01'));return{s:i?-1:1,k:s,hand0:basis(f,l),shoulder:p('upperarm').clone()}});
@@ -76,10 +76,10 @@ export class Rider{
       for(const[f,k,z]of[['index',.95,.30],['middle',1,.38],['ring',.9,.46],['pinky',.85,.54]]){const d=flat(p(f+'_02').clone().sub(p(f+'_01'))),an=Math.atan2(new V3().crossVectors(d,md).dot(pn),d.dot(md));this.close[f+'_01_'+S.k]=[pn.clone(),an*k];for(let i=1;i<4;i++)this.loose[`${f}_0${i}_${S.k}`]=[kn.clone(),e*z*[.75,1.1,.7][i-1]]}
       this.loose['thumb_01_'+S.k]=[fw.clone(),sg(fw,th)*.38];this.loose['thumb_02_'+S.k]=[kn.clone(),e*.22];this.loose['thumb_03_'+S.k]=[kn.clone(),e*.18];
       for(const f of['index','middle','ring','pinky'])for(let i=1;i<4;i++)this.curl[`${f}_0${i}_${S.k}`]=[kn.clone(),e*[1.05,1.15,.7][i-1]];this.curl['thumb_01_'+S.k]=[fw.clone(),sg(fw,th)*.45];this.curl['thumb_02_'+S.k]=[kn.clone(),e*.3]}
-    this.o={};this.pose('stand')}
+    const d=(a,b)=>R[a].p.distanceTo(R[b].p);this.build={leg:d('thigh_l','calf_l')+d('calf_l','foot_l'),arm:d('upperarm_l','lowerarm_l')+d('lowerarm_l','hand_l')};this.o={};this.pose('stand')}
   /** arms alone, over whatever the body is doing */
   reach(H){const rq=this.rq;this.side.forEach((S,i)=>{const h=H[i];this.limb('upperarm_'+S.k,'lowerarm_'+S.k,'hand_'+S.k,h.p,h.pole.clone().applyQuaternion(rq));this.orient(this.b['hand_'+S.k],rq.clone().multiply(basis(h.f,h.l)).multiply(S.hand0.clone().invert()).multiply(this.rest['hand_'+S.k].w))})}
-  gear(h){this.helmet.visible=h;if(this.glove)this.glove.material=h?this.gloveM:this.skin}
+  gear(h){this.helmet.visible=h;this.cap.visible=!h;if(this.glove)this.glove.material=h?this.gloveM:this.skin}
   pose(n){this.kind=n;this.pack.visible=n==='stand'||n==='bike';this.straps.visible=this.pack.visible||n==='para'}
   /** turn a bone about an axis given in the rest pose of the body; carries its parents' motion */
   bend(k,ax,an){const r=this.rest[k];q.setFromAxisAngle(ax,an);q2.copy(r.pw).invert();this.b[k].quaternion.premultiply(q3.copy(q2).multiply(q).multiply(r.pw))}
@@ -105,6 +105,10 @@ export class Rider{
     if(k<1){for(const n in B)B[n].quaternion.slerpQuaternions(this.save[n],q4.copy(B[n].quaternion),k);this.in.position.lerpVectors(this.sp,v0.copy(this.in.position),k)}}
   aim(o,from,to){q.setFromUnitVectors(from.normalize(),to.normalize());o.parent.getWorldQuaternion(q2);q3.copy(q2).invert().multiply(q).multiply(q2);o.quaternion.premultiply(q3)}
   orient(o,w){o.parent.getWorldQuaternion(q2);o.quaternion.copy(q2.invert().multiply(w));o.updateWorldMatrix(false,true)}
+  /** the machines are made for a grown-up: the body moves, by as little as it can, until every foot and hand reaches the place meant for it */
+  fit(o){const p=k=>this.rest[k].p,r=this.build,h=v0.set(...o.hip),lean=q5.setFromAxisAngle(X,o.pitch||0);
+    for(let n=0;n<12;n++)for(const[T,k,L]of[[o.foot,'thigh_',r.leg*.985],[o.hand,'upperarm_',r.arm*.97]])this.side.forEach((S,i)=>{if(!T?.[i])return;v1.copy(p(k+S.k)).sub(this.hip);if(k==='upperarm_')v1.applyQuaternion(lean);v1.add(h);this.root.worldToLocal(v2.copy(T[i].p)).sub(v1);const d=v2.length();if(d>L)h.addScaledVector(v2,(d-L)/d)});
+    o.hip[0]=h.x;o.hip[1]=h.y;o.hip[2]=h.z}
   /** o: hip [x,y,z] in root space, pitch, roll, twist, look, nod; hands/feet: {p:world point, ...} */
   apply(o){const R=this.rest;for(const k in this.b)this.b[k].quaternion.copy(R[k].q);this.in.position.set(o.hip[0]-this.hip.x,o.hip[1]-this.hip.y,o.hip[2]-this.hip.z);
     this.in.position.y+=0;this.bend('pelvis',X,(o.pitch||0)*.45);for(const k of['spine_01','spine_02','spine_03'])this.bend(k,X,(o.pitch||0)*.183+(o.arch||0)/3);

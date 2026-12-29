@@ -32,7 +32,7 @@
 - `web/js/revive.js`: 다른 앱을 쓰는 동안 브라우저가 그래픽 메모리를 회수하면, 화면으로 돌아왔을 때 다시 불러와 같은 자리에서 일시정지 상태로 잇는다 (`tests/revive.cjs`)
 - `tools/setts.sh`: 인도와 광장 가장자리의 화강암 포석(`data/t_setts.webp`, 54 KB). 사진이 아니라 [Matsynth](https://github.com/xirtus/Matsynth)(MPL-2.0)로 생성
 - `tools/mainstreet.py`: Dorfstrasse 중심선(`STREET`과 같은 목록). `pave.py`가 중심선까지의 거리를 `pave.png` 초록 채널에 넣고, 셰이더가 끊김 없는 차도와 경계석을 그림. `tests/street.cjs`가 도로가 끊긴 곳과 차도에 놓인 물건을 검사
-- `tools/vehicles.py`, `cable.py`, `human.py` (공용 `bl.py`): Blender 5.3으로 카트·트로티바이크·곤돌라·철탑·역·플라이어·사람을 만들어 GLB로 내보내기. `gltfpack -kn -km` (곤돌라·철탑·역은 `-kv -noq` 추가, `summit.py`도 `-kn -km`)로 압축해 `web/models`에 둠
+- `tools/vehicles.py`, `cable.py` (공용 `bl.py`): Blender 5.3으로 카트·트로티바이크·곤돌라·철탑·역·플라이어를 만들어 GLB로 내보내기. `gltfpack -kn -km` (곤돌라·철탑·역은 `-kv -noq` 추가, `summit.py`도 `-kn -km`)로 압축해 `web/models`에 둠
 - `tools/cliff.py`: 클리프 워크 노선과 암벽을 swissTLM3D 선형과 0.5 m 표면 모델에서 생성 (`data/cliff.json`). `tools/gait.py`: CMU 모션 캡처(07_01, 35_22)를 걷기·달리기 데이터로 변환 (`data/gait.json`)
 - `tools/summit.py`: 피르스트 정상 건물 (`models/summit.json`). 지붕과 벽은 swissBUILDINGS3D 3.0 실측 폴리곤, 테라스와 파라솔 위치는 10 cm 항공사진, 외장은 사진 참고. 곤돌라 역 외장은 추정. 원자료 `RAW/summit.pkl`, `RAW/dtm05/`(swissALTI3D 0.5 m)
 - `tools/pack.py`: GLB를 JSON으로 감싸기 (공개 링크 방문자는 `.glb`를 받지 못함)
@@ -61,9 +61,10 @@
 ### 색감·사람·바퀴 다듬기
 - 대기와 먼 바위는 회색에 가깝게(`haze`, 지형 셰이더의 `ro`), 구름은 위쪽 반구만 그리는 파노라마(`Sky`)로 더 선명하게 그림
 - `tools/verge.py RAW web/data`: 항공사진에서 길가의 하얗게 뜬 자갈을 주변 풀 색으로 바꿈. 길가의 키 큰 풀은 `nature.py`의 `verge`
-- `tools/human.py`: 옷 주름을 노멀맵으로 굽고 배낭·헬멧·장갑을 만듦
+- `tools/hiker.py`, `hiker_shape.py`: 장난감 같은 주인공. 몸·옷·머리·배낭·헬멧을 거리 함수로 빚어 면을 줄이고, 색과 음영과 주름을 텍스처 한 장에 구움 (`pip install bpy scikit-image scipy`)
+- 주인공은 어른보다 팔다리가 짧아서, `models.js`의 `fit()`이 손과 발이 손잡이와 발판에 닿을 때까지 엉덩이를 옮김. 검사: `node tests/fit.cjs rider` (mm)
 - 카트와 트로티바이크는 `settle()`이 바퀴마다 화면에 그려지는 땅(`ground`)에 맞춰 세움. 검사: `node tests/wheels.cjs` (mm, 음수면 파묻힘)
-- 배낭끈(`straps`)은 재킷 표면에 얹고 재킷과 같은 뼈 가중치를 써서 몸과 함께 휨. 배낭 등판은 재킷 모양에 맞춘 패드로 빈틈을 채움
+- 배낭끈(`ribbon`)은 재킷 표면을 따라가는 납작한 띠이고 재킷과 같은 뼈 가중치를 써서 몸과 함께 휨. 배낭 등판은 재킷 모양에 맞춘 패드(`pad`)로 빈틈을 채움
 - 일시정지 중에도 화면을 밀어 둘러보고 확대할 수 있음. 검사: `node tests/pause.cjs`
 - 되감기(`rewind.js`): 카트와 트로티바이크에서 버튼이나 Z 키를 누르는 동안 지나온 길을 거꾸로 감음. 주행을 초당 30번 기록(`Tape`)하고, 누르는 동안만 화면에 비디오테이프 효과(`Vhs`)를 입힘. 주행 시간은 되돌리지 않음. 검사: `node tests/rewind.cjs bike|cart`
 

@@ -1,4 +1,5 @@
 // World data + shared shading: heights, terrain (CDLOD), atmosphere, terrain shadows.
+import {breath} from './breath.js';
 import * as THREE from 'three';
 export const V3=THREE.Vector3;
 export const CORE={x:-2000,z:-3000,w:1601,h:2401,s:2.5}, MID={x:-11000,z:-5980,w:2049,h:2049,s:10};
@@ -26,14 +27,14 @@ async function png(url,onBytes){
     if(t==='IHDR'){w=dv.getUint32(p+8);h=dv.getUint32(p+12)}else if(t==='IDAT')idat.push(b.subarray(p+8,p+8+n));p+=n+12}
   const raw=new Uint8Array(await new Response(new Blob(idat).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
   const L=w*3,o=new Uint8Array(L*h);
-  for(let y=0,i=0;y<h;y++){const f=raw[i++],c=y*L,u=c-L;
+  for(let y=0,i=0;y<h;y++){if(!(y&15))await breath();const f=raw[i++],c=y*L,u=c-L;
     for(let x=0;x<L;x++){const v=raw[i++],a=x>2?o[c+x-3]:0,q=y?o[u+x]:0;let e=0;
       if(f===1)e=a;else if(f===2)e=q;else if(f===3)e=(a+q)>>1;else if(f===4){const d=y&&x>2?o[u+x-3]:0,k=a+q-d,A=Math.abs(k-a),B=Math.abs(k-q),C=Math.abs(k-d);e=A<=B&&A<=C?a:B<=C?q:d}
       o[c+x]=v+e}}
   return{w,h,d:o}}
 async function heights(name,m,cb){
   const {w,h,d}=await png('data/'+name+'.png',cb),H=new Float32Array(w*h),row=new Int32Array(w),M=m.sc>99?0xffffff:0xffff;
-  for(let y=0,i=0;y<h;y++){let left=0;for(let x=0;x<w;x++,i++){let z=d[i*3+2]<<16|d[i*3]<<8|d[i*3+1],e;
+  for(let y=0,i=0;y<h;y++){if(!(y&31))await breath();let left=0;for(let x=0;x<w;x++,i++){let z=d[i*3+2]<<16|d[i*3]<<8|d[i*3+1],e;
       if(!i)e=z;else e=z&1?-((z+1)>>1):z>>1;
       // e = second difference; du = du(row above)+e ; u = u(left)+du
       row[x]+=e;left+=row[x];H[i]=(left&M)/m.sc+m.off}}
@@ -70,21 +71,22 @@ export const land=(x,z,k)=>{if(!inValley(x,z))return -4;if(k<3)return(W.land.a[(
 export const UNDER=[[-1611.6,2063.4,1030.5],[-1606.2,2067.1,1030.1],[-1601.7,2071.9,1029.5],[-1598.3,2076.9,1029],[-1594.9,2084.4,1028.2],[-1594,2088,1027.9],[-1594.3,2092.2,1027.5],[-1595.6,2099.6,1026.7],[-1597,2104.7,1026.1],[-1599.6,2111.5,1025.4]];
 /** height of that road beside (x,z) and how far away its middle is, or null */
 export function underY(x,z){let b=99,y=0;for(let i=1;i<UNDER.length;i++){const[p,q]=[UNDER[i-1],UNDER[i]],dx=q[0]-p[0],dz=q[1]-p[1],t=Math.max(0,Math.min(1,((x-p[0])*dx+(z-p[1])*dz)/(dx*dx+dz*dz))),d=Math.hypot(x-p[0]-dx*t,z-p[1]-dz*t);if(d<b){b=d;y=p[2]+(q[2]-p[2])*t}}return b<12?[y,b]:null}
-function layFloor(F){const L=W.rail,n=L.n,nx=L.nx=new Float32Array(n),nz=L.nz=new Float32Array(n);
+async function layFloor(F){const L=W.rail,n=L.n,nx=L.nx=new Float32Array(n),nz=L.nz=new Float32Array(n);
   for(let i=0;i<n;i++){const a=Math.max(0,i-2),b=Math.min(n-1,i+2),dx=L.x[b]-L.x[a],dz=L.z[b]-L.z[a],l=Math.hypot(dx,dz);nx[i]=-dz/l;nz[i]=dx/l} // to the right, seen towards Grindelwald
   // the mesh as tools/plan.py wrote it: points by squares of 128 m, then triangles
   const D=F.d,head=new Uint32Array(D.slice(0,1664).buffer),nv=head[0],nt=head[1],P=new Float32Array(nv*3),T=new Uint32Array(nt*3),first=new Uint32Array(208);let o=1664,k=0;const at=(b,i)=>{let v=0;for(let q=0;q<b;q++)v+=D[o+q*(b===2?nv:nt)+i]*2**(8*q);return v};
   for(let c=0;c<3;c++){k=0;for(let q=0;q<207;q++)for(let m=head[2+q];m--;k++)P[k*3+[0,2,1][c]]=c<2?at(2,k)/100+(c?RB.z+(q/23|0)*128:RB.x+q%23*128):at(2,k)/50+900;o+=nv*2}
   {const a=o,b=o+nt*3,c=o+nt*6;let p=0;for(let i=0;i<nt;i++){o=a;const d=at(3,i);p+=d&1?-(d+1)/2:d/2;o=b;const u=at(3,i);o=c;const v=at(3,i);T[i*3]=p;T[i*3+1]=p+u;T[i*3+2]=p+v}}for(let q=0;q<207;q++)first[q+1]=first[q]+head[209+q];
+  await breath();
   // along its edge it takes the height of the terrain around it
   const edge=(x,z)=>Math.min(x-RB.x,RB.x+RB.w*2-2-x,z-RB.z,RB.z+RB.h*2-2-z);for(let i=0;i<nv;i++){const x=P[i*3],z=P[i*3+2],e=edge(x,z);if(e<30){const t=Math.max(0,e-2)/28,f=t*t*(3-2*t);P[i*3+1]=height(x,z)*(1-f)+P[i*3+1]*f}}
   // which triangles touch each square of 4 m
-  const w=RB.w/2|0,h=RB.h/2|0,cell=new Uint32Array(w*h+1),over=f=>{for(let t=0;t<nt;t++){const a=T[t*3]*3,b=T[t*3+1]*3,c=T[t*3+2]*3,x0=Math.min(P[a],P[b],P[c]),x1=Math.max(P[a],P[b],P[c]),z0=Math.min(P[a+2],P[b+2],P[c+2]),z1=Math.max(P[a+2],P[b+2],P[c+2]);const I=Math.min(w-1,x1-RB.x>>2),J=Math.min(h-1,z1-RB.z>>2);
+  const w=RB.w/2|0,h=RB.h/2|0,cell=new Uint32Array(w*h+1),over=async f=>{for(let t=0;t<nt;t++){if(!(t&2047))await breath();const a=T[t*3]*3,b=T[t*3+1]*3,c=T[t*3+2]*3,x0=Math.min(P[a],P[b],P[c]),x1=Math.max(P[a],P[b],P[c]),z0=Math.min(P[a+2],P[b+2],P[c+2]),z1=Math.max(P[a+2],P[b+2],P[c+2]);const I=Math.min(w-1,x1-RB.x>>2),J=Math.min(h-1,z1-RB.z>>2);
       const ax=P[a],az=P[a+2],bx=P[b],bz=P[b+2],cx=P[c],cz=P[c+2],out=(px,pz,qx,qz,X,Z)=>{const nx=pz-qz,nz=qx-px,d=(X-px)*nx+(Z-pz)*nz,r=2.01*(Math.abs(nx)+Math.abs(nz));return[d-r,d+r]};
       for(let j=z0-RB.z>>2;j<=J;j++)for(let i=x0-RB.x>>2;i<=I;i++){if(I>(x0-RB.x>>2)&&J>(z0-RB.z>>2)){const X=RB.x+i*4+2,Z=RB.z+j*4+2,s=(bx-ax)*(cz-az)-(cx-ax)*(bz-az)>0?1:-1;let ok=true;for(const[p,q,r,u]of[[ax,az,bx,bz],[bx,bz,cx,cz],[cx,cz,ax,az]]){const m=out(p,q,r,u,X,Z);if(s>0?m[1]<0:m[0]>0){ok=false;break}}if(!ok)continue}f(j*w+i,t)}}};
-  over(q=>cell[q+1]++);for(let q=0;q<w*h;q++)cell[q+1]+=cell[q];const list=new Uint32Array(cell[w*h]),fill=cell.slice();over((q,t)=>{list[fill[q]++]=t});W.floor={P,T,first,cell,list,w};
-  const drop=(A,g)=>{for(let j=Math.max(0,Math.ceil((RB.z-g.z)/g.s));j<g.h&&g.z+j*g.s<RB.z+RB.h*2-2;j++)for(let i=Math.max(0,Math.ceil((RB.x-g.x)/g.s));i<g.w&&g.x+i*g.s<RB.x+RB.w*2-2;i++){const x=g.x+i*g.s,z=g.z+j*g.s,e=edge(x,z);if(e<=2)continue;const k=Math.min(1,(e-2)/8),q=j*g.w+i,f=floorAt(x,z);A[q]=A[q]*(1-k)+Math.min(A[q],f-3-Math.min(4,e*.04))*k}};
-  drop(W.mid,MID);drop(W.core,CORE)}
+  await over(q=>cell[q+1]++);for(let q=0;q<w*h;q++)cell[q+1]+=cell[q];const list=new Uint32Array(cell[w*h]),fill=cell.slice();await over((q,t)=>{list[fill[q]++]=t});W.floor={P,T,first,cell,list,w};
+  const drop=async(A,g)=>{for(let j=Math.max(0,Math.ceil((RB.z-g.z)/g.s));j<g.h&&g.z+j*g.s<RB.z+RB.h*2-2;j++){if(!(j&7))await breath();for(let i=Math.max(0,Math.ceil((RB.x-g.x)/g.s));i<g.w&&g.x+i*g.s<RB.x+RB.w*2-2;i++){const x=g.x+i*g.s,z=g.z+j*g.s,e=edge(x,z);if(e<=2)continue;const k=Math.min(1,(e-2)/8),q=j*g.w+i,f=floorAt(x,z);A[q]=A[q]*(1-k)+Math.min(A[q],f-3-Math.min(4,e*.04))*k}}};
+  await drop(W.mid,MID);await drop(W.core,CORE)}
 async function landMap(u,cb){const r=await fetch(u);if(!r.ok)throw new Error(u);const b=await r.blob();cb(b.size);const im=await createImageBitmap(b),c=document.createElement('canvas');c.width=im.width;c.height=im.height;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(im,0,0);const d=new Uint8Array(g.getImageData(0,0,c.width,c.height).data.buffer),t=new THREE.DataTexture(d,c.width,c.height);im.close();t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=Math.min(TUNE.aniso,8);t.needsUpdate=true;return t}
 /** nearest point of the railway: [metres along it, metres beside it], or null when further than 60 m */
 export function railAt(x,z){const L=W.rail;if(!L||x<RB.x||x>-1200||z<RB.z||z>RB.z+RB.h*2)return null;let b=3600,k=-1;for(let i=0;i<L.n;i+=8){const d=(L.x[i]-x)**2+(L.z[i]-z)**2;if(d<b+3000&&d<b){b=d;k=i}}if(k<0)return null;for(let i=Math.max(0,k-9);i<=Math.min(L.n-1,k+9);i++){const d=(L.x[i]-x)**2+(L.z[i]-z)**2;if(d<b){b=d;k=i}}return[k,(x-L.x[k])*L.nx[k]+(z-L.z[k])*L.nz[k]]}
@@ -106,7 +108,7 @@ async function photoArray(R,urls,size,cb){ // orthophoto tiles -> one texture ar
   const a=new THREE.DataArrayTexture(null,size,size,urls.length);a.colorSpace=THREE.SRGBColorSpace;a.magFilter=THREE.LinearFilter;a.minFilter=THREE.LinearMipmapLinearFilter;a.generateMipmaps=true;a.anisotropy=Math.min(TUNE.aniso,8);a.needsUpdate=true;
   R.initTexture(a);let left=urls.length;
   await Promise.all(urls.map(async(u,i)=>{const r=await fetch(u);if(!r.ok)throw new Error(u);const b=await r.blob();cb&&cb(b.size);
-    const im=await createImageBitmap(b,{resizeWidth:size,resizeHeight:size,resizeQuality:'high'});
+    const im=await createImageBitmap(b,{resizeWidth:size,resizeHeight:size,resizeQuality:'high'});await breath(0); // one picture at a time to the graphics card
     if(urls.length===4){const c=W.photoM??=Object.assign(document.createElement('canvas'),{width:1024,height:1024});c.getContext('2d').drawImage(im,i%2*512,(i>>1)*512,512,512)}
     if(urls.length===9){const c=W.photoW??=Object.assign(document.createElement('canvas'),{width:1536,height:1536});c.getContext('2d').drawImage(im,i%3*512,(i/3|0)*512,512,512)}
     if(urls.length===6){if(i===5)(W.photoL=Object.assign(document.createElement('canvas'),{width:1024,height:1024})).getContext('2d').drawImage(im,0,0,1024,1024);else{const c=W.photoN??=Object.assign(document.createElement('canvas'),{width:1536,height:1024});c.getContext('2d').drawImage(im,i%3*512,(i/3|0)*512,512,512)}}
@@ -123,27 +125,29 @@ export async function load(R,Q,prog){
   const dim=Q.photo,cu=[],mu=[];for(let j=0;j<6;j++)for(let i=0;i<4;i++)cu.push(`data/c${i}_${j}.webp`);for(let j=0;j<2;j++)for(let i=0;i<2;i++)mu.push(`data/m${i}_${j}.webp`);
   const [core,mid,far,,mask,pave,trees,cc,mc,lh,lm,nc,near,wc,fh,fa,fb,fc]=await Promise.all([heights('core',J.core,cb),heights('mid',J.mid,cb),heights('far',J.far,cb),heights('ring',{off:0,sc:8},cb).then(h=>{W.ring=h}),png('data/mask.png',cb),png('data/pave.png',cb),png('data/trees.png',cb),
     photoArray(R,cu,dim,cb),photoArray(R,mu,Q.photoM,cb),heights('lake',la.h,cb),png('data/lakem.png',cb),photoArray(R,['n0','n1','n2','n3','n4','c_lake'].map(n=>`data/${n}.webp`),Q.photoN,cb),heights('near',{off:1000,sc:20},cb),photoArray(R,Array.from({length:9},(_,i)=>`data/w${i}.webp`),Q.photoW,cb),png('data/valley.png',cb),landMap('data/valley_a.webp',cb),landMap('data/valley_b.webp',cb),tex('data/valley_c.webp',1,false)]);U.uWideC.value=wc;
-  W.near=near;U.uNearH.value=ftex(near,1921,1281);U.uNearN.value=normals(near,NEAR);U.uNearC.value=nc;lakes(lh,lm);
-  for(const[i,j,h]of cl.post)core[j*CORE.w+i]=h; // the rock face mesh stands in front of these
+  await breath();W.near=near;U.uNearH.value=ftex(near,1921,1281);U.uNearN.value=normals(near,NEAR);U.uNearC.value=nc;lakes(lh,lm);
+  await breath();for(const[i,j,h]of cl.post)core[j*CORE.w+i]=h; // the rock face mesh stands in front of these
   for(let j=452;j<459;j++)for(let i=808;i<814;i++)if(Math.hypot(i*2.5-2026.8,j*2.5-1138.4)<5.6){const k=j*CORE.w+i;core[k]=Math.min(core[k],2182.8)} // under the concrete of the First View platform
   for(let j=453;j<=457;j++)for(let i=809;i<=813;i++)core[j*CORE.w+i]-=.5; // and under its finer rock
   // inside the station on First the ground lies under its floor: the survey runs up the slope through the back of the hall
   for(let j=460;j<500;j++)for(let i=820;i<850;i++){const x=-2000+i*2.5-84.9,z=-3000+j*2.5+1810.1,e=x*.9856+z*.1689,s=-x*.1689+z*.9856;if(e>-10.2&&e<8.8&&s>-9.3&&s<10.4)core[j*1601+i]=Math.min(core[j*1601+i],2165.4)}
-  W.core=core;W.mid=mid;W.far=far;W.treesPng=trees;W.land={a:fa.image.data,b:fb.image.data};U.uLandA.value=fa;U.uLandB.value=fb;U.uLandC.value=fc;layFloor(fh);
+  W.core=core;W.mid=mid;W.far=far;W.treesPng=trees;W.land={a:fa.image.data,b:fb.image.data};U.uLandA.value=fa;U.uLandB.value=fb;U.uLandC.value=fc;await breath();await layFloor(fh);await breath();
   const m=new Uint8Array(mask.w*mask.h*4);for(let i=0,n=mask.w*mask.h;i<n;i++){m[i*4]=mask.d[i*3];m[i*4+1]=mask.d[i*3+1];m[i*4+2]=mask.d[i*3+2];m[i*4+3]=255}W.mask=m;
   {const w=W.world?.routes?.walk??W.routes?.walk;if(!w)console.error('walk route missing');else for(let q=-9;q<11;q++){const p=q<0?[w.x[0]+(w.x[0]-w.x[1])*-q,w.z[0]+(w.z[0]-w.z[1])*-q]:[w.x[q],w.z[q]];const ci=Math.round((p[0]+2000)/2.5),cj=Math.round((p.at(-1)+3000)/2.5);for(let j=cj-3;j<=cj+3;j++)for(let i=ci-3;i<=ci+3;i++){const k=(j*1601+i)*4;m[k]=Math.min(m[k],16*(.6+Math.hypot(i*2.5-2000-p[0],j*2.5-3000-p.at(-1))))}}} // no grass on the footpath to the cliff
+  await breath();
   // gravel lane round the First Glider's lower station, traced on the 10 cm aerial photo (the road data leave it out)
   {const L=[[855,-1625],[866,-1616],[873,-1610],[880,-1604.5],[889,-1602.5],[895,-1606],[895.5,-1612],[902,-1618.5],[912,-1622.5]],put=(ax,az,bx,bz,w)=>{const dx=bx-ax,dz=bz-az,l=dx*dx+dz*dz;for(let j=Math.floor((Math.min(az,bz)+2988)/2.5);j<=(Math.max(az,bz)+3012)/2.5;j++)for(let i=Math.floor((Math.min(ax,bx)+1988)/2.5);i<=(Math.max(ax,bx)+2012)/2.5;i++){const x=i*2.5-2000-ax,z=j*2.5-3000-az,t=Math.min(1,Math.max(0,(x*dx+z*dz)/l)),d=Math.max(0,Math.hypot(x-dx*t,z-dz*t)-w),k=(j*1601+i)*4;if(d<3)W.lane.push(j*1601+i);m[k+1]=Math.min(m[k+1],16*d)}};W.lane=[];for(let q=0;q+1<L.length;q++)put(...L[q],...L[q+1],.6);put(890.5,-1616,897,-1612.5,1.6);
     // the paved footpaths between the restaurant and the First View platform, traced on the same photo
     for(const F of[[[31,-1859.3],[35.2,-1855.8],[41.2,-1849.8],[45,-1844.8],[49.6,-1839.2],[53.7,-1835],[56,-1829.6],[56.7,-1823.3],[56.9,-1815],[55.6,-1802.5],[48.7,-1795],[46.2,-1785]],[[55.6,-1802.5],[65,-1802.8]],[[48.5,-1845.8],[48.4,-1855.8],[49.6,-1865.4],[54.5,-1870.8]],[[30.6,-1862.6],[33.5,-1861.4],[35.2,-1855.8]],[[35.8,-1858],[42.9,-1863.3],[50.8,-1867.9]]])for(let q=0;q+1<F.length;q++)put(...F[q],...F[q+1],.25);
     const C=J.routes.cart;for(let q=0;q<17;q++)put(C.x[q],C.z[q],C.x[q+1],C.z[q+1],5.2-q*.16)} // and the yard where the carts are handed out
   // alpha = signed offset from the road's centre line: unlike the plain distance it is linear across the road, so wheel tracks stay clean lines between the 2.5 m texels
-  {const best=new Float32Array(mask.w*mask.h).fill(8),w=mask.w;for(const n of['cart','bike']){const P=J.routes[n];for(let q=0;q+1<P.x.length;q++){const ax=P.x[q],az=P.z[q],dx=P.x[q+1]-ax,dz=P.z[q+1]-az,L=Math.hypot(dx,dz);if(!L)continue;
+  await breath();{const best=new Float32Array(mask.w*mask.h).fill(8),w=mask.w;for(const n of['cart','bike']){const P=J.routes[n];for(let q=0;q+1<P.x.length;q++){const ax=P.x[q],az=P.z[q],dx=P.x[q+1]-ax,dz=P.z[q+1]-az,L=Math.hypot(dx,dz);if(!L)continue;
     const i0=Math.ceil((Math.min(ax,ax+dx)+1992)/2.5),i1=Math.floor((Math.max(ax,ax+dx)+2008)/2.5),j0=Math.ceil((Math.min(az,az+dz)+2992)/2.5),j1=Math.floor((Math.max(az,az+dz)+3008)/2.5);
     for(let j=Math.max(0,j0);j<=Math.min(mask.h-1,j1);j++)for(let i=Math.max(0,i0);i<=Math.min(w-1,i1);i++){const px=i*2.5-2000-ax,pz=j*2.5-3000-az,t=Math.min(1,Math.max(0,(px*dx+pz*dz)/L/L)),d=Math.hypot(px-dx*t,pz-dz*t)*(P.ex?1.92/(1.92+P.ex[q]):1),k=j*w+i;
       if(d<best[k]){best[k]=d;m[k*4+3]=Math.max(0,Math.min(255,Math.round(128+(dx*pz-dz*px>0?d:-d)*15.8)))}}}}}
-  W.maskG=m.slice();const mt=W.maskT=new THREE.DataTexture(W.maskG,mask.w,mask.h);mt.magFilter=THREE.LinearFilter;mt.minFilter=THREE.LinearMipmapLinearFilter;mt.generateMipmaps=true;mt.needsUpdate=true;
-  U.uMask.value=mt;{const n=pave.w*pave.h,d=new Uint8Array(n),rg=new Uint8Array(n*2);for(let i=0;i<n;i++)d[i]=pave.d[i*3];for(const k of W.lane)d[k]=0;for(let i=0;i<n;i++){rg[i*2]=d[i];rg[i*2+1]=pave.d[i*3+1]}W.pave=d;W.street=(x,z)=>(rg[(Math.round((z+3000)/2.5)*pave.w+Math.round((x+2000)/2.5))*2+1])/16;const pt=new THREE.DataTexture(rg,pave.w,pave.h,THREE.RGFormat);pt.unpackAlignment=1;pt.magFilter=THREE.LinearFilter;pt.minFilter=THREE.LinearMipmapLinearFilter;pt.generateMipmaps=true;pt.needsUpdate=true;U.uPave.value=pt}U.uCoreH.value=ftex(core,1601,2401);U.uMidH.value=ftex(mid,2049,2049);U.uCoreN.value=normals(core,CORE);U.uMidN.value=normals(mid,MID);U.uCoreC.value=cc;U.uMidC.value=mc;
+  await breath();W.maskG=m.slice();const mt=W.maskT=new THREE.DataTexture(W.maskG,mask.w,mask.h);mt.magFilter=THREE.LinearFilter;mt.minFilter=THREE.LinearMipmapLinearFilter;mt.generateMipmaps=true;mt.needsUpdate=true;
+  U.uMask.value=mt;{const n=pave.w*pave.h,d=new Uint8Array(n),rg=new Uint8Array(n*2);for(let i=0;i<n;i++)d[i]=pave.d[i*3];for(const k of W.lane)d[k]=0;for(let i=0;i<n;i++){rg[i*2]=d[i];rg[i*2+1]=pave.d[i*3+1]}W.pave=d;W.street=(x,z)=>(rg[(Math.round((z+3000)/2.5)*pave.w+Math.round((x+2000)/2.5))*2+1])/16;const pt=new THREE.DataTexture(rg,pave.w,pave.h,THREE.RGFormat);pt.unpackAlignment=1;pt.magFilter=THREE.LinearFilter;pt.minFilter=THREE.LinearMipmapLinearFilter;pt.generateMipmaps=true;pt.needsUpdate=true;U.uPave.value=pt}await breath();U.uCoreH.value=ftex(core,1601,2401);U.uMidH.value=ftex(mid,2049,2049);U.uCoreN.value=normals(core,CORE);await breath();U.uMidN.value=normals(mid,MID);U.uCoreC.value=cc;U.uMidC.value=mc;
+  await breath();
   // tiling value noise
   const n=128,nd=new Uint8Array(n*n*4),rnd=mulberry(7),oct=[];for(let o=0;o<4;o++){const k=8<<o;oct.push(Array.from({length:k*k*4},rnd))}
   for(let y=0;y<n;y++)for(let x=0;x<n;x++)for(let c=0;c<4;c++){let s=0,a=.5;for(let o=0;o<4;o++){const k=8<<o,u=x/n*k,v=y/n*k,i=u|0,j=v|0,f=u-i,g=v-j,F=f*f*(3-2*f),G=g*g*(3-2*g),q=(i,j)=>oct[o][((j%k)*k+i%k)*4+c];

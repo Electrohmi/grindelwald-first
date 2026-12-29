@@ -19,7 +19,7 @@ def main():
         l=put(n,v,t,lm[S.PARTS[n][6]]); q=l.modifiers.new('d','DECIMATE'); q.ratio=min(1,S.PARTS[n][4]/len(t)); l=apply(l); smooth(l,180); LO[n]=l
     say('low')
     # what nobody can see goes: parts deep inside others
-    inside={'head':[(['jacket'],.012),(['cap','helmet_'],.016),(['hair'],.010)],'hair':[(['cap'],.018),(['head'],.004)],'cap':[(['head'],.012)],'legs':[(['jacket'],.016),(['boots'],.010)],'boots':[(['legs'],.012),(['sole'],.006)],'hands':[(['jacket'],.008)],'straps':[(['jacket'],.006),(['pack'],.008)],'pad':[(['jacket'],.012),(['pack'],.010)],'zip':[(['jacket'],.003)],'eyes':[(['head'],.003)],'brows':[(['head'],.003)],'mouth':[(['head'],.003)],'laces':[(['boots'],.003)],'pom':[(['cap'],.004)],'leather':[(['pack'],.002),(['lid'],.002)],'mat':[],'jacket':[(['jacket'],9)],'lid':[(['pack'],.006)],'liner':[(['head'],.006)]}
+    inside={'head':[(['jacket'],.012),(['cap','helmet_'],.016),(['hair'],.010)],'hair':[(['cap'],.018),(['head'],.004)],'cap':[(['head'],.012)],'legs':[(['jacket'],.016),(['boots'],.010)],'boots':[(['legs'],.012),(['sole'],.006)],'hands':[(['jacket'],.008)],'straps':[(['jacket'],.006),(['pack'],.008)],'pad':[(['jacket'],.012),(['pack'],.010)],'zip':[(['jacket'],.003)],'eyes':[(['head'],.003)],'brows':[(['head'],.003)],'mouth':[(['head'],.003)],'laces':[(['boots'],.003)],'pom':[(['cap'],.004)],'leather':[(['pack'],.002),(['lid'],.002)],'mat':[],'jacket':[(['jacket'],9)],'lid':[(['pack'],.006)],'liner':[(['head'],.006)],'hstrap':[(['head'],.004)]}
     bmf={}
     for n,L in inside.items():
         o=LO[n]; ce=np.array([o.matrix_world@p.center for p in o.data.polygons]); Pc=np.stack([ce[:,0],ce[:,2],-ce[:,1]],1).astype('f4'); g=np.zeros(len(Pc),bool)
@@ -58,10 +58,11 @@ def main():
     target('ao'); sc.cycles.samples=24
     if not sc.world: sc.world=bpy.data.worlds.new('w')
     sc.world.light_settings.distance=.16
-    # the eyes shade nothing: when they blink, the skin behind them shows
-    for shown in([n for n in LO if S.PARTS[n][5]!='helmet' and n not in('eyes','glint')],[n for n in LO if S.PARTS[n][5]=='helmet']):
-        for n in LO: LO[n].hide_render=n not in shown
-        sel([LO[n] for n in shown if LO[n] in tx]); bpy.ops.object.bake(type='AO',margin=6,use_clear=False)
+    # what comes off leaves no mark: rucksack, straps and helmet are shaded by the body, never the body by them. Nor by the eyes: when they blink, the skin behind them shows
+    of=lambda *g:[n for n in LO if S.PARTS[n][5] in g and n not in('eyes','glint')]
+    for baked,by in((of('body','cap'),[]),(of('pack','straps'),of('body')),(of('helmet'),[])):
+        for n in LO: LO[n].hide_render=n not in baked+by
+        sel([LO[n] for n in baked if LO[n] in tx]); bpy.ops.object.bake(type='AO',margin=6,use_clear=False)
     say('ao'); g=lambda k:(lambda a:(im[k].pixels.foreach_get(a),a.reshape(SZ,SZ,4))[1])(np.empty(SZ*SZ*4,'f'))
     A=g('ao')[...,:1]; C=g('col')[...,:3]; A=np.clip(A,0,1)**.8; C=C*(.42+.58*A)*(1-(1-A)*np.array([0,.10,.14])); s=np.where(C<.0031308,C*12.92,1.055*np.maximum(C,1e-6)**(1/2.4)-.055)
     from PIL import Image; D=os.path.dirname(os.path.abspath(sys.argv[1])); q=lambda a,f:Image.fromarray((np.clip(a[::-1],0,1)*255+.5).astype('u1')).save(f'{D}/{f}.png'); q(s,'hiker_col'); q(g('nor')[...,:3],'hiker_nor')

@@ -13,6 +13,8 @@ THREE.ShaderChunk.tonemapping_pars_fragment=THREE.ShaderChunk.tonemapping_pars_f
   float p=max(c.r,max(c.g,c.b));const float s=.70;if(p>s){float q=s+(1.-s)*(1.-exp(-(p-s)/(1.-s)*.62));vec3 n=c*q/p;float w=1.-1./(1.+.22*(p-q));c=mix(n,vec3(q),w);}
   float l=dot(c,vec3(.25,.65,.10));c=mix(c,sqrt(max(c,0.))*.62*(.4+l),.10*(1.-smoothstep(.0,.30,l)));l=dot(c,vec3(.25,.65,.10));float mx=max(c.r,max(c.g,c.b)),mn=min(c.r,min(c.g,c.b)),sat=(mx-mn)/max(mx,1e-3);return clamp(mix(vec3(l),c,1.+.46*(1.-sat*.8)),0.,1.);}`);
 if(!THREE.ShaderChunk.tonemapping_pars_fragment.includes('.62*(.4+l)'))console.error('tone chunk changed');
+/** aniso: how many looks at a picture lying at a slant to the eye may cost; half of the time the ground takes goes into this, so phones get few */
+export const TUNE={aniso:16};
 export const W={};                       // world.json + typed arrays
 
 // ---- PNG reader: canvas pixels can be colour-managed or noised by privacy modes, so decode bytes directly
@@ -41,7 +43,7 @@ function normals(H,g){const {w,h,s}=g,o=new Uint8Array(w*h*2);
   for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++){
     const l=H[x?i-1:i],r=H[x<w-1?i+1:i],u=H[y?i-w:i],d=H[y<h-1?i+w:i],a=(l-r)/(2*s),b=(u-d)/(2*s),k=127/Math.sqrt(a*a+b*b+1);
     o[i*2]=128+a*k;o[i*2+1]=128+b*k}
-  const t=new THREE.DataTexture(o,w,h,THREE.RGFormat);t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.unpackAlignment=1;t.anisotropy=4;t.needsUpdate=true;return t}
+  const t=new THREE.DataTexture(o,w,h,THREE.RGFormat);t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.unpackAlignment=1;t.anisotropy=Math.min(TUNE.aniso,4);t.needsUpdate=true;return t}
 const bil=(H,g,x,z)=>{let u=(x-g.x)/g.s,v=(z-g.z)/g.s;u=Math.min(g.w-1.001,Math.max(0,u));v=Math.min(g.h-1.001,Math.max(0,v));
   const i=u|0,j=v|0,a=u-i,b=v-j,k=j*g.w+i;return(H[k]*(1-a)+H[k+1]*a)*(1-b)+(H[k+g.w]*(1-a)+H[k+g.w+1]*a)*b};
 // the square round the Bachalpsee, west of the core: same 2.5 m grid, laid into the coarse terrain
@@ -83,7 +85,7 @@ function layFloor(F){const L=W.rail,n=L.n,nx=L.nx=new Float32Array(n),nz=L.nz=ne
   over(q=>cell[q+1]++);for(let q=0;q<w*h;q++)cell[q+1]+=cell[q];const list=new Uint32Array(cell[w*h]),fill=cell.slice();over((q,t)=>{list[fill[q]++]=t});W.floor={P,T,first,cell,list,w};
   const drop=(A,g)=>{for(let j=Math.max(0,Math.ceil((RB.z-g.z)/g.s));j<g.h&&g.z+j*g.s<RB.z+RB.h*2-2;j++)for(let i=Math.max(0,Math.ceil((RB.x-g.x)/g.s));i<g.w&&g.x+i*g.s<RB.x+RB.w*2-2;i++){const x=g.x+i*g.s,z=g.z+j*g.s,e=edge(x,z);if(e<=2)continue;const k=Math.min(1,(e-2)/8),q=j*g.w+i,f=floorAt(x,z);A[q]=A[q]*(1-k)+Math.min(A[q],f-3-Math.min(4,e*.04))*k}};
   drop(W.mid,MID);drop(W.core,CORE)}
-async function landMap(u,cb){const r=await fetch(u);if(!r.ok)throw new Error(u);const b=await r.blob();cb(b.size);const im=await createImageBitmap(b),c=document.createElement('canvas');c.width=im.width;c.height=im.height;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(im,0,0);const d=new Uint8Array(g.getImageData(0,0,c.width,c.height).data.buffer),t=new THREE.DataTexture(d,c.width,c.height);im.close();t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=8;t.needsUpdate=true;return t}
+async function landMap(u,cb){const r=await fetch(u);if(!r.ok)throw new Error(u);const b=await r.blob();cb(b.size);const im=await createImageBitmap(b),c=document.createElement('canvas');c.width=im.width;c.height=im.height;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(im,0,0);const d=new Uint8Array(g.getImageData(0,0,c.width,c.height).data.buffer),t=new THREE.DataTexture(d,c.width,c.height);im.close();t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=Math.min(TUNE.aniso,8);t.needsUpdate=true;return t}
 /** nearest point of the railway: [metres along it, metres beside it], or null when further than 60 m */
 export function railAt(x,z){const L=W.rail;if(!L||x<RB.x||x>-1200||z<RB.z||z>RB.z+RB.h*2)return null;let b=3600,k=-1;for(let i=0;i<L.n;i+=8){const d=(L.x[i]-x)**2+(L.z[i]-z)**2;if(d<b+3000&&d<b){b=d;k=i}}if(k<0)return null;for(let i=Math.max(0,k-9);i<=Math.min(L.n-1,k+9);i++){const d=(L.x[i]-x)**2+(L.z[i]-z)**2;if(d<b){b=d;k=i}}return[k,(x-L.x[k])*L.nx[k]+(z-L.z[k])*L.nz[k]]}
 /** the ground exactly as it is drawn near the viewer: two flat triangles per 2.5 m square */
@@ -98,10 +100,10 @@ export const built=(x,z)=>W.built.has(Math.floor(x/2)+','+Math.floor(z/2));
 export function roadDist(x,z){const i=Math.round((x+2000)/2.5),j=Math.round((z+3000)/2.5);return i<0||j<0||i>1600||j>2400?99:W.mask[(j*1601+i)*4]/16}
 
 export async function loadImage(u){const r=await fetch(u);if(!r.ok)throw new Error(u);const b=await r.blob();const im=await createImageBitmap(b,{premultiplyAlpha:'none',imageOrientation:'flipY'});im.bytes=b.size;return im}
-export async function tex(u,srgb,rep=true){const im=await loadImage(u),t=new THREE.Texture(im);t.flipY=false;if(srgb)t.colorSpace=THREE.SRGBColorSpace;if(rep)t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;t.needsUpdate=true;return t}
+export async function tex(u,srgb,rep=true){const im=await loadImage(u),t=new THREE.Texture(im);t.flipY=false;if(srgb)t.colorSpace=THREE.SRGBColorSpace;if(rep)t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=Math.min(TUNE.aniso,8);t.needsUpdate=true;return t}
 
 async function photoArray(R,urls,size,cb){ // orthophoto tiles -> one texture array
-  const a=new THREE.DataArrayTexture(null,size,size,urls.length);a.colorSpace=THREE.SRGBColorSpace;a.magFilter=THREE.LinearFilter;a.minFilter=THREE.LinearMipmapLinearFilter;a.generateMipmaps=true;a.anisotropy=8;a.needsUpdate=true;
+  const a=new THREE.DataArrayTexture(null,size,size,urls.length);a.colorSpace=THREE.SRGBColorSpace;a.magFilter=THREE.LinearFilter;a.minFilter=THREE.LinearMipmapLinearFilter;a.generateMipmaps=true;a.anisotropy=Math.min(TUNE.aniso,8);a.needsUpdate=true;
   R.initTexture(a);let left=urls.length;
   await Promise.all(urls.map(async(u,i)=>{const r=await fetch(u);if(!r.ok)throw new Error(u);const b=await r.blob();cb&&cb(b.size);
     const im=await createImageBitmap(b,{resizeWidth:size,resizeHeight:size,resizeQuality:'high'});
@@ -151,7 +153,7 @@ function lakes(H,m){W.lakeH=H;const n=401*401,S=W.shore=new Float32Array(n),N=no
 for(let i=0;i<n;i++)S[i]=(m.d[((i/401|0)*2*801+i%401*2)*3+1]-128)/4;
   // every 1.25 m: slope, distance to the gravel, distance to the shore
   for(let j=0;j<801;j++)for(let i=0;i<801;i++){const k=j*801+i,q=k*4,a=((j>>1)*401+(i>>1))*2,x=i&1?2:0,y=j&1?802:0;for(let c=0;c<2;c++)o[q+c]=(d[a+c]+d[a+x+c]+d[a+y+c]+d[a+x+y+c])/4;const w=m.d[k*3+1];o[q+2]=w<130?255:m.d[k*3];o[q+3]=w}
-  const t=new THREE.DataTexture(o,801,801);t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=4;t.needsUpdate=true;U.uLakeN.value=t;U.uLakeH.value=ftex(H,401,401);
+  const t=new THREE.DataTexture(o,801,801);t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=Math.min(TUNE.aniso,4);t.needsUpdate=true;U.uLakeN.value=t;U.uLakeH.value=ftex(H,401,401);
   const g=W.photoL.getContext('2d');g.fillStyle='#1d4a5c';for(const l of W.lake.lakes){g.beginPath();l.p.forEach(([x,z],i)=>g[i?'lineTo':'moveTo']((x+2900)*1.024,(z+3350)*1.024));g.fill()}}
 export function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 
@@ -290,6 +292,16 @@ uniform mediump sampler2DArray uCoreC,uMidC,uNearC,uWideC;uniform sampler2D uMas
        vec4 n1=texture2D(uNoise,p/63.),n2=vec4(.5);if(D<240.||ck>0.)n2=texture2D(uNoise,p/11.);
        float closeK=smoothstep(420.,60.,D);
        col*=mix(1.,.74+.52*n1.r,closeK*.8);
+       // where the road lies, before anything else: the meadow, the rock and the photo under it are never seen, so they are not worked out
+       float rd=0.,od=0.,ax=0.,road=0.,verge=0.,oth=0.,pv=0.,sd=0.,sa=0.,st=0.,sk=0.,aw=0.,dE=9.,cov=0.;mat2 rt=mat2(.829,.559,-.559,.829);
+       if(ck>0.){
+         rd=mk.r*15.94;od=mk.g*15.94;ax=abs(mk.a*255.-128.)/15.8;float wob=(n2.r+texture2D(uNoise,mat2(.829,.559,-.559,.829)*p/17.3).r-1.)*.8+(texture2D(uNoise,p/2.9).g-.5)*.35;
+         road=smoothstep(2.45,1.75,rd+wob);verge=smoothstep(3.9,1.9,rd+wob*1.6);oth=smoothstep(2.2,1.4,od+wob*.7)*smoothstep(260.,90.,D);
+         vec2 pt=texture2D(uPave,(p+vec2(2000.,3000.)+1.25)/vec2(4002.5,6002.5)).rg;pv=smoothstep(.35,.65,pt.r);sd=pt.g*15.94;sa=max(.02,fwidth(sd)*.7);st=(1.-smoothstep(3.44-sa,3.44+sa,sd))*step(p.x,-532.);
+         if(pv>.01&&verge+oth+st>.004){float cr=(texture2D(uNoise,p/4.1).b-.5)*.16+(texture2D(uNoise,rt*p/.9).g-.5)*.10,aa=max(.03,fwidth(ax)*.8);dE=max(ax,rd-.4)+cr;
+           aw=pv*max(1.-smoothstep(1.92-aa,1.92+aa,dE),1.-smoothstep(1.75,2.05,od+cr));sk=(1.-smoothstep(3.64-sa,3.64+sa,sd))*step(p.x,-532.);aw=max(aw,sk);dE=mix(dE,9.,sk);}
+         cov=mix(max(road,oth*.8),aw,pv)*ck;}
+       if(cov<.999){
        if(green>.02&&D<1600.&&ck>0.){vec3 g=vec3(.5),gb=vec3(.5);float a0=smoothstep(110.,40.,D),a1=smoothstep(420.,120.,D),a2=smoothstep(1600.,500.,D);mat2 gr=mat2(.829,.559,-.559,.829);
          if(a0>0.)g=vary(tGrass,p/2.7,n1.b);if(a1>0.)gb=texture2D(tGrass,gr*p/9.3).rgb;vec3 gc=texture2D(tGrass,p.yx/37.).rgb,gd=texture2D(tGrass,gr*p/131.).rgb;
          float l=1.+(g.b-.5)*1.2*a0+(gb.b-.5)*1.7*a1+((gc.b-.5)*1.7+(gd.b-.5)*1.3)*a2;vec4 z=zones(p,vW.y);
@@ -302,18 +314,17 @@ uniform mediump sampler2DArray uCoreC,uMidC,uNearC,uWideC;uniform sampler2D uMas
          float l=1.+rk*((a.b-.5)*1.1+(b.b-.5)*1.3*mfar+(c.b-.5)*1.5*mn);col*=max(l,.25);
          nW.xz+=rk*((a.rg-.5)*.55+(b.rg-.5)*.6*mfar+(c.rg-.5)*.7*mn);}
        {float au=green*smoothstep(1780.,2150.,vW.y+(n1.r-.5)*260.)*(.25+.6*smoothstep(.40,.62,n4.b*.6+n1.g*.4));float cl=dot(col,vec3(.3,.59,.11));col=mix(col,cl*vec3(1.38,1.0,.40),au*.50)*mix(1.,.72,smoothstep(1850.,2150.,vW.y)*smoothstep(3300.,2600.,vW.y));} // September: the high pastures have turned golden
-       {float ro=(1.-green)*smoothstep(150.,900.,D);gK=ro;float y=dot(col,vec3(.3,.59,.11));
+       {float ro=(1.-green)*smoothstep(150.,900.,D);gK=ro;if(ro>.002){float y=dot(col,vec3(.3,.59,.11));
         vec2 fl=normalize(nW.xz+1e-4);float ac=dot(p,vec2(-fl.y,fl.x));vec4 s1=texture2D(uNoise,p/410.),s2=texture2D(uNoise,p/118.),s3=texture2D(tRock,p/61.);
         float led=texture2D(uNoise,vec2(ac/900.,(vW.y+dot(p,vec2(.10,.17)))/210.)).g,hi=smoothstep(2150.,3350.,vW.y+(s1.r-.5)*700.+dot(nW.xz,vec2(0.,1.))*-260.); // higher and on the shaded side it lies thicker
         float lie=nW.y*1.25+(s2.g-.5)*.75+(led-.5)*1.05+(s3.b-.5)*.55*smoothstep(12000.,3000.,D)+(y-.16)*1.9,sn=ro*max(smoothstep(.20,.42,y)*smoothstep(1700.,2500.,vW.y)*.85,smoothstep(.06,.24,lie-1.42+hi*.86)*smoothstep(.02,.22,hi));
-        col=mix(col,vec3(y)*vec3(1.03,1.,.95),ro*.75);col*=mix(1.,clamp(.72+y*3.4,.80,1.9),ro*.85);col=mix(col,vec3(.90,.92,.95)*(.74+.40*y),sn*.92);gK=max(gK*(1.-sn*.6),0.);} // far rock: grey stone, dark gullies, white snow
+        col=mix(col,vec3(y)*vec3(1.03,1.,.95),ro*.75);col*=mix(1.,clamp(.72+y*3.4,.80,1.9),ro*.85);col=mix(col,vec3(.90,.92,.95)*(.74+.40*y),sn*.92);gK=max(gK*(1.-sn*.6),0.);}} // far rock: grey stone, dark gullies, white snow
+       }
        // roads, paths and the summit: only inside the surveyed core, so the mountains around skip all of it
        if(ck>0.){
-       float rd=mk.r*15.94,od=mk.g*15.94;float ax=abs(mk.a*255.-128.)/15.8;float wob=(n2.r+texture2D(uNoise,mat2(.829,.559,-.559,.829)*p/17.3).r-1.)*.8+(texture2D(uNoise,p/2.9).g-.5)*.35;
-       float road=smoothstep(2.45,1.75,rd+wob),verge=smoothstep(3.9,1.9,rd+wob*1.6);float oth=smoothstep(2.2,1.4,od+wob*.7)*smoothstep(260.,90.,D);
-       vec4 n3=texture2D(uNoise,p/29.+.4);mat2 rt=mat2(.829,.559,-.559,.829);
-       vec3 gv=vec3(.5),gv2=vec3(.5);if(verge+oth>.004){gv=vary(tGravel,p/1.9,n3.a);gv2=vary(tGravel,rt*p/4.7,n1.b);if(D<40.){vec3 g3=texture2D(tGravel,rt*p.yx/.83).rgb;gv=mix(gv,g3,.45*smoothstep(.40,.62,n3.g)*smoothstep(40.,10.,D));}}
-       vec2 pt=texture2D(uPave,(p+vec2(2000.,3000.)+1.25)/vec2(4002.5,6002.5)).rg;float pv=smoothstep(.35,.65,pt.r),sd=pt.g*15.94,sa=max(.02,fwidth(sd)*.7),st=(1.-smoothstep(3.44-sa,3.44+sa,sd))*step(p.x,-532.);
+       vec4 n3=texture2D(uNoise,p/29.+.4);
+       vec3 gv=vec3(.5),gv2=vec3(.5);if(verge+oth>.004&&pv*cov<.99){gv=vary(tGravel,p/1.9,n3.a);gv2=vary(tGravel,rt*p/4.7,n1.b);if(D<40.){vec3 g3=texture2D(tGravel,rt*p.yx/.83).rgb;gv=mix(gv,g3,.45*smoothstep(.40,.62,n3.g)*smoothstep(40.,10.,D));}}
+       
        float gl=mix(gv.b,gv2.b,.18+.22*n2.a)*2.;gl=max(.12,1.+(gl-1.)*mix(1.2,2.3,smoothstep(45.,6.,D)));
        float track=smoothstep(.60,.10,abs(ax-.80)),mid=smoothstep(.52,.12,ax),sand=n4.g;
        vec3 rc=mix(mix(vec3(.215,.210,.200),vec3(.262,.260,.254),n1.g),vec3(.262,.246,.214),sand*.55)*(.42+.66*gl)*mix(.92,1.10,track)*mix(1.,.86,mid)*(.95+.10*n2.g);
@@ -322,23 +333,22 @@ uniform mediump sampler2DArray uCoreC,uMidC,uNearC,uWideC;uniform sampler2D uMas
        rc=mix(rc,vec3(.385,.375,.355)*(.30+.80*gv2.b*2.),(1.-pv)*smoothstep(1.25,1.65,ax)*smoothstep(2.9,2.2,ax)*smoothstep(.30,.55,n3.r)*.75); // loose pale stones thrown to the edge of the cart track
        col=mix(col,vec3(.16,.14,.078)*(.4+.7*gl),verge*.5*ck*step(D,900.)*(1.-pv));
        // worn mountain asphalt: pale fine grain, darker patches, cracks, a crumbling edge with the grass right up to it
-       float aw=0.;if(pv>.01&&verge+oth+st>.004){float cr=(texture2D(uNoise,p/4.1).b-.5)*.16+(texture2D(uNoise,rt*p/.9).g-.5)*.10,dE=max(ax,rd-.4)+cr,aa=max(.03,fwidth(ax)*.8);
-         aw=pv*max(1.-smoothstep(1.92-aa,1.92+aa,dE),1.-smoothstep(1.75,2.05,od+cr));
-         float gn=1.;if(D<60.){float g1=vary(tGravel,p/.43,n3.b).b,g2=texture2D(tGravel,rt*p/.71).b;gn=1.+(g1*.6+g2*.4-.5)*mix(.25,.9,smoothstep(30.,5.,D));float fw=max(fwidth(p.x),fwidth(p.y));vec2 c1=floor(p*58.),c2=floor(rt*p*31.);gn+=(grit(c1)-.5)*.42*clamp(1.6-fw*58.,0.,1.)+(grit(c2)-.5)*.34*clamp(1.6-fw*31.,0.,1.);}
+       if(pv>.01&&verge+oth+st>.004){
+         float gn=1.;if(D<60.){vec3 g1=vary(tGravel,p/.43,n3.b),g2=texture2D(tGravel,rt*p/.71).rgb;if(pv*cov>=.99)gv=g2;gn=1.+(g1.b*.6+g2.b*.4-.5)*mix(.25,.9,smoothstep(30.,5.,D));float fw=max(fwidth(p.x),fwidth(p.y));vec2 c1=floor(p*58.),c2=floor(rt*p*31.);gn+=(grit(c1)-.5)*.42*clamp(1.6-fw*58.,0.,1.)+(grit(c2)-.5)*.34*clamp(1.6-fw*31.,0.,1.);}
          float pn=texture2D(uNoise,rt*p/67.).r*.8+n2.g*.2,pa=smoothstep(.585,.592,pn),pe=1.-smoothstep(0.,.006+fwidth(pn),abs(pn-.588));
          vec3 ac=mix(vec3(.292,.296,.292),vec3(.236,.240,.240),n1.r*.6+n4.g*.4)*mix(1.,.74,pa)*(1.-.12*pe*smoothstep(50.,15.,D))*(.93+.14*n2.b)*mix(1.,.90,smoothstep(1.2,1.8,ax));
          if(D<45.){float f1=texture2D(uNoise,p/7.3).r,f2=texture2D(uNoise,rt*p/5.1+.3).g,w1=fwidth(f1),w2=(texture2D(uNoise,p/1.7).b-.5)*.22+(n2.r-.5)*.9;
            float c1=min(1.,.004/(w1+.0005))*(1.-smoothstep(.0015,.003+w1,abs(f1-.5)))*smoothstep(.60,.66,n4.r),c2=min(1.,.011/(fwidth(ax)+.001))*(1.-smoothstep(.003,.009+fwidth(ax),abs(ax-1.42+w2)))*smoothstep(.54,.60,f2);
            ac*=1.-.58*max(c1,c2)*smoothstep(45.,20.,D);}
          // the main street: one dark, even carriageway from kerb to kerb, a row of granite setts along each side
-         float sk=(1.-smoothstep(3.64-sa,3.64+sa,sd))*step(p.x,-532.);
+         
          if(sk>0.){vec3 sc=mix(vec3(.168,.172,.176),vec3(.196,.199,.202),n1.r*.5+n2.b*.5)*(1.+.10*smoothstep(.42,.12,abs(sd-1.65)))*mix(1.,.90,pa);sc=mix(sc,ac*.62,.18);
-           ac=mix(mix(ac,vec3(.40,.395,.375)*(.86+.28*n4.r),min(1.,.16/sa)),sc,st);aw=max(aw,sk);dE=mix(dE,9.,sk);}
+           ac=mix(mix(ac,vec3(.40,.395,.375)*(.86+.28*n4.r),min(1.,.16/sa)),sc,st);}
          col=mix(col,vec3(.17,.155,.10)*(.4+.7*gl),pv*ck*(1.-smoothstep(1.95,2.45,dE))*.55);rc=mix(rc,ac*gn,step(.001,pv));}
-       col=mix(col,rc,mix(max(road,oth*.8),aw,pv)*ck);sv=1.-ck*clamp(max(max(road*(1.-pv)*(.16+.46*track),oth*.30),aw*.66)*(.55+.9*n2.g),0.,1.); // trodden and driven down, ploughed where it is paved
+       col=mix(col,rc,cov);sv=1.-ck*clamp(max(max(road*(1.-pv)*(.16+.46*track),oth*.30),aw*.66)*(.55+.9*n2.g),0.,1.); // trodden and driven down, ploughed where it is paved
 
        nW.xz=mix(nW.xz,nW.xz*.8+(gv.rg-.5)*1.7*smoothstep(80.,5.,D)*(1.-.75*pv),max(road,oth)*ck);
-       {float bk=smoothstep(.955,.87,nW.y)*smoothstep(2.6,3.4,rd)*smoothstep(8.,5.,rd)*smoothstep(.50,.60,n3.b*.55+n2.b*.45)*ck;col=mix(col,mix(vec3(.255,.185,.115),vec3(.34,.29,.22),n2.g)*(.5+.9*texture2D(tRock,p/2.3).b),bk*.85);} // the cut bank above the road: bare earth
+       {float bk=smoothstep(.955,.87,nW.y)*smoothstep(2.6,3.4,rd)*smoothstep(8.,5.,rd)*smoothstep(.50,.60,n3.b*.55+n2.b*.45)*ck;if(bk>0.)col=mix(col,mix(vec3(.255,.185,.115),vec3(.34,.29,.22),n2.g)*(.5+.9*texture2D(tRock,p/2.3).b),bk*.85);} // the cut bank above the road: bare earth
        {float pd=length(p-vec2(89.,-1838.)),pl=dot(col,vec3(.3,.59,.11));col*=mix(1.,.36,smoothstep(.14,.32,pl)*smoothstep(26.,17.,pd));} // grey asphalt plaza, over-exposed on the photo
        {vec2 cq=p-vec2(41.,-1886.);float cd=dot(cq,cq);if(cd<14400.){float sl=dot(col,vec3(.3,.59,.11));vec4 sn=texture2D(uNoise,p/31.);col=mix(col,vec3(.115,.150,.030)*(.8+.4*sn.r),smoothstep(.105,.05,sl)*smoothstep(14400.,8100.,cd));} /* the photo was taken with the cliff's own shadow on the meadow */
        if(cd<19600.){float cr=smoothstep(.70,.50,nW.y)*smoothstep(19600.,14400.,cd);if(cr>0.){vec2 rn;vec3 sl=slate(vW,p.x*.5+p.y*.9,texture2D(uNoise,vec2(p.x+p.y,vW.y*1.6)/61.),texture2D(uNoise,vec2(p.x-p.y,vW.y*1.3)/14.),texture2D(tRock,vec2(p.x+p.y,vW.y)/3.1).b,rn);col=mix(col,sl,cr);}}}

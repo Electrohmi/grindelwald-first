@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {V3,U,W,load,tex,height,ground,shore,gravel,roadDist,paved,Terrain,farRing,bakeShade,Sky,sunDir} from './world.js';
+import {TUNE,V3,U,W,load,tex,height,ground,shore,gravel,roadDist,paved,Terrain,farRing,bakeShade,Sky,sunDir} from './world.js';
 import {Trees,Grass,rocks,cullProps,cull} from './veg.js';
 import {railway,STOPS} from './rail.js';
 import {Floor,rivers,stream} from './floor.js';
@@ -27,6 +27,7 @@ import {Air} from './air.js';
 import {Coach} from './coach.js';
 import {back,tight,revive} from './revive.js';
 import {Town} from './town.js';
+import {Still} from './still.js';
 import {shelter,buildBenches,benches,nearBench} from './hut.js';
 const tape=new Tape(),vhs=new Vhs();
 
@@ -35,10 +36,10 @@ const store={get(k,d){try{return JSON.parse(localStorage.getItem('gf.'+k))??d}ca
 const rate={on:store.get('fps',true),t:0,n:0}; // frames really drawn, twice a second; a gap (another tab) starts the count afresh
 // ---- quality: chosen from the device, changeable in settings
 const touch=matchMedia('(pointer:coarse)').matches,small=Math.min(screen.width,screen.height)<600;
-const PRE={low:{photo:768,photoM:1024,photoN:1536,photoW:1024,ridge:[1300,7000,14500],nearLod:20,lod:150,sky:2048,grass:.55,nearTrees:160,treeR:42,branches:80,shadow:1024,near:1024,dpr:1.25,treeK:.6,grassShadow:false,msaa:true},
-  mid:{photo:768,photoM:2048,photoN:2048,photoW:1536,ridge:[1600,8500,17000],nearLod:26,lod:200,sky:3072,grass:.75,nearTrees:320,treeR:58,branches:110,shadow:1536,near:1280,dpr:1.6,treeK:.8,grassShadow:true,msaa:true},
-  high:{photo:1024,photoM:2048,photoN:2048,photoW:2048,ridge:[3200,11000,22000],nearLod:34,lod:260,sky:4096,grass:1,nearTrees:560,treeR:80,branches:150,shadow:2048,near:1536,dpr:2,treeK:1,grassShadow:true,msaa:true}};
-let qName=P.get('q')||store.get('q','auto');if(!PRE[qName])qName='auto';if(tight)qName='low';const Q={...PRE[qName==='auto'?(small?'low':touch?'mid':'high'):qName]};if(P.has('dpr'))Q.dpr=+P.get('dpr');if(P.has('sky'))Q.sky=+P.get('sky');
+const PRE={low:{photo:768,photoM:1024,photoN:1536,photoW:1024,ridge:[1300,7000,14500],nearLod:20,lod:150,sky:2048,grass:.55,nearTrees:160,treeR:42,branches:80,shadow:1024,near:1024,dpr:1.25,treeK:.6,grassShadow:false,msaa:true,aniso:2},
+  mid:{photo:768,photoM:2048,photoN:2048,photoW:1536,ridge:[1600,8500,17000],nearLod:26,lod:200,sky:3072,grass:.75,nearTrees:320,treeR:58,branches:110,shadow:1536,near:1280,dpr:1.6,treeK:.8,grassShadow:true,msaa:true,aniso:4},
+  high:{photo:1024,photoM:2048,photoN:2048,photoW:2048,ridge:[3200,11000,22000],nearLod:34,lod:260,sky:4096,grass:1,nearTrees:560,treeR:80,branches:150,shadow:2048,near:1536,dpr:2,treeK:1,grassShadow:true,msaa:true,aniso:8}};
+let qName=P.get('q')||store.get('q','auto');if(!PRE[qName])qName='auto';if(tight)qName='low';const Q={...PRE[qName==='auto'?(small?'low':touch?'mid':'high'):qName]};TUNE.aniso=Q.aniso;if(P.has('dpr'))Q.dpr=+P.get('dpr');if(P.has('sky'))Q.sky=+P.get('sky');
 
 const canvas=$('#c');let R;
 try{R=new THREE.WebGLRenderer({canvas,antialias:Q.msaa,powerPreference:'high-performance'})}catch(e){fail('이 브라우저에서는 3D 화면(WebGL2)을 열 수 없어요. 최신 크롬이나 사파리로 열어 주세요.');throw e}
@@ -283,7 +284,7 @@ function camera(dt){const m=st.mode;if(m==='train'){if(st.out)arrival.camera(cam
   const f=(first?Math.max(24,Math.min(92,fov*(st.zoom1||1))):fov)+(m==='gondola'||m==='walk'?0:Math.min(11,st.v*.55));cam.fov=st.snap?f:damp(cam.fov,f,3,dt);cam.near=first?.08:.25;cam.updateProjectionMatrix();cam.updateMatrixWorld();st.snap=false;st.to=null}
 
 // ---- sun shadow follows the player, snapped to texels
-let streets;let shR=60;function shadowRange(){shR=st.mode==='gondola'||st.mode==='flyer'||st.mode==='glider'||st.mode==='para'?90:62;U.uShR.value=Math.min(shR*1.62,U.uTreeR.value*1.3);const c=sky.sun.shadow.camera;c.left=c.bottom=-shR;c.right=c.top=shR;c.near=1;c.far=700;c.updateProjectionMatrix();sky.sun.shadow.normalBias=shR>62?Math.max(.035,2.6*shR/Q.shadow):.035} // wide shadows have coarse texels: without the larger offset flat walls shade themselves in stripes
+const still=new Still(scene);let streets;let shR=60;function shadowRange(){shR=st.mode==='gondola'||st.mode==='flyer'||st.mode==='glider'||st.mode==='para'?90:62;U.uShR.value=Math.min(shR*1.62,U.uTreeR.value*1.3);const c=sky.sun.shadow.camera;c.left=c.bottom=-shR;c.right=c.top=shR;c.near=1;c.far=700;c.updateProjectionMatrix();sky.sun.shadow.normalBias=shR>62?Math.max(.035,2.6*shR/Q.shadow):.035} // wide shadows have coarse texels: without the larger offset flat walls shade themselves in stripes
 function placeSun(){const s=U.uSun.value,L=sky.sun;const c=tmp.copy(cam.position).addScaledVector(fwd,shR*.62);c.y=st.mode==='para'?Math.max(height(c.x,c.z)+Math.min(20,st.f.near),pos.y-40):st.mode==='gondola'||st.mode==='flyer'||st.mode==='glider'?Math.min(c.y,height(c.x,c.z)+20):pos.y;const u=tmp2.set(0,1,0).cross(s).normalize(),v=look.copy(s).cross(u),t=2*shR/Q.shadow;const a=Math.round(c.dot(u)/t)*t,b=Math.round(c.dot(v)/t)*t,d=c.dot(s);c.set(0,0,0).addScaledVector(u,a).addScaledVector(v,b).addScaledVector(s,d);L.target.position.copy(c);L.position.copy(c).addScaledVector(s,350);L.target.updateMatrixWorld()}
 function setHour(h,now){hour=h;store.set('hour2',h);sky.set(h);bakeShade(R,Q.photo>768?2048:1024);envT=now?1:40;if(now){sky.step(true);reflect(R,sky)}const e=Math.round(Math.asin(U.uSun.value.y)*57.3);$('#hv').textContent=`${Math.floor(h)}시 ${String(Math.round(h%1*60)).padStart(2,'0')}분`;$('#hr').value=h}
 
@@ -401,8 +402,8 @@ $('#au').setAttribute('aria-pressed',auto);$('#au').onclick=e=>{auto=!auto;st.ha
 
 // ---- frame
 function resize(){const w=innerWidth,h=innerHeight;R.setPixelRatio(Math.min(devicePixelRatio||1,Q.dpr));R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}addEventListener('resize',resize);
-let last=0,envT=0;const clock={t:0};
-function render(dt){U.uTime.value=clock.t;if(hiker.root.visible&&st.mode){gaze(dt);hiker.blink(dt);rider()}if(st.mode==='train'&&st.out)arrival.pose(cam,W.gait);PM.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);frus.setFromProjectionMatrix(PM);cliffLod(cam.position);st.nodes=terrain.update(cam,frus);ground2.update(cam,frus);trees.update(cam,frus);grass.ease(dt);grass.update(cam,frus,R,canvas.height);if(lakes){lakes.update(cam,frus,mirror);if(lakes.on){terrain.update(cam,frus);st.nodes=terrain.g.instanceCount}}cullProps(cam.position);herd.update(cam,frus);cable.update(st.mode==='gondola'&&!air?.on,cam.position);placeSun();streets.update(cam,fwd,U.uSun.value,pos.y);snowing(dt);R.info.reset();R.render(scene,cam);const rw=!!st.rew&&!!st.mode;vhs.draw(R,rw,dt);if(rw!==rewOn){rewOn=rw;document.body.classList.toggle('rew',rw)}if(rw){const b=tape.back;$('#rwt').textContent=st.rewHead?'처음이에요':`-${String(b/60|0).padStart(2,'0')}:${String(Math.floor(b%60)).padStart(2,'0')}:${String(Math.floor(b%1*25)).padStart(2,'0')}`}}
+let last=0,envT=0,pics=0;const eyeWas=new V3(1e9,0,0);const clock={t:0};
+function render(dt){U.uTime.value=clock.t;if(hiker.root.visible&&st.mode){gaze(dt);hiker.blink(dt);rider()}if(st.mode==='train'&&st.out)arrival.pose(cam,W.gait);PM.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);frus.setFromProjectionMatrix(PM);cliffLod(cam.position);st.nodes=terrain.update(cam,frus);ground2.update(cam,frus);trees.update(cam,frus);grass.ease(dt);const jump=eyeWas.distanceToSquared(cam.position)>4,half=!jump&&dt>0&&dt<1/75;eyeWas.copy(cam.position);grass.update(cam,frus,R,canvas.height,half);if(lakes){lakes.update(cam,frus,mirror);if(lakes.on){terrain.update(cam,frus);st.nodes=terrain.g.instanceCount}}if(jump||!(++pics&3))cullProps(cam.position);herd.update(cam,frus);cable.update(st.mode==='gondola'&&!air?.on,cam.position);placeSun();still.update(cam.position,frus,sky.sun.target.position,U.uSun.value,shR);streets.update(cam,fwd,U.uSun.value,pos.y,half);snowing(dt);R.info.reset();R.render(scene,cam);const rw=!!st.rew&&!!st.mode;vhs.draw(R,rw,dt);if(rw!==rewOn){rewOn=rw;document.body.classList.toggle('rew',rw)}if(rw){const b=tape.back;$('#rwt').textContent=st.rewHead?'처음이에요':`-${String(b/60|0).padStart(2,'0')}:${String(Math.floor(b%60)).padStart(2,'0')}:${String(Math.floor(b%1*25)).padStart(2,'0')}`}}
 let rewOn=false;const mirror=[];
 function count(t){const d=t-rate.t;if(d<0||d>3000||!rate.on){rate.t=t;rate.n=0}else{rate.n++;if(d>=500){$('#fps').textContent=Math.round(rate.n*1000/d)+' fps';rate.t=t;rate.n=0}}}
 // Shaders are prepared behind the loading picture: one met for the first time on the way holds the ride up for as long as it compiles.
@@ -456,6 +457,6 @@ async function boot(){try{
   $('#go').onclick=()=>{snd.start();go('gondola')};$('#mair').onclick=()=>aloft(false);
   town();term.load(R,cam).catch(e=>console.warn(e));cars.load(R,cam).catch(e=>console.warn(e));
   const h=window.claude?.hot;h?.snapshot?.(()=>({m:cur(),s:st.s,t:st.t}));const re=d=>{if(!back&&d?.m&&info(d.m))resume(d)};h?.ready?h.ready(re):re(h?.data);
-  window.G={gaze,sharp:()=>streets,rail:()=>rail,streets:()=>roadsT,term:()=>term,cars:()=>cars,train:()=>train,arrival:()=>arrival,people,STOPS,TOWN,warm,coach,rate,myCabin,air,aloft,weather,flakes,wing,field,target,MV,sit,gravel,benches,spots,lakes,shore,herd,rider,guard,FENCE,cart,bike,harness,roadDist,reflect:()=>reflect(R,sky),st,key,cam,step,camera,render,start,R,scene,roads,cable,zip:()=>zip,glide:()=>glide,eagle,setAuto:v=>auto=v,walk:()=>walkT,Rider,ANKLE,setHour,sky,clock,U,trees,terrain,grass,pos,height,W,hiker,hud,setAssist:v=>assist=v}}
+  for(const o of things())o.userData.live=true;for(const m of trees.far){m.matrixAutoUpdate=false}still.settle();window.G={still,gaze,sharp:()=>streets,rail:()=>rail,streets:()=>roadsT,term:()=>term,cars:()=>cars,train:()=>train,arrival:()=>arrival,people,STOPS,TOWN,warm,coach,rate,myCabin,air,aloft,weather,flakes,wing,field,target,MV,sit,gravel,benches,spots,lakes,shore,herd,rider,guard,FENCE,cart,bike,harness,roadDist,reflect:()=>reflect(R,sky),st,key,cam,step,camera,render,start,R,scene,roads,cable,zip:()=>zip,glide:()=>glide,eagle,setAuto:v=>auto=v,walk:()=>walkT,Rider,ANKLE,setHour,sky,clock,U,trees,terrain,grass,pos,height,W,hiker,hud,setAssist:v=>assist=v}}
   catch(e){console.error(e);fail('불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.')}}
 requestAnimationFrame(frame);boot();

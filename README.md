@@ -42,6 +42,12 @@
 출처: © swisstopo (swissALTI3D, swissSURFACE3D, SWISSIMAGE, swissTLM3D, 공식 지적도(Cadastral web map, 칸톤), swissBUILDINGS3D 3.0, VECTOR25), Mapzen Terrain Tiles / EU-DEM, Poly Haven (질감, fir_tree_01 가지, CC0), MakeHuman/MPFB (사람과 옷, CC0), CMU Graphics Lab Motion Capture Database, 소: ["Cow"](https://sketchfab.com/3d-models/cow-99d333e3b4e4470a8d7d38436489c001) by Josué Boisvert, 질감 보완 Thunder, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (크기·자세·꼬리·색을 바꾸고 목줄과 종을 더함), 차량(모두 CC BY 4.0, 색·크기를 바꾸고 면을 줄임): ["Kiri '10"](https://sketchfab.com/3d-models/7fd6e15785fa4aa9bfd6e31eb7c97ba6) by Daniel Zhabotinsky, ["Ace '11"](https://sketchfab.com/3d-models/055ff8a21b8d4d279debca089e2fafcd) by Daniel Zhabotinsky, ["Sigil '07"](https://sketchfab.com/3d-models/22abe5284d4c4b55920b8462eb24a8c1) by Daniel Zhabotinsky, ["LCT 3000 '07"](https://sketchfab.com/3d-models/3be03b6a43aa41898c9ca806b8787052) by Daniel Zhabotinsky, ["Generic USA/EU Station wagon"](https://sketchfab.com/3d-models/c14f271c9d414b8e8d25e7cec3bb44f5) by Anserkon, ["Low Poly White Van"](https://sketchfab.com/3d-models/c07ae5e9ed614152a72acbed1026ffb9) by AirStudios, ["Mercedes Sprinter Passenger"](https://sketchfab.com/3d-models/d3029b62317c4956bd0a28140ffef83d) by kuwalol93, ["City Bus"](https://sketchfab.com/3d-models/dd99ebfc07e54d4fa674fd07b4bbef92) by PolyLabs
 - 조작: 왼쪽 아래 영역(`#pad`)에서 처음 닿은 곳이 중립인 플로팅 스틱(`key.ax`, `key.ay`; 탈것은 불감대와 완만한 곡선), 오른쪽 동작 버튼. `ui.cjs out.jpg 3`이 스틱·지도 검사. `data/th_*.webp`는 여정 메뉴용 게임 화면
 
+## 프레임
+- `web/js/pace.js`: 출발할 때마다 화면이 가려진 동안 주사율을 재고, 매초 실제 프레임과 비교해 그림의 해상도, 풀, 먼 나무 순서로 줄이거나 되돌림. 브라우저가 60으로 묶어 둔 경우를 알아채고 화질을 되돌림. 마지막에 자리 잡은 값은 기억함. 화질 "자동"과 "가볍게"는 화면 주사율까지, "보통"과 "높음"은 60까지. 휴대폰과 태블릿의 "자동"은 "가볍게" 설정에서 시작. FPS 표시는 `실제 / 목표`. 검사: `node tests/pace.cjs`
+- `web/js/still.js`: 움직이지 않는 것들을 400 m 칸으로 묶어 위치를 한 번만 계산하고, 안 보이는 칸은 통째로 건너뜀. 움직이는 것을 새로 만들면 `userData.live=true`를 붙일 것. 검사: `node tests/still.cjs`
+- 땅 셰이더(`world.js`)는 길이 덮는 자리를 먼저 구해 그 아래 풀밭과 바위를 계산하지 않음. 비스듬한 질감을 읽는 횟수(`TUNE.aniso`)가 땅 비용의 절반이라 폰에서는 2로 제한
+- 프레임이 75를 넘으면 넓은 그림자와 풀 배치는 두 프레임에 한 번씩 갱신
+
 ## 도로 포장과 글라이더 역
 - `tools/pave.py`: swissTLM3D `belagsart`(100 포장, 200 비포장)로 `data/pave.png` 생성. 트로티바이크 구간은 전부 포장, 카트 길은 1.24 km부터 보르트까지 포장(실제 주행 영상 기준). 아스팔트 알갱이는 해시라 반복 타일이 없음
 - `mask` 알파는 길 중심선에서의 부호 있는 거리(`world.js`): 부호 없는 거리는 2.5 m 격자에서 얼룩이 됨

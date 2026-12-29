@@ -186,8 +186,9 @@ export class Grass{
   /** how much grass to keep (1 = all). It changes slowly, and what stays grows wider */
   density(k){this.want=k}
   ease(dt){this.k+=Math.max(-.12*dt,Math.min(.06*dt,this.want-this.k))}
-  update(cam,fr,gl,H){U.uPx.value=2*Math.tan(cam.fov*Math.PI/360)/H;const S=this.ball??=new THREE.Sphere(),X=cam.position.x,Z=cam.position.z,up=cam.position.y-height(X,Z);
-    for(const{m,u,s,C,per,a,live,pts,bg,bake,rt,band,thin,low,road}of this.sets){u.uC.value.set(X,Z);const top=s>100?70:30;u.uUp.value=1-step01(top*.55,top,up);u.uThin.value.z=this.k;if(!(m.visible=up<top))continue;
+  /** half: at a high frame rate every field is laid out anew in every other picture only; a tussock keeps its place, so nothing shows but the wind at 60 steps a second */
+  update(cam,fr,gl,H,half){this.n=(this.n||0)+1;U.uPx.value=2*Math.tan(cam.fov*Math.PI/360)/H;const S=this.ball??=new THREE.Sphere(),X=cam.position.x,Z=cam.position.z,up=cam.position.y-height(X,Z);
+    for(const[i,{m,u,s,C,per,a,live,pts,bg,bake,rt,band,thin,low,road}]of this.sets.entries()){if(half&&(this.n+i&1))continue;u.uC.value.set(X,Z);const top=s>100?70:30;u.uUp.value=1-step01(top*.55,top,up);u.uThin.value.z=this.k;if(!(m.visible=up<top))continue;
       const w=s/C,h2=w*.72,order=this.order??=[];let c0=0;
       for(let c=0;c<C*C;c++){const x=(v=>(v-Math.floor(v)-.5)*s)((c%C+.5)/C-X/s),z=(v=>(v-Math.floor(v)-.5)*s)(((c/C|0)+.5)/C-Z/s),d=Math.hypot(x,z),lo=d-h2,hi=d+h2;if(lo>band[3]||(band[1]>0&&hi<band[0])||(road&&roadDist(x+X,z+Z)>road+w*1.2))continue;
         S.center.set(x+X,height(x+X,z+Z)+.3,z+Z);S.radius=w*1.1+1;if(!fr.intersectsSphere(S))continue;(order[c0]??={c:0,d:0,t:0}).c=c;order[c0].d=d;order[c0++].t=Math.min(1,Math.max(low,Math.min(1,thin/Math.max(.1,lo)))*this.k*1.12)}

@@ -24,6 +24,8 @@ export class Air{
   show(intro){this.on=true;this.intro=!!intro&&!matchMedia('(prefers-reduced-motion:reduce)').matches;this.first=!!intro;this.fast=false;this.frames=0;this.yaw=this.tilt=this.vy=0;this.grow=0;this.place=null;this.leave=0;this.el.hidden=false;document.body.classList.add('air');this.label();
     this.b=this.wide();if(this.intro){this.a={...DAWN,s:0,crop:1};this.mid=V(-2350,3900,-1500);this.k=0;this.dur=7.5}else{this.a=this.b;this.k=1;this.mid=null}this.ui(!this.intro)}
   hide(){if(!this.on)return;this.on=false;this.el.hidden=true;$('#load').hidden=true;document.body.classList.remove('air');const c=this.cam;c.clearViewOffset();c.aspect=innerWidth/innerHeight;c.updateProjectionMatrix()}
+  /** the view at k of the first flight, without starting it */
+  peek(k){const{first,intro}=this,was=this.k;this.first=false;this.k=k;this.update(0);this.k=was;this.first=first;this.intro=intro;this.ui(!intro)}
   ui(v){this.el.classList.toggle('up',v)}
   go(i){this.a={p:this.p.clone(),t:this.t.clone(),fov:this.fov,s:this.s};this.b=i==null?this.wide():this.near(i);this.mid=null;this.k=0;this.dur=i==null?1.7:2;this.intro=false;this.yaw=this.tilt=0;this.place=i;this.hot=null;this.ui(true);$('#load').hidden=true;this.label()}
   label(){const i=this.place,q=i!=null&&this.pl[i];this.el.classList.toggle('at',!!q);this.pl.forEach((p,j)=>{p.e.classList.toggle('sel',j===i)});$('#at').textContent=q?q.name:'어디로 갈까요?';$('#as2').textContent=q?`해발 ${Math.round(q.f.y).toLocaleString()} m`:'가고 싶은 곳을 누르세요';

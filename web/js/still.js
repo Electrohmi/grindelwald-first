@@ -4,13 +4,13 @@
 import * as THREE from 'three';
 import {V3,U} from './world.js';
 const SIDE=400,BIG=170,SEEN=1.3,none=()=>{},S=new THREE.Sphere(),B=new THREE.Box3(),D=new V3(),M=new THREE.Matrix4(),SC=new V3();
-/** three.js makes a depth shader anew whenever one material goes back and forth between single things and sets of them: so the sets get their own */
-const sets=new THREE.MeshDepthMaterial();
+/** three.js makes a depth shader anew whenever one material goes back and forth between single things and sets of them: so the sets get their own, one for each side that is drawn */
+const sets=[0,1,2].map(()=>new THREE.MeshDepthMaterial());
 export class Still{
   constructor(scene){this.scene=scene;this.cells=new Map();this.list=[]}
   /** take in everything that has been added to the scene since the last call */
   settle(){this.scene.traverse(q=>{if(!q.material)return;for(const m of[q.material].flat())if(m.transparent&&m.side===THREE.DoubleSide)m.forceSinglePass=true; // glass: front and back in one go
-      if(!q.castShadow||q.customDepthMaterial||[q.material].flat().some(m=>m.alphaTest>0||m.alphaToCoverage||m.alphaMap))return;if(q.isInstancedMesh)q.customDepthMaterial=sets;else if(q.isSkinnedMesh||q.geometry.morphAttributes.position)q.customDepthMaterial=new THREE.MeshDepthMaterial()});
+      if(!q.castShadow||q.customDepthMaterial||[q.material].flat().some(m=>m.alphaTest>0||m.alphaToCoverage||m.alphaMap))return;if(q.isInstancedMesh)q.customDepthMaterial=sets[[q.material].flat()[0].shadowSide??[q.material].flat()[0].side];else if(q.isSkinnedMesh||q.geometry.morphAttributes.position)q.customDepthMaterial=new THREE.MeshDepthMaterial()});
     for(const o of[...this.scene.children]){if(o.userData.cell||o.userData.live||o.isLight||o.isPoints||o===this.scene)continue;let ok=true;
       o.updateMatrixWorld(true);B.makeEmpty();let size=0;
       o.traverse(q=>{if(q.isLight||q.userData.live||q.isSkinnedMesh)ok=false;if(!ok||!q.geometry)return;if(!q.frustumCulled||q.instanceMatrix?.usage===THREE.DynamicDrawUsage||q.geometry.isInstancedBufferGeometry){ok=false;return}

@@ -41,9 +41,9 @@ const node=(r,n)=>{const o=r.getObjectByName(n);if(!o)throw new Error('missing '
 class Machine{constructor(f){this.root=new THREE.Group();this.body=new THREE.Group();this.root.add(this.body);this.m=MODELS[f];this.body.add(this.m)}
   steerAxis(){this.fork=node(this.m,'fork');this.axis=node(this.m,'axis').position.clone().normalize();this.q0=this.fork.quaternion.clone();this.grip=['grip_l','grip_r'].map(n=>node(this.m,n))}
   turn(a){this.fork.quaternion.setFromAxisAngle(this.axis,a).multiply(this.q0)}}
-export class Cart extends Machine{constructor(){super('cart');this.steerAxis();this.w=[['wheel_l',.255],['wheel_r',.255],['wheel_f',.195]].map(([n,r])=>[node(this.m,n),r]);this.peg=['peg_l','peg_r'].map(n=>node(this.m,n))}
+export class Cart extends Machine{constructor(){super('cart');this.thick=.0195;this.steerAxis();this.w=[['wheel_l',.255],['wheel_r',.255],['wheel_f',.195]].map(([n,r])=>[node(this.m,n),r]);this.peg=['peg_l','peg_r'].map(n=>node(this.m,n))}
   set(d,st){for(const[w,r]of this.w)w.rotateX(d/r);this.turn(st)}}
-export class Bike extends Machine{constructor(){super('bike');this.steerAxis();this.w=[['wheel_f',.335],['wheel_r',.30]].map(([n,r])=>[node(this.m,n),r]);this.deck=['deck_f','deck_r'].map(n=>node(this.m,n))}
+export class Bike extends Machine{constructor(){super('bike');this.thick=.0165;this.steerAxis();this.w=[['wheel_f',.335],['wheel_r',.30]].map(([n,r])=>[node(this.m,n),r]);this.deck=['deck_f','deck_r'].map(n=>node(this.m,n))}
   set(d,st){for(const[w,r]of this.w)w.rotateX(d/r);this.turn(st)}}
 /** the First Glider: an eagle on a rope with four riders lying in slings; three fellow riders are frozen copies of the hiker */
 export class Eagle extends Machine{constructor(){super('glider');this.w=['wing_l','wing_r'].map(n=>node(this.m,n));this.slot=[0,1,2,3].map(i=>node(this.m,'slot'+i).position.clone())}
@@ -66,20 +66,41 @@ function even(G){const o={n:G.n},H=G.n/2;for(const w of['walk','run']){const A=G
   const f=Math.min(...B.ank_l.map(v=>v[1]),...B.ank_r.map(v=>v[1]));for(const k of['hip','ank_l','ank_r'])B[k]=B[k].map(v=>[v[0],v[1]-f,v[2]])}return o}
 export class Rider{
   constructor(model=MODELS.hiker){this.root=new THREE.Group();this.in=new THREE.Group();this.root.add(this.in);this.in.add(model);this.root.updateMatrixWorld(true);this.b={};this.rest={};const g=model;g.traverse(o=>{if(o.isBone)this.b[o.name]=o;if(o.isSkinnedMesh)o.frustumCulled=false});
-    for(const n of['helmet','hair','pack','straps'])this[n]=g.getObjectByName(n)??new THREE.Object3D(); // the other travellers (folk.js) have neither helmet nor gloves
+    for(const n of['helmet','cap','hair','pack','straps'])this[n]=g.getObjectByName(n)??new THREE.Object3D(); // the other travellers (folk.js) have neither helmet nor cap
     g.traverse(o=>{if(o.isMesh&&o.material.name==='glove')this.glove=o;if(o.isMesh&&o.material.name==='skin')this.skin=o.material});this.gloveM=this.glove?.material;
     for(const[k,o]of Object.entries(this.b))this.rest[k]={q:o.quaternion.clone(),p:o.getWorldPosition(new V3()),w:o.getWorldQuaternion(new THREE.Quaternion()),pw:o.parent.getWorldQuaternion(new THREE.Quaternion())};
     const R=this.rest;this.hip=R.pelvis.p.clone();this.side=['l','r'].map((s,i)=>{const p=k=>R[k+'_'+s].p,f=p('middle_01').clone().sub(p('hand')),l=p('index_01').clone().sub(p('pinky_01'));return{s:i?-1:1,k:s,hand0:basis(f,l),shoulder:p('upperarm').clone()}});
     // curl the fingers round a bar: turn every joint about the knuckle line
     this.curl={};this.close={};this.loose={};for(const S of this.side){const p=k=>R[k+'_'+S.k].p,kn=p('index_01').clone().sub(p('pinky_01')).normalize();const fw=p('middle_01').clone().sub(p('hand')).normalize(),th=p('thumb_03').clone().sub(p('hand')),palm=th.clone().addScaledVector(fw,-th.dot(fw)).addScaledVector(kn,-th.dot(kn)),sg=(ax,v)=>Math.sign(new V3().crossVectors(ax,v).dot(palm))||1; // the thumb shows which side the palm is on
-      const e=sg(kn,fw),pn=palm.clone().normalize(),flat=v=>v.addScaledVector(pn,-v.dot(pn)).normalize(),md=flat(p('middle_02').clone().sub(p('middle_01')));
+      const e=sg(kn,fw),pn=palm.clone().normalize();S.kn=kn.clone();S.fw=fw.clone().addScaledVector(kn,-fw.dot(kn)).normalize();S.pn=new V3().crossVectors(S.kn,S.fw);if(S.pn.dot(palm)<0)S.pn.negate();S.knuckle=p('middle_01').distanceTo(p('hand'));const flat=v=>v.addScaledVector(pn,-v.dot(pn)).normalize(),md=flat(p('middle_02').clone().sub(p('middle_01')));
       for(const[f,k,z]of[['index',.95,.30],['middle',1,.38],['ring',.9,.46],['pinky',.85,.54]]){const d=flat(p(f+'_02').clone().sub(p(f+'_01'))),an=Math.atan2(new V3().crossVectors(d,md).dot(pn),d.dot(md));this.close[f+'_01_'+S.k]=[pn.clone(),an*k];for(let i=1;i<4;i++)this.loose[`${f}_0${i}_${S.k}`]=[kn.clone(),e*z*[.75,1.1,.7][i-1]]}
-      this.loose['thumb_01_'+S.k]=[fw.clone(),sg(fw,th)*.38];this.loose['thumb_02_'+S.k]=[kn.clone(),e*.22];this.loose['thumb_03_'+S.k]=[kn.clone(),e*.18];
+      this.loose['thumb_01_'+S.k]=[fw.clone(),sg(fw,th)*.38];if(this.cap.parent){const ax=fw.clone().multiplyScalar(sg(fw,th)*.38).addScaledVector(pn,-.42*Math.sign(new V3().crossVectors(pn,fw).dot(kn)));this.loose['thumb_01_'+S.k]=[ax.clone().normalize(),ax.length()]} // the hero's thumb stands off in the rest pose: back to the handthis.loose['thumb_02_'+S.k]=[kn.clone(),e*.22];this.loose['thumb_03_'+S.k]=[kn.clone(),e*.18];
       for(const f of['index','middle','ring','pinky'])for(let i=1;i<4;i++)this.curl[`${f}_0${i}_${S.k}`]=[kn.clone(),e*[1.05,1.15,.7][i-1]];this.curl['thumb_01_'+S.k]=[fw.clone(),sg(fw,th)*.45];this.curl['thumb_02_'+S.k]=[kn.clone(),e*.3]}
-    this.o={};this.pose('stand')}
+    const d=(a,b)=>R[a].p.distanceTo(R[b].p);this.build={leg:d('thigh_l','calf_l')+d('calf_l','foot_l'),arm:d('upperarm_l','lowerarm_l')+d('lowerarm_l','hand_l')};this.o={};this.pose('stand')}
   /** arms alone, over whatever the body is doing */
-  reach(H){const rq=this.rq;this.side.forEach((S,i)=>{const h=H[i];this.limb('upperarm_'+S.k,'lowerarm_'+S.k,'hand_'+S.k,h.p,h.pole.clone().applyQuaternion(rq));this.orient(this.b['hand_'+S.k],rq.clone().multiply(basis(h.f,h.l)).multiply(S.hand0.clone().invert()).multiply(this.rest['hand_'+S.k].w))})}
-  gear(h){this.helmet.visible=h;if(this.glove)this.glove.material=h?this.gloveM:this.skin}
+  reach(H){this.side.forEach((S,i)=>this.hand(S,H[i]))}
+  /** from the wrist to the middle of a rope or bar of radius r that lies in the palm; rest pose */
+  tunnel(S,r=.01){return S.fw.clone().multiplyScalar(S.knuckle*.78).addScaledVector(S.pn,S.knuckle*.285+r)}
+  /** lay the fingers round a bar of radius r in the palm, joint by joint, so that none goes through it. t: the slant of the bar in the hand, k: 0 open .. 1 closed */
+  wrap(S,r,t,k){const R=this.rest,K=S.knuckle,w=R['hand_'+S.k],cn=K*.285+r,tan=Math.tan(t),D=v0,E=v1,C=q4,Cp=q5;
+    for(const f of['index','middle','ring','pinky','thumb']){const th=f==='thumb',J=[1,2,3].map(i=>R[`${f}_0${i}_${S.k}`]),at=v=>{D.copy(v).sub(w.p);return[D.dot(S.fw),D.dot(S.pn),D.dot(S.kn)]};let[x,y,z]=at(J[0].p);const far=r+K*(th?.265:.215)+.0015,cf=K*.78+z*tan;let a0=th?Math.PI/2:0;Cp.identity();
+      for(let i=0;i<3;i++){const d=c0.copy(i<2?J[i+1].p:J[2].p).sub(i<2?J[i].p:J[1].p),L=d.length()*(i<2?1:.85);d.normalize();const u=cf-x,v=cn-y,m=Math.hypot(u,v),q=Math.max(-1,Math.min(1,(m*m+L*L-far*far)/(2*m*L))); // the next joint lies just off the bar: fingers go round it one way, the thumb the other
+        let a=Math.atan2(v,u)+(th?1:-1)*Math.acos(q);a=th?Math.max(a0-1.2,Math.min(a0,a)):Math.max(a0,Math.min(a0+1.75,a));a0=a;
+        E.copy(S.fw).multiplyScalar(Math.cos(a)).addScaledVector(S.pn,Math.sin(a));if(th&&!i)E.addScaledVector(S.kn,.30).normalize();x+=Math.cos(a)*L;y+=Math.sin(a)*L;
+        d.applyQuaternion(Cp);C.setFromUnitVectors(d,E).multiply(Cp);const o=this.b[`${f}_0${i+1}_${S.k}`];q2.copy(Cp).multiply(i?J[i-1].w:w.w).invert().multiply(C).multiply(J[i].w);o.quaternion.slerp(q2,k);Cp.copy(C)}}}
+  /** where the middle of the closed fist is now, in the world */
+  fist(i,r){const S=this.side[i],H=this.b['hand_'+S.k],w=H.getWorldQuaternion(new THREE.Quaternion()).multiply(this.rest['hand_'+S.k].w.clone().invert());return this.tunnel(S,r).applyQuaternion(w).add(H.getWorldPosition(v0))}
+  /** one arm. h: {p: where the wrist goes, f,l: along the fingers and towards the thumb, in the frame of the rider}
+   *  or {g: a point on a rope or bar, ax: its direction towards the thumb, both in the world, r: its radius, slant: how far it may lie aslant in the hand}: the fist closes round it and the wrist bends as far as that takes; free 0..1 lets go of it, over to p,f,l */
+  hand(S,h){const k='_'+S.k,H=this.b['hand'+k],L=this.b['lowerarm'+k],w0=this.rest['hand'+k].w,rq=this.rq,pole=(h.pole?h.pole.clone():new V3(S.s*.55,-.75,-.45)).applyQuaternion(rq),h0=S.hand0.clone().invert(),free=h.g?h.free||0:1;
+    const own=h.f?rq.clone().multiply(basis(h.f,h.l)).multiply(h0):null;let Q=own,t=0;const p=new V3(),m=h.slant??.36;if(free>=1)p.copy(h.p);
+    else{const ax=h.ax.clone().normalize(),f=new V3(),l=new V3(),c=this.tunnel(S,h.r);p.copy(h.g);
+      for(let n=0;n<4;n++){this.limb('upperarm'+k,'lowerarm'+k,'hand'+k,p,pole);f.copy(H.getWorldPosition(v0)).sub(L.getWorldPosition(v1)).normalize();const along=f.dot(ax);f.addScaledVector(ax,-along).normalize();
+        t=Math.max(-m,Math.min(m,Math.asin(Math.max(-1,Math.min(1,along)))*.45));l.copy(ax).multiplyScalar(Math.cos(t)).addScaledVector(f,-Math.sin(t));f.multiplyScalar(Math.cos(t)).addScaledVector(ax,Math.sin(t)); // a rope may lie a little aslant in the fist, that spares the wrist
+        Q=basis(f,l).multiply(h0);p.copy(h.g).sub(v2.copy(c).applyQuaternion(Q))}
+      if(free>0){p.lerp(h.p,free);Q.slerp(own,free)}this.wrap(S,h.r,t,1-free)}
+    this.limb('upperarm'+k,'lowerarm'+k,'hand'+k,p,pole);if(Q)this.orient(H,Q.multiply(w0))}
+  gear(h){this.helmet.visible=h;this.cap.visible=!h;if(this.glove)this.glove.material=h?this.gloveM:this.skin}
   pose(n){this.kind=n;this.pack.visible=n==='stand'||n==='bike';this.straps.visible=this.pack.visible||n==='para'}
   /** turn a bone about an axis given in the rest pose of the body; carries its parents' motion */
   bend(k,ax,an){const r=this.rest[k];q.setFromAxisAngle(ax,an);q2.copy(r.pw).invert();this.b[k].quaternion.premultiply(q3.copy(q2).multiply(q).multiply(r.pw))}
@@ -105,6 +126,10 @@ export class Rider{
     if(k<1){for(const n in B)B[n].quaternion.slerpQuaternions(this.save[n],q4.copy(B[n].quaternion),k);this.in.position.lerpVectors(this.sp,v0.copy(this.in.position),k)}}
   aim(o,from,to){q.setFromUnitVectors(from.normalize(),to.normalize());o.parent.getWorldQuaternion(q2);q3.copy(q2).invert().multiply(q).multiply(q2);o.quaternion.premultiply(q3)}
   orient(o,w){o.parent.getWorldQuaternion(q2);o.quaternion.copy(q2.invert().multiply(w));o.updateWorldMatrix(false,true)}
+  /** the machines are made for a grown-up: the body moves, by as little as it can, until every foot and hand reaches the place meant for it */
+  fit(o){const p=k=>this.rest[k].p,r=this.build,h=v0.set(...o.hip),lean=q5.setFromAxisAngle(X,o.pitch||0);
+    for(let n=0;n<12;n++)for(const[T,k,L]of[[o.foot,'thigh_',r.leg*.985],[o.hand,'upperarm_',r.arm*.97]])this.side.forEach((S,i)=>{if(!T?.[i])return;v1.copy(p(k+S.k)).sub(this.hip);if(k==='upperarm_')v1.applyQuaternion(lean);v1.add(h);this.root.worldToLocal(v2.copy(T[i].g??T[i].p)).sub(v1);const d=v2.length()-(T[i].g?S.knuckle*.3+(T[i].free||0):0);if(d>L)h.addScaledVector(v2.normalize(),d-L)});
+    o.hip[0]=h.x;o.hip[1]=h.y;o.hip[2]=h.z}
   /** o: hip [x,y,z] in root space, pitch, roll, twist, look, nod; hands/feet: {p:world point, ...} */
   apply(o){const R=this.rest;for(const k in this.b)this.b[k].quaternion.copy(R[k].q);this.in.position.set(o.hip[0]-this.hip.x,o.hip[1]-this.hip.y,o.hip[2]-this.hip.z);
     this.in.position.y+=0;this.bend('pelvis',X,(o.pitch||0)*.45);for(const k of['spine_01','spine_02','spine_03'])this.bend(k,X,(o.pitch||0)*.183+(o.arch||0)/3);
@@ -112,8 +137,8 @@ export class Rider{
     const ff=o.fist||0;for(const k in this.curl){const[ax,an]=this.curl[k];if(ff)this.bend(k,ax,an*ff)}for(const k in this.loose){const[ax,an]=this.loose[k];if(ff<1)this.bend(k,ax,an*(1-ff))}for(const k in this.close){const[ax,an]=this.close[k];this.bend(k,ax,an)}
     this.root.updateWorldMatrix(true,true);this.root.getWorldQuaternion(this.rq??=new THREE.Quaternion());const rq=this.rq;
     this.side.forEach((S,i)=>{const f=o.foot?.[i];if(f){const pole=f.pole?f.pole.clone():new V3(S.s*.12,.1,1);this.limb('thigh_'+S.k,'calf_'+S.k,'foot_'+S.k,f.p,pole.applyQuaternion(rq));q.setFromAxisAngle(X,f.pitch||0);const w=(f.q||rq).clone().multiply(new THREE.Quaternion().setFromAxisAngle(Y,S.s*(f.out??.08)-S.s*.10)).multiply(q).multiply(R['foot_'+S.k].w);this.orient(this.b['foot_'+S.k],w)}
-      const h=o.hand?.[i];if(h){this.limb('upperarm_'+S.k,'lowerarm_'+S.k,'hand_'+S.k,h.p,(h.pole?h.pole.clone():new V3(S.s*.55,-.75,-.45)).applyQuaternion(rq));if(h.f){const w=rq.clone().multiply(basis(h.f,h.l)).multiply(S.hand0.clone().invert()).multiply(R['hand_'+S.k].w);this.orient(this.b['hand_'+S.k],w)}}})}
+      const h=o.hand?.[i];if(h)this.hand(S,h)})}
 }
 export const ANKLE=.075; // ankle joint above the sole of the shoe
-/** hand target for a bar: the wrist sits behind and above the grip so the palm rests on it */
-export function onBar(g,rq,s){const p=g.getWorldPosition(new V3());return{p:p.add(new V3(s*.004,.057,-.080).applyQuaternion(rq)),f:new V3(0,-.30,1),l:new V3(-s,0,0)}}
+/** hand target for a bar: the fist closes round it, thumb towards the middle */
+export function onBar(g,q,s,r){return{g:g.getWorldPosition(new V3()),ax:new V3(-s*.964,0,.266).applyQuaternion(q),r,slant:.12}} // the grips sweep back by 15 degrees

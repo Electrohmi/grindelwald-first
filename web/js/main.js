@@ -4,7 +4,7 @@ import {Trees,Grass,rocks,cullProps,cull} from './veg.js';
 import {railway,STOPS} from './rail.js';
 import {Floor,rivers,stream} from './floor.js';
 import {Train,FROM} from './train.js';
-import {folk} from './folk.js';
+import {folk,seat as sitUp,size} from './folk.js';
 import {Arrival} from './arrive.js';
 import {survey,center,hotels} from './center.js';
 import {roadworks,busBays,carParks} from './roads.js';
@@ -177,8 +177,8 @@ function step(dt,force){const m=st.mode;if(!m)return;const w=dt*(m==='gondola'||
   if(m==='para'){const f=st.f,man=Math.max(-1,Math.min(1,key.l-key.r+(key.ax||0))),ph=f.k;st.man=man||key.brake||key.tuck?3:Math.max(0,(st.man||0)-dt);const say=fly(f,{w:man,brake:key.brake?1:0,fast:key.tuck?1:0},dt,auto&&!st.man);
     if(say==='up'){snd.tick(300,.35,.12);toast('좌우로 기울여 날아 보세요. 땅에 닿기 직전에 브레이크를 누르면 사뿐히 내려앉아요')}if(say==='edge')toast('여기서부터는 바람이 다시 안쪽으로 데려다줘요');if(say==='land'){snd.tick(180,.4,Math.min(.25,.05+f.hit*.05));st.shake=Math.min(.7,f.hit*.12)}if(say==='end')finish();
     if(f.k>0&&f.k<4&&!st.done)st.t+=dt;st.v=f.v;st.max=Math.max(st.max,f.v);st.head=f.h;pos.set(f.x,f.y,f.z);fwd.set(Math.sin(f.h),0,Math.cos(f.h));st.sw=-f.b;
-    const R=wing.root,up=f.k===2?1:0;R.position.copy(pos);R.rotation.set(0,f.h,-f.b);st.pw=damp(st.pw||0,up*f.pit*-.5,3,dt);wing.body.rotation.x=st.pw+up*.012*Math.sin(st.t*1.3);wing.body.rotation.z=up*.02*Math.sin(st.t*.9);
-    const g=f.gone,q=g*g*(3-2*g);wing.top.position.y=.27;wing.sail.parent.rotation.x=f.k===0?f.rise:f.k===1?f.rise+f.pit*.5:f.pit*(1-q)+lay(f)*q;wing.top.scale.set(1-.18*q,1,1-.80*q);wing.shell.morphTargetInfluences[0]=f.legs;wing.brakes([f.l,f.r]);
+    const R=wing.root,up=f.k===2?1:0;R.position.copy(pos);R.position.y-=(.94-hiker.hip.y)*f.legs;R.rotation.set(0,f.h,-f.b);st.pw=damp(st.pw||0,up*f.pit*-.5,3,dt);wing.body.rotation.x=st.pw+up*.012*Math.sin(st.t*1.3);wing.body.rotation.z=up*.02*Math.sin(st.t*.9);
+    const g=f.gone,q=g*g*(3-2*g);wing.top.position.y=.27;wing.sail.parent.rotation.x=f.k===0?f.rise:f.k===1?f.rise+f.pit*.5:f.pit*(1-q)+lay(f,.94-hiker.hip.y)*q;wing.top.scale.set(1-.18*q,1,1-.80*q);wing.shell.morphTargetInfluences[0]=f.legs;wing.brakes([f.l,f.r],false,f.legs);
     if(f.k===1||f.k===3){const sp=Math.min(5.5,f.v);st.sm=damp(st.sm||0,Math.max(0,Math.min(1,(sp-1.9)/1.5)),6,dt);st.kk=damp(st.kk||0,Math.min(1,sp/.9),9,dt);const G=W.gait,op=st.ph;st.ph=(st.ph+sp*dt/((G.walk.L*(1-st.sm)+G.run.L*st.sm)*(hiker.gr?.L||.82)))%1;if(Math.floor(op*2)!==Math.floor(st.ph*2))snd.tick(260+Math.random()*120,.12,.10)}else st.kk=damp(st.kk||0,0,5,dt)}
   if(m==='walk'&&st.sit)seated(dt);else if(m==='walk'&&spots[st.spot]?.open)wander(dt);else if(m==='walk'){const T=st.T;
     // free walking: the stick points where to go as seen on screen, whichever way the camera looks
@@ -227,27 +227,28 @@ const PR={hip:[0,0,0],pitch:0,roll:0,twist:0,look:0,nod:0};
 function prone(i,k,t=0){const R=hiker.root,s0=eagle.slot[i],an=Math.PI/2-.13;R.rotation.set(an,0,0);R.position.set(0,-1.10,.035).applyEuler(R.rotation);R.position.add(s0);R.updateWorldMatrix(true,true);const W3=(x,y,z)=>R.localToWorld(new V3(x,y,z)),f=(st.v||0)/23;
   // the flying position: flat on the belly, legs straight back, both arms stretched out ahead
   Object.assign(PR,{pitch:0,nod:-1.12,arch:-.20,look:i===1?st.sw*.5:[.12,0,-.10,.10][i],fist:.05,foot:[1,-1].map((s,j)=>({p:W3(s*(.10+.015*j),.085+.012*Math.sin(t*2.1+j*2),-.10-.03*j+.012*Math.sin(t*3+j)),pitch:1.30,out:.06,pole:new V3(s*.05,-.1,1)})),
-    hand:[1,-1].map((s,j)=>{const w=Math.sin(t*9+j*2)*.010*f,p=new V3(s*(.225+.03*[1,0,.5,1.2][i]),1.985,.05+w).lerp(new V3(s*.80,1.50,.02+w),k);return{p:W3(p.x,p.y,p.z),f:new V3(s*(.05+.95*k),1-.92*k,-.05),l:new V3(-s*(1-k),k,.02).normalize(),pole:new V3(s*1,.1,.15)}})});PR.hip=[0,.95,0];hiker.apply(PR)}
+    hand:[1,-1].map((s,j)=>{const w=Math.sin(t*9+j*2)*.010*f,p=new V3(s*(.225+.03*[1,0,.5,1.2][i]),1.985,.05+w).lerp(new V3(s*.80,1.50,.02+w),k);return{p:W3(p.x,p.y,p.z),f:new V3(s*(.05+.95*k),1-.92*k,-.05),l:new V3(-s*(1-k),k,.02).normalize(),pole:new V3(s*1,.1,.15)}})});PR.hip=[0,.95,-.045];hiker.apply(PR)}
 const F=()=>({p:new V3()}),fL=[F(),F()],wq=new THREE.Quaternion(),H3=[0,0,0];
 function rider(){const m=st.mode;if(m==='glider'){prone(1,st.kk||0,st.t);return}const o={hip:H3,foot:fL,pitch:0,roll:0,twist:0,look:0,nod:0},R=hiker.root;R.updateWorldMatrix(true,false);R.getWorldQuaternion(wq);const W3=(p,x,y,z)=>R.localToWorld(p.set(x,y,z));for(const f of fL){f.pitch=0;f.out=.08;f.pole=f.q=null}
-  const v=m==='cart'?cart:bike,grips=(a)=>{v.root.updateWorldMatrix(true,true);const q=new THREE.Quaternion();return v.grip.map((g,i)=>onBar(g,g.parent.getWorldQuaternion(q),i?-1:1))};
-  if(m==='cart'){H3[0]=0;H3[1]=.405+st.bump*.3;H3[2]=-.125;o.pitch=-.20;o.roll=-st.sm*.10+st.lean*.3;o.nod=.16;o.look=st.sm*.30;o.hand=grips();o.fist=1;v.peg.forEach((g,i)=>{const q=g.parent.getWorldQuaternion(new THREE.Quaternion());g.getWorldPosition(fL[i].p);fL[i].q=q;fL[i].pitch=-.545;fL[i].out=.10;fL[i].pole=new V3(i?-.22:.22,1,.35)})}
-  else if(m==='bike'){const k=st.kk||0,c=Math.sin(st.ph),up=Math.max(0,Math.cos(st.ph));H3[0]=.012+k*.022;H3[1]=.985-k*(.055+.03*c)+st.bump*.5-Math.min(.05,st.v*.004);H3[2]=-.10+k*.05;o.pitch=.20+k*.17+Math.min(.10,st.v*.008);o.nod=-.12-k*.12;o.look=st.sm*.32;o.roll=-st.sm*.05;o.hand=grips();o.fist=1;
-    v.deck.forEach((g,i)=>{g.getWorldPosition(fL[i].p);R.worldToLocal(fL[i].p);const p=fL[i].p;p.y+=ANKLE+.004;p.z-=.05;fL[i].out=i?.34:.10;if(i&&k>.001){const x=-.215,th=v.root.rotation.z,y=(ANKLE+.004+up*.13-x*Math.sin(th))/Math.cos(th)-v.body.position.y,z=-.06-.36*c;p.lerp(tmp.set(x,y,z),k);fL[i].pitch=k*(c>0?c*.55:c*.22);fL[i].out=.34-.26*k}R.localToWorld(p)})}
+  const v=m==='cart'?cart:bike,grips=(a)=>{v.root.updateWorldMatrix(true,true);const q=new THREE.Quaternion();return v.grip.map((g,i)=>onBar(g,g.parent.getWorldQuaternion(q),i?-1:1,v.thick))};
+  if(m==='cart'){H3[0]=0;H3[1]=.405+st.bump*.3;H3[2]=-.125;o.pitch=-.20;o.roll=-st.sm*.10+st.lean*.3;o.nod=.16;o.look=st.sm*.30;o.hand=grips();o.fist=1;v.peg.forEach((g,i)=>{const q=g.parent.getWorldQuaternion(new THREE.Quaternion());g.getWorldPosition(fL[i].p);fL[i].q=q;fL[i].pitch=-.545;fL[i].out=.10;fL[i].pole=new V3(i?-.22:.22,1,.35)});hiker.fit(o)}
+  else if(m==='bike'){const k=st.kk||0,c=Math.sin(st.ph),up=Math.max(0,Math.cos(st.ph));H3[0]=.012+k*.022;H3[1]=.24+hiker.build.leg*.865-k*(.055+.03*c)+st.bump*.5-Math.min(.05,st.v*.004);H3[2]=-.10+k*.05;o.pitch=.20+k*.17+Math.min(.10,st.v*.008);o.nod=-.12-k*.12;o.look=st.sm*.32;o.roll=-st.sm*.05;o.hand=grips();o.fist=1;
+    v.deck.forEach((g,i)=>{g.getWorldPosition(fL[i].p);R.worldToLocal(fL[i].p);const p=fL[i].p;p.y+=ANKLE+.004;p.z-=.05;fL[i].out=i?.34:.10;if(i&&k>.001){const x=-.215,th=v.root.rotation.z,y=(ANKLE+.004+up*.13-x*Math.sin(th))/Math.cos(th)-v.body.position.y,z=-.06-.36*c;p.lerp(tmp.set(x,y,z),k);fL[i].pitch=k*(c>0?c*.55:c*.22);fL[i].out=.34-.26*k}R.localToWorld(p)});hiker.fit(o)}
   else if(m==='flyer'){const k=st.kk||0;H3[0]=0;H3[1]=.12;H3[2]=0;o.pitch=-.12-k*.05;o.nod=.05;o.twist=0;o.look=st.sw*.4;harness.root.updateWorldMatrix(true,true);const g=['grip_l','grip_r'].map(n=>harness.m.getObjectByName(n)),fr=(1-k)*Math.min(1,Math.max(0,(st.v-8)/4));st.fr=damp(st.fr||0,fr,3,1/60);o.fist=1-st.fr;
-    o.hand=g.map((q,i)=>{const s=i?-1:1,p=q.getWorldPosition(new V3());R.worldToLocal(p);p.y-=.07;p.x+=s*.012;p.z-=.02;p.lerp(new V3(s*.68,.66+Math.sin(st.t*2.1+i)*.03,.10),st.fr);R.localToWorld(p);return{p,f:st.fr>.5?new V3(s,.12,.1):new V3(-s*.05,1,.05),l:st.fr>.5?new V3(0,0,1):new V3(-s,0,0),pole:new V3(s*.9,-.5,-.1)}});
-    fL.forEach((f,i)=>{const s=i?-1:1,w=Math.sin(st.t*2+i*2)*.02;W3(f.p,s*(.12-k*.02),-.26+k*.18+w,.52+k*.02);f.pitch=.12;f.pole=new V3(s*.1,1,.5)})}
-  else if(m==='para'){const f=st.f,l=f.legs,e=1-l,by=(x,y,z)=>R.localToWorld(new V3(x,y,z));H3[0]=0;H3[1]=.94;H3[2]=0;o.pitch=-.40*e+.05*l;o.nod=.24*e-.02;o.look=f.b*.45;o.fist=1;wing.root.updateMatrixWorld(true);const run=st.kk>.004&&f.k!==2;
-    fL.forEach((q,i)=>{const s=i?-1:1,w=Math.sin(st.t*1.6+i*2)*.012*e;W3(q.p,s*(.105+.01*l),(.70+w)*e+(f.k===2?.10+.05*i:ANKLE)*l,.78*e+(f.k===2?.10-.16*i:0)*l);q.pitch=(f.k===2?.12:0);q.pole=new V3(s*.1,1,.5)});
-    o.hand=[0,1].map(i=>{const s=i?-1:1,p=wing.top.localToWorld(wing.hold(i,wing.pull[i],new V3()));R.worldToLocal(p);p.y-=.085;p.z-=.02;return{p:R.localToWorld(p),f:new V3(-s*.12,1,.12),l:new V3(-s*.9,0,-.35).normalize(),pole:new V3(s*.9,-.55,-.25)}});
-    hiker.apply(o);if(run){hiker.gait(W.gait,st.ph,st.sm,Math.min(1,st.kk),0);hiker.reach(o.hand)}return}
-  else if(m==='gondola'&&!st.out||m==='train'&&!st.out){H3[0]=0;H3[1]=.545;H3[2]=.02;o.pitch=-.04;o.look=.35+Math.sin(st.t*.23)*.35;o.nod=.05;fL.forEach((f,i)=>{const s=i?-1:1;W3(f.p,s*.13,ANKLE,.47);f.pole=new V3(s*.08,1,.6)});o.hand=[1,-1].map(s=>({p:W3(new V3(),s*.135,.665,.33),f:new V3(-s*.12,-.18,1),l:new V3(-s,0,0),pole:new V3(s*.8,-.6,-.5)}))}
+    o.hand=g.map((q,i)=>{const s=i?-1:1,p=R.localToWorld(new V3(s*.68,.66+Math.sin(st.t*2.1+i)*.03,.20));return{g:q.getWorldPosition(new V3()),ax:new V3(s*.058,.982,-.182).transformDirection(q.parent.matrixWorld),r:.010,free:st.fr,p,f:new V3(s,.12,.1),l:new V3(0,0,1),pole:new V3(s*.9,-.75,-.45)}});
+    fL.forEach((f,i)=>{const s=i?-1:1,w=Math.sin(st.t*2+i*2)*.02;const S=hiker.build.leg/.86;W3(f.p,s*(.12-k*.02),.12+(-.38+k*.18)*S+w,(.52+k*.02)*S);f.pitch=.12;f.pole=new V3(s*.1,1,.5)});hiker.fit(o)}
+  else if(m==='para'){const f=st.f,l=f.legs,e=1-l,by=(x,y,z)=>R.localToWorld(new V3(x,y,z));const S=hiker.build.leg/.86,low=(.94-hiker.hip.y)*l;R.position.y=-.94+low;R.updateWorldMatrix(true,false);H3[0]=0;H3[1]=.94-low;H3[2]=-.055;o.pitch=-.40*e+.05*l;o.nod=.24*e-.02;o.look=f.b*.45;o.fist=1;wing.root.updateMatrixWorld(true);const run=st.kk>.004&&f.k!==2;
+    fL.forEach((q,i)=>{const s=i?-1:1,w=Math.sin(st.t*1.6+i*2)*.012*e;W3(q.p,s*(.105+.01*l),(.94-.24*S+w)*e+(f.k===2?.10+.05*i:ANKLE)*l,.78*S*e+(f.k===2?.10-.16*i:0)*l);q.pitch=(f.k===2?.12:0);q.pole=new V3(s*.1,1,.5)});
+    o.hand=[0,1].map(i=>{const s=i?-1:1,g=wing.top.localToWorld(wing.hold(i,wing.pull[i],new V3()));return{g,ax:wing.up[i].clone().transformDirection(wing.top.matrixWorld),r:.012,pole:new V3(s*.9,-.75,-.35)}});
+    hiker.fit(o);hiker.apply(o);if(run){hiker.gait(W.gait,st.ph,st.sm,Math.min(1,st.kk),0);hiker.in.position.z+=H3[2]*Math.min(1,st.kk);hiker.reach(o.hand)}return}
+  else if(m==='gondola'&&!st.out||m==='train'&&!st.out){sitUp(hiker,.448,.35+Math.sin(st.t*.23)*.35);return}
   else{ // standing pose; walking and running are motion capture laid over it
-    H3[0]=0;H3[1]=.935+Math.sin(clock.t*1.6)*.002;H3[2]=0;o.pitch=.03;o.nod=-.02;o.fist=.65*(st.sm||0)*(st.kk||0);fL.forEach((f,i)=>{const s=i?-1:1;W3(f.p,s*.095,ANKLE,-.02)});
-    o.hand=[1,-1].map(s=>({p:W3(new V3(),s*.236,.862,.055),f:new V3(-s*.10,-1,.20),l:new V3(-s*.42,0,1),pole:new V3(s*.42,-.2,-1)}));
-    const sit=st.sit||(st.out?st.up:null);if(sit?.k>0){const q=sit.k,w=q*q*(3-2*q),f=.46*(1-w),b=sit.b,sw=Math.sin(Math.PI*w); // the feet stay where they stood; the hips go down and back, the trunk leans forward on the way
-      H3[1]+=(b.seat+.097-H3[1])*w;H3[2]=0;o.pitch=.03+.42*sw-.05*w;o.nod=-.02-.18*sw+.03*w;o.look=w*Math.sin(clock.t*.21)*.35;fL.forEach((l,i)=>{const s=i?-1:1;W3(l.p,s*(.095+.045*w),ANKLE,.46*w-.02);l.pole=new V3(s*.08,1,.6)});
-      o.hand=[1,-1].map(s=>{const a=new V3(s*.236,.862,.055).lerp(new V3(s*.135,b.seat+.217,.33),w);return{p:W3(a,a.x,a.y,a.z),f:new V3(-s*.11,-1+.82*w,.2+.8*w),l:new V3(-s*(.42+.58*w),0,1-w),pole:new V3(s*(.42+.4*w),-.2-.4*w,-1+.5*w)}})}
+    const S=size(hiker),up=hiker.hip.y*.997,hx=hiker.rest.upperarm_l.p.x+.050,hy=hiker.rest.upperarm_l.p.y-S.arm*.965,fx=S.wide-.012;
+    H3[0]=0;H3[1]=up+Math.sin(clock.t*1.6)*.002;H3[2]=0;o.pitch=.03;o.nod=-.02;o.fist=.65*(st.sm||0)*(st.kk||0);fL.forEach((f,i)=>{const s=i?-1:1;W3(f.p,s*fx,ANKLE,-.02)});
+    o.hand=[1,-1].map(s=>({p:W3(new V3(),s*hx,hy,.055),f:new V3(-s*.10,-1,.20),l:new V3(-s*.42,0,1),pole:new V3(s*.42,-.2,-1)}));
+    const sit=st.sit||(st.out?st.up:null);if(sit?.k>0){const q=sit.k,w=q*q*(3-2*q),hip=sit.b.seat+.10,sw=Math.sin(Math.PI*w); // the hips go down and back, the trunk leans forward on the way; short legs end up off the floor
+      H3[1]+=(hip-H3[1])*w;H3[2]=0;o.pitch=.03+.42*sw-.05*w;o.nod=-.02-.18*sw+.03*w;o.look=w*Math.sin(clock.t*.21)*.35;fL.forEach((l,i)=>{const s=i?-1:1;W3(l.p,s*(fx+.042*w),ANKLE+(Math.max(ANKLE,hip-S.shin*.99)-ANKLE)*w,(.04+S.thigh*.97)*w-.02);l.pole=new V3(s*.08,1,.6)});
+      o.hand=[1,-1].map(s=>{const a=new V3(s*hx,hy,.055).lerp(new V3(s*(S.wide+.03),hip+.13,.02+S.thigh*.62),w);return{p:W3(a,a.x,a.y,a.z),f:new V3(-s*.11,-1+.82*w,.2+.8*w),l:new V3(-s*(.42+.58*w),0,1-w),pole:new V3(s*(.42+.4*w),-.2-.4*w,-1+.5*w)}})}
     hiker.apply(o);if(st.kk>.004)hiker.gait(W.gait,st.ph,st.sm,Math.min(1,st.kk),st.grade||0);return}
   hiker.apply(o)}
 

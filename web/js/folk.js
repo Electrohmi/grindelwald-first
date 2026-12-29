@@ -13,7 +13,7 @@ const OUT=[[3,-1330.4,2209.1,LOOK+.1,0],[7,-1329.7,2210.7,LOOK-.15,0],[5,-1326.2
 const WALKERS=[[0,1.64,-.36],[6,1.68,.40]];
 const wq=new THREE.Quaternion(),at=(R,x,y,z)=>R.localToWorld(new V3(x,y,z));
 /** lengths of this body, once: of thigh, shin and arm */
-const size=r=>r.size??=(()=>{const p=n=>r.rest[n].p,d=(a,b)=>p(a).distanceTo(p(b));return{thigh:d('thigh_l','calf_l'),shin:d('calf_l','foot_l'),arm:d('upperarm_l','lowerarm_l')+d('lowerarm_l','hand_l'),wide:Math.abs(p('thigh_l').x),tall:p('head').y}})();
+export const size=r=>r.size??=(()=>{const p=n=>r.rest[n].p,d=(a,b)=>p(a).distanceTo(p(b));return{thigh:d('thigh_l','calf_l'),shin:d('calf_l','foot_l'),arm:d('upperarm_l','lowerarm_l')+d('lowerarm_l','hand_l'),wide:Math.abs(p('thigh_l').x),tall:p('head').y}})();
 /** sitting upright, hands on the thighs; short legs do not reach the floor */
 export function seat(r,high,look=0){const R=r.root,S=size(r),hip=high+.10,y=Math.max(ANKLE,hip-S.shin*.99),z=.02+S.thigh*.97;R.updateWorldMatrix(true,false);
   r.apply({hip:[0,hip,.02],pitch:-.04,nod:.05,look,foot:[1,-1].map(s=>({p:at(R,s*(S.wide+.03),y,z),pole:new V3(s*.08,1,.6)})),hand:[1,-1].map(s=>({p:at(R,s*(S.wide+.03),hip+.13,.02+S.thigh*.62),f:new V3(-s*.12,-.18,1),l:new V3(-s,0,0),pole:new V3(s*.8,-.6,-.5)}))})}

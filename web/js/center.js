@@ -41,7 +41,7 @@ export function survey(){street();const D=W.land.a;for(const P of PARTS){let a=1
   // the survey runs up over the sunken building; along its front the ground goes in level, as the floor of the shop does
   {const Q=W.floor.P,S=pairs(SHOP),L=[];for(let i=0;i<Q.length;i+=3){const x=Q[i],z=Q[i+2];if(x<-1322||x>-1254||z<2154||z>2207)continue;const d=edge(S,x,z);if(d<-1||d>9)continue;const e=.3;let gx=edge(S,x+e,z)-edge(S,x-e,z),gz=edge(S,x,z+e)-edge(S,x,z-e);const l=Math.hypot(gx,gz)||1;L.push([i+1,Math.min(Q[i+1],height(x-gx/l*(d+1.2),z-gz/l*(d+1.2))+.02)])}for(const[i,y]of L)Q[i]=y}
   const base=height;STREET.ground=(x,z)=>{W.deck=null;const y=base(x,z);W.deck=deck;return y};W.deck=deck;
-  W.clear=(x,z)=>x>X0-1&&x<X1+1&&z>2131&&z<2147||edge(SQ,x,z)>-1||edge(FO,x,z)>-1||x>-1346&&x<-1326&&z>2199&&z<2246;W.plant=PLANT}
+  W.clear=(x,z)=>!(x<X0-1||x>-1298||z<2131||z>2246)&&(x>X0-1&&x<X1+1&&z>2131&&z<2147||edge(SQ,x,z)>-1||edge(FO,x,z)>-1||x>-1346&&x<-1326&&z>2199&&z<2246);W.plant=PLANT}
 const FONT='"Fira Sans",Inter,sans-serif';
 const card=(w,h,px,draw,o={})=>{const c=document.createElement('canvas');c.width=Math.round(w*px);c.height=Math.round(h*px);const g=c.getContext('2d');g.scale(px,px);draw(g,w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return lam({map:t,side:2,...o},{key:'card'})};
 const say=(g,t,x,y,s,c,w=700,al='center')=>{g.font=`${w} ${s}px ${FONT}`;g.fillStyle=c;g.textAlign=al;g.textBaseline='middle';g.fillText(t,x,y)};

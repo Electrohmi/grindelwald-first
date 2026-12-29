@@ -13,19 +13,20 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke
 h1,h2,p{margin:0}em{font-style:italic;font-weight:500}.row{display:flex;gap:10px;flex-wrap:wrap}
 
 #load{position:fixed;inset:0;z-index:5;display:flex;align-items:flex-end;background:linear-gradient(#36467f,#4a4a86 45%,#23293c 60%,#101820)}
-/* the Eiger before and at sunrise: the light comes down the north face as the download goes on (--d) */
-@property --d{syntax:'<percentage>';inherits:true;initial-value:0%}
-#load{--d:0%;transition:--d .9s linear}#load img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:52% 30%;pointer-events:none}
-#load .sun{-webkit-mask-image:linear-gradient(#000 calc(var(--d) - 32%),transparent var(--d));mask-image:linear-gradient(#000 calc(var(--d) - 32%),transparent var(--d))}
+/* the Eiger before and at sunrise: the light comes down the north face as the download goes on (--d, 0 to 133).
+   Only transforms move, the picture against its window: the browser goes on moving those while the game is being built, a mask it could not */
+#load{--d:0;overflow:hidden}#load img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:52% 30%;pointer-events:none}
+#load .sun{position:absolute;inset:0 0 auto;height:133%;overflow:hidden;pointer-events:none;-webkit-mask-image:linear-gradient(#000 76%,transparent);mask-image:linear-gradient(#000 76%,transparent);transform:translateY(calc((var(--d)/133 - 1)*100%));transition:transform .9s linear;will-change:transform}
+#load .sun img{height:75.188%;transform:translateY(calc((133 - var(--d))*1%));transition:transform .9s linear;will-change:transform}
 #load:after{content:'';position:absolute;inset:40% 0 0;background:linear-gradient(transparent,rgba(8,12,24,.72));pointer-events:none}
-.ready #load{--d:133%}.lift #load{pointer-events:none;background:none}.lift #load img,.lift #load:after{opacity:0;transition:opacity 2.4s .3s ease-in-out}.lift #load .in{opacity:0;transform:translateY(12px);transition:opacity .9s,transform .9s}
+.ready #load{--d:133}.lift #load{pointer-events:none;background:none}.lift #load img,.lift #load:after{opacity:0;transition:opacity 2.4s .3s ease-in-out}.lift #load .in{opacity:0;transform:translateY(12px);transition:opacity .9s,transform .9s}
 #load .in{position:relative;z-index:1;padding:0 max(28px,env(safe-area-inset-right)) max(44px,calc(env(safe-area-inset-bottom) + 28px)) max(36px,env(safe-area-inset-left));width:min(760px,100%)}
 #load .ch{width:52px;height:52px;margin-bottom:18px}
 @font-face{font-family:Title;src:url(icons/title.woff2) format('woff2');font-weight:700}/* Noto Serif KR (OFL), only the letters of the title */
 #load h1{font:700 clamp(40px,8vw,76px)/1.1 Title,var(--serif);letter-spacing:-.02em;margin-bottom:16px;text-shadow:0 2px 24px rgba(0,20,40,.35)}
 #load h1 em{display:block;font:italic 500 .44em/1.2 var(--serif);letter-spacing:0;margin-bottom:.35em}
 #load p{min-height:24px;margin-bottom:14px}#load .row button{min-height:54px;padding:0 26px}
-#bar{height:4px;background:rgba(255,255,255,.3);border-radius:3px;overflow:hidden;width:min(360px,100%)}#bar i,.pb i{display:block;height:100%;background:var(--y);transform:scaleX(0);transform-origin:left}
+#bar{height:4px;background:rgba(255,255,255,.3);border-radius:3px;overflow:hidden;width:min(360px,100%)}#bar i,.pb i{display:block;height:100%;background:var(--y);transform:scaleX(0);transform-origin:left}#bar i{transition:transform .9s linear;will-change:transform}
 
 #hud{position:fixed;inset:0;pointer-events:none}
 #hud:before,#hud:after{content:"";position:absolute;left:0;right:0;height:190px}#hud:before{top:0;background:linear-gradient(rgba(8,18,26,.42),transparent)}#hud:after{bottom:0;background:linear-gradient(transparent,rgba(8,18,26,.34))}

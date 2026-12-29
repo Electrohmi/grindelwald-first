@@ -48,9 +48,16 @@ export class Floor{
       vp:'varying vec3 vC,vG;',vb:'vG=normal;vC=transformed-cameraPosition;',fp:MAP+MEADOW,fc:DRAW,fn:'normal=normalize((viewMatrix*vec4(nW,0.)).xyz);'});
     this.first=first;this.box=[];const v=new V3();for(let k=0;k<207;k++){const B=new THREE.Box3();for(let t=first[k]*3;t<first[k+1]*3;t++)B.expandByPoint(v.fromArray(P,I[t]*3));this.box.push(B)}
     const p=new THREE.BufferAttribute(P,3),q=new THREE.BufferAttribute(N,3),ix=new THREE.BufferAttribute(I,1);this.runs=[];
-    for(let k=0;k<27;k++){const g=new THREE.BufferGeometry();g.setAttribute('position',p);g.setAttribute('normal',q);g.setIndex(ix);g.boundingSphere=new THREE.Sphere(new V3(-2480,1000,1900),1700);const m=new THREE.Mesh(g,mat);m.frustumCulled=false;m.receiveShadow=true;m.renderOrder=4;m.name='floor';m.visible=false;scene.add(m);this.runs.push(m)}}
+    for(let k=0;k<27;k++){const g=new THREE.BufferGeometry();g.setAttribute('position',p);g.setAttribute('normal',q);g.setIndex(ix);g.boundingSphere=new THREE.Sphere(new V3(-2480,1000,1900),1700);const m=new THREE.Mesh(g,mat);m.frustumCulled=false;m.receiveShadow=true;m.renderOrder=4;m.name='floor';m.visible=false;scene.add(m);this.runs.push(m)}this.sheet(scene)}
+  /** the same ground for a viewer far off, a point every 12 m: from the mountain ten of the fine triangles would share one point of the picture */
+  sheet(scene){const S=12,w=Math.floor((RB.w*2-2)/S)+1,h=Math.floor((RB.h*2-2)/S)+1,p=[],n=[],ix=[],y=new Float32Array(w*h),X=i=>RB.x+Math.min(RB.w*2-2.01,Math.max(.01,i*(RB.w*2-2)/(w-1))),Z=j=>RB.z+Math.min(RB.h*2-2.01,Math.max(.01,j*(RB.h*2-2)/(h-1)));
+    for(let j=0;j<h;j++)for(let i=0;i<w;i++)y[j*w+i]=height(X(i),Z(j));const at=(i,j)=>y[Math.max(0,Math.min(h-1,j))*w+Math.max(0,Math.min(w-1,i))];
+    for(let j=0;j<h;j++)for(let i=0;i<w;i++){p.push(X(i),at(i,j),Z(j));const a=(at(i-1,j)-at(i+1,j))/(2*S),b=(at(i,j-1)-at(i,j+1))/(2*S),l=Math.hypot(a,1,b);n.push(a/l,1/l,b/l);
+      if(i<w-1&&j<h-1){const k=Math.min(8,(Z(j)+S/2-RB.z)/128|0)*23+Math.min(22,(X(i)+S/2-RB.x)/128|0);if(this.first[k]<this.first[k+1]){const q=j*w+i;ix.push(q,q+w,q+1,q+1,q+w,q+w+1)}}}
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(n,3));g.setIndex(ix);const m=this.far=new THREE.Mesh(g,this.mat);m.name='floor';m.receiveShadow=true;m.renderOrder=4;m.visible=false;m.userData.live=true;scene.add(m);this.all=new THREE.Box3().setFromObject(m)}
   /** squares side by side are drawn in one go */
-  update(cam,fr){let n=0;const R=this.runs,F=this.first,put=(a,b)=>{if(n<27){R[n].geometry.setDrawRange(F[a]*3,(F[b]-F[a])*3);R[n++].visible=true}else R[26].geometry.setDrawRange(R[26].geometry.drawRange.start,F[b]*3-R[26].geometry.drawRange.start)};
+  update(cam,fr){let n=0;const R=this.runs,F=this.first;if(this.far.visible=this.all.distanceToPoint(cam.position)>1500){for(const m of R)m.visible=false;return}
+    const put=(a,b)=>{if(n<27){R[n].geometry.setDrawRange(F[a]*3,(F[b]-F[a])*3);R[n++].visible=true}else R[26].geometry.setDrawRange(R[26].geometry.drawRange.start,F[b]*3-R[26].geometry.drawRange.start)};
     for(let j=0;j<9;j++){let a=-1,b=0;for(let i=0;i<23;i++){const k=j*23+i;if(F[k]===F[k+1]||!fr.intersectsBox(this.box[k]))continue;if(a>=0&&k-b>1){put(a,b);a=-1}if(a<0)a=k;b=k+1}if(a>=0)put(a,b)}while(n<27)R[n++].visible=false}}
 // ---------- water that flows: a band down every river and brook, its texture carried along with the stream
 export function rivers(scene,NAT){const rnd=mulberry(61),rocks=[];

@@ -51,7 +51,7 @@ export class Eagle extends Machine{constructor(){super('glider');this.w=['wing_l
   crew(rider,pose,seat){if(this.done)return;this.done=1;const tone={suit:['rgb','bgr','grb','gbr']};[0,2,3].forEach((i,n)=>{pose(i);rider.root.updateMatrixWorld(true);this.root.updateWorldMatrix(true,true);const inv=new THREE.Matrix4().copy(this.body.matrixWorld).invert();
       rider.root.traverse(o=>{if(!o.isMesh||!o.visible)return;for(let q=o;q&&q!==rider.root;q=q.parent)if(!q.visible)return;const g=o.geometry.clone(),A=g.attributes.position,P=new Float32Array(A.count*3),v=new V3(),m=new THREE.Matrix4().multiplyMatrices(inv,o.matrixWorld);
         if(o.isSkinnedMesh)o.skeleton.update();for(let k=0;k<A.count;k++){v.fromBufferAttribute(A,k);if(o.isSkinnedMesh)o.applyBoneTransform(k,v);v.applyMatrix4(m);P[k*3]=v.x;P[k*3+1]=v.y;P[k*3+2]=v.z}
-        g.deleteAttribute("normal");g.setAttribute('position',new THREE.BufferAttribute(P,3));g.deleteAttribute('skinIndex');g.deleteAttribute('skinWeight');g.deleteAttribute('tangent');g.boundingBox=g.boundingSphere=null;g.computeVertexNormals();let mt=o.material;if(mt.name==='suit'){mt=mt.clone();const s=tone.suit[n+1];env(mt,{key:'suit'+s,fc:`diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.${s}*1.25+.01,step(.03,diffuseColor.r-diffuseColor.b));`});shiny.push(mt);mt.envMap=o.material.envMap}
+        g.deleteAttribute("normal");g.setAttribute('position',new THREE.BufferAttribute(P,3));g.deleteAttribute('skinIndex');g.deleteAttribute('skinWeight');g.deleteAttribute('tangent');g.morphAttributes={};g.boundingBox=g.boundingSphere=null;g.computeVertexNormals();let mt=o.material;if(mt.name==='suit'){mt=mt.clone();const s=tone.suit[n+1];env(mt,{key:'suit'+s,fc:`diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.${s}*1.25+.01,step(.03,diffuseColor.r-diffuseColor.b));`});shiny.push(mt);mt.envMap=o.material.envMap}
         const q=new THREE.Mesh(g,mt);q.castShadow=q.receiveShadow=true;this.body.add(q)})})}}
 export class Harness extends Machine{constructor(){super('flyer')}}
 const X=new V3(1,0,0),Y=new V3(0,1,0),Z=new V3(0,0,1),a=new V3(),b=new V3(),c=new V3(),d1=new V3(),d2=new V3(),n=new V3(),t=new V3(),q=new THREE.Quaternion(),q2=new THREE.Quaternion(),q3=new THREE.Quaternion(),M4=new THREE.Matrix4();
@@ -64,6 +64,11 @@ function even(G){const o={n:G.n},H=G.n/2;for(const w of['walk','run']){const A=G
   for(const k of['ank_','toe_','ua_','fa_'])for(const[p,q]of['lr','rl'])B[k+p]=mix(A[k+p],A[k+q],[-1,1,1],k!=='ank_');
   B.hip=mix(A.hip,A.hip,[-1,1,1]);for(const k of['pu','cu'])B[k]=mix(A[k],A[k],[-1,1,1],1);for(const k of['pl','cl'])B[k]=mix(A[k],A[k],[1,-1,-1],1);
   const f=Math.min(...B.ank_l.map(v=>v[1]),...B.ank_r.map(v=>v[1]));for(const k of['hip','ank_l','ank_r'])B[k]=B[k].map(v=>[v[0],v[1]-f,v[2]])}return o}
+/** a second shape for an eye: pressed together to a dark line that sags a little; the light in it goes behind the skin */
+function lid(o,out){const A=o.geometry.attributes.position,n=A.count,D=new Float32Array(n*3),v=new V3(),P=Array.from({length:n},(_,i)=>new V3().fromBufferAttribute(A,i)),mid=(Math.min(...P.map(p=>p.x))+Math.max(...P.map(p=>p.x)))/2,spark=o.material.name==='glint';
+  for(const s of[1,-1]){const I=P.map((p,i)=>i).filter(i=>(P[i].x-mid)*s>0),lo=new V3(1e9,1e9,1e9),hi=lo.clone().negate();for(const i of I){lo.min(P[i]);hi.max(P[i])}const c=lo.clone().add(hi).multiplyScalar(.5),r=hi.clone().sub(c);
+    for(const i of I){const p=P[i],u=(p.x-c.x)/r.x;if(spark)v.set(c.x,c.y-r.y*3,lo.z-r.y*6);else v.set(c.x+(p.x-c.x)*1.06,c.y-r.y*.42+u*u*r.y*.24+(p.y-c.y)*.10,p.z);v.sub(p).toArray(D,i*3)}}
+  o.geometry.morphAttributes.position=[new THREE.BufferAttribute(D,3)];o.geometry.morphTargetsRelative=true;o.updateMorphTargets();out.push(o)}
 export class Rider{
   constructor(model=MODELS.hiker){this.root=new THREE.Group();this.in=new THREE.Group();this.root.add(this.in);this.in.add(model);this.root.updateMatrixWorld(true);this.b={};this.rest={};const g=model;g.traverse(o=>{if(o.isBone)this.b[o.name]=o;if(o.isSkinnedMesh)o.frustumCulled=false});
     for(const n of['helmet','cap','hair','pack','straps'])this[n]=g.getObjectByName(n)??new THREE.Object3D(); // the other travellers (folk.js) have neither helmet nor cap
@@ -76,7 +81,12 @@ export class Rider{
       for(const[f,k,z]of[['index',.95,.30],['middle',1,.38],['ring',.9,.46],['pinky',.85,.54]]){const d=flat(p(f+'_02').clone().sub(p(f+'_01'))),an=Math.atan2(new V3().crossVectors(d,md).dot(pn),d.dot(md));this.close[f+'_01_'+S.k]=[pn.clone(),an*k];for(let i=1;i<4;i++)this.loose[`${f}_0${i}_${S.k}`]=[kn.clone(),e*z*[.75,1.1,.7][i-1]]}
       this.loose['thumb_01_'+S.k]=[fw.clone(),sg(fw,th)*.38];if(this.cap.parent){const ax=fw.clone().multiplyScalar(sg(fw,th)*.38).addScaledVector(pn,-.42*Math.sign(new V3().crossVectors(pn,fw).dot(kn)));this.loose['thumb_01_'+S.k]=[ax.clone().normalize(),ax.length()]} // the hero's thumb stands off in the rest pose: back to the handthis.loose['thumb_02_'+S.k]=[kn.clone(),e*.22];this.loose['thumb_03_'+S.k]=[kn.clone(),e*.18];
       for(const f of['index','middle','ring','pinky'])for(let i=1;i<4;i++)this.curl[`${f}_0${i}_${S.k}`]=[kn.clone(),e*[1.05,1.15,.7][i-1]];this.curl['thumb_01_'+S.k]=[fw.clone(),sg(fw,th)*.45];this.curl['thumb_02_'+S.k]=[kn.clone(),e*.3]}
-    const d=(a,b)=>R[a].p.distanceTo(R[b].p);this.build={leg:d('thigh_l','calf_l')+d('calf_l','foot_l'),arm:d('upperarm_l','lowerarm_l')+d('lowerarm_l','hand_l')};this.o={};this.pose('stand')}
+    const d=(a,b)=>R[a].p.distanceTo(R[b].p);this.build={leg:d('thigh_l','calf_l')+d('calf_l','foot_l'),arm:d('upperarm_l','lowerarm_l')+d('lowerarm_l','hand_l')};this.o={};this.lids=[];g.traverse(o=>{if(o.isMesh&&(o.material.name==='eye'||o.material.name==='glint'))lid(o,this.lids)});this.wait=2;this.shut=0;this.pose('stand')}
+  /** the eyes shut for a moment now and then, at times twice in a row */
+  blink(dt){if(!this.lids.length)return;this.wait-=dt;if(this.wait<0){this.shut=1e-6;this.wait=Math.random()<.18?.30:1.6+Math.random()*Math.random()*6.5}
+    if(this.shut){this.shut+=dt;const t=this.shut,k=t<.06?t/.06:t<.11?1:Math.max(0,1-(t-.11)/.10);if(t>.21)this.shut=0;for(const o of this.lids)o.morphTargetInfluences[0]=k*k*(3-2*k)}}
+  /** the head turns, over whatever the body is doing: to the left if a is positive; it leans into the bend a little */
+  face(a){if(Math.abs(a)<.001)return;this.bend('neck_01',Y,a*.35);this.bend('head',Y,a*.65);this.bend('head',Z,-a*.10)}
   /** arms alone, over whatever the body is doing */
   reach(H){this.side.forEach((S,i)=>this.hand(S,H[i]))}
   /** from the wrist to the middle of a rope or bar of radius r that lies in the palm; rest pose */

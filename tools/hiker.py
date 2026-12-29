@@ -58,7 +58,8 @@ def main():
     target('ao'); sc.cycles.samples=24
     if not sc.world: sc.world=bpy.data.worlds.new('w')
     sc.world.light_settings.distance=.16
-    for shown in([n for n in LO if S.PARTS[n][5]!='helmet'],[n for n in LO if S.PARTS[n][5]=='helmet']):
+    # the eyes shade nothing: when they blink, the skin behind them shows
+    for shown in([n for n in LO if S.PARTS[n][5]!='helmet' and n not in('eyes','glint')],[n for n in LO if S.PARTS[n][5]=='helmet']):
         for n in LO: LO[n].hide_render=n not in shown
         sel([LO[n] for n in shown if LO[n] in tx]); bpy.ops.object.bake(type='AO',margin=6,use_clear=False)
     say('ao'); g=lambda k:(lambda a:(im[k].pixels.foreach_get(a),a.reshape(SZ,SZ,4))[1])(np.empty(SZ*SZ*4,'f'))

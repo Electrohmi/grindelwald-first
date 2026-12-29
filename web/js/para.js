@@ -30,7 +30,7 @@ function seat(S){const n=20,P=[],C=[],I=[],q=new THREE.Color(0x1d2b38),y=new THR
   S.forEach(([z,h,t,w],i)=>{const a=S[Math.max(0,i-1)],b=S[Math.min(S.length-1,i+1)],dz=b[0]-a[0],dh=b[1]-a[1],l=Math.hypot(dz,dh),nz=dh/l,ny=-dz/l;for(let k=0;k<=n;k++){const f=k/n*Math.PI*2,c=Math.cos(f),s=Math.sin(f),e=(v)=>Math.sign(v)*Math.pow(Math.abs(v),.62);P.push(e(c)*w,h-ny*e(s)*t,z-nz*e(s)*t);const m=Math.abs(c)>.97?y:q;C.push(m.r,m.g,m.b)}});
   for(let i=0;i<S.length-1;i++)for(let k=0;k<n;k++){const a=i*(n+1)+k,b=a+n+1;I.push(a,b,a+1,a+1,b,b+1)}
   for(const i of[0,S.length-1]){const o=P.length/3,[z,h]=S[i];P.push(0,h,z);C.push(q.r,q.g,q.b);for(let k=0;k<n;k++){const a=i*(n+1)+k;i?I.push(o,a+1,a):I.push(o,a,a+1)}}
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(P),3));g.setAttribute('color',new THREE.BufferAttribute(new Float32Array(C),3));g.setIndex(I);g.computeVertexNormals();return g}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(P),3));g.setAttribute('color',new THREE.BufferAttribute(new Float32Array(C),3));g.setIndex(I.reverse());g.computeVertexNormals();return g} // reversed, so that the faces look outwards
 const HOOK=[.215,.29,-.03]; // the karabiners, in front of the lowest ribs
 const riserTop=(s,r)=>v3(s*.275,.86,[.05,-.03,-.11][r]);
 export class Wing{

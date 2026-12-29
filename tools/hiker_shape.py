@@ -132,7 +132,7 @@ btop=lambda p:smax(np.sqrt((p[...,0]+.150)**2+(p[...,2]-ZB+.066)**2)-.0205,np.ab
 # webbing is a ribbon along a line of its own: laid over the highest quilts it meets, smooth, and the same all the way from the rucksack's top, over the shoulder, under the arm and back into its foot
 from scipy.spatial import cKDTree
 from scipy.ndimage import maximum_filter1d,gaussian_filter1d
-def ribbon(ctrl,up,half,thick,n=420):
+def ribbon(ctrl,up,half,thick,n=420,body=None):
     """ctrl: [(origin, direction, field)] cast on to the body; half(t): half width"""
     C=[]
     for o,d,g in ctrl: C.append(o if d is None else ray(g,o,d,900,.5))
@@ -140,7 +140,7 @@ def ribbon(ctrl,up,half,thick,n=420):
     T=np.gradient(Q,axis=0); T/=np.linalg.norm(T,axis=1)[:,None]; N=np.array([up(q) for q in Q]); N-=T*(N*T).sum(1)[:,None]; N/=np.linalg.norm(N,axis=1)[:,None]; N=gaussian_filter1d(N,9,axis=0,mode='nearest'); N/=np.linalg.norm(N,axis=1)[:,None]
     W=np.cross(T,N); Qs=[Q+W*half(t)[:,None]*k for k in(-.8,0,.8)]; h=np.zeros(n); S_=np.linspace(-.02,.035,60) # how far out the cloth reaches under the ribbon
     for q in Qs:
-        X=(q[:,None]+N[:,None]*S_[None,:,None]).reshape(-1,3).astype('f4'); v=coat(X).reshape(n,-1)<0; h=np.maximum(h,np.where(v.any(1),S_[v.shape[1]-1-np.argmax(v[:,::-1],1)],0))
+        X=(q[:,None]+N[:,None]*S_[None,:,None]).reshape(-1,3).astype('f4'); v=(body or coat)(X).reshape(n,-1)<0; h=np.maximum(h,np.where(v.any(1),S_[v.shape[1]-1-np.argmax(v[:,::-1],1)],0))
     h=gaussian_filter1d(maximum_filter1d(np.clip(h,0,.03),15),12,mode='nearest'); Q=Q+N*(h+thick*.35)[:,None]; tr=cKDTree(Q); H_=half(t)
     def f(p,mirror):
         q=(mir(p) if mirror else p).reshape(-1,3); d,i=tr.query(q,distance_upper_bound=.045,workers=1); far=~np.isfinite(d); i=np.where(far,0,i); e=q-Q[i]; a,b,c_=[np.abs((e*M[i]).sum(1)) for M in(W,N,T)]
@@ -167,8 +167,13 @@ def helmet(p):
     for c,w in((0,.017),(.075,.016),(.145,.014)): d=smax(d,-smax(smax(np.abs(a-c-.02*np.abs(z)*(c>0))-w,.075-y,.012),np.abs(z+.02)-.15,.02),.012)
     return d
 liner=lambda p:smax(ell(np.stack(tilt(p),-1).astype('f4'),(0,0,-.008),(.222,.206,.224)),-(tilt(p)[1]+.004),.01)
-def hstrap(p):
-    q=mir(p); return chain(q,[(.214,1.375,.03),(.196,1.24,.045),(.120,1.140,.050),(0,1.112,.050)],[.0062]*4)
+# its strap lies on the cheek like webbing: from under the rim, over the hair at the temple, in front of the ear and round under the chin
+def _hstrap():
+    def face(p): q=mir(p); d=smin(ell(p,(0,1.350,-.010),(.194,.205,.190)),ell(p,(0,1.258,.012),(.178,.138,.170)),.07); return smin(d,ell(q,(.085,1.222,.085),(.074,.060,.075)),.05) # the head without its neck
+    on=lambda p:np.minimum(face(p),hair(p)); C=[]
+    for a in(48,60,72,84,96,108,120,132,144,156,168,180,192): d=np.array([np.sin(np.radians(a)),np.cos(np.radians(a)),0]); C.append((np.array([0,1.262,.050-.014*ss(100,170,a)])+d*.4,-d,on if a<108 else face))
+    return ribbon(C,lambda q:np.array([q[0],q[1]-1.262,0]),lambda t:.0085+0*t,.0050,body=on)
+_hs=_hstrap(); hstrap=lambda p:_hs(p,True)
 c=lambda h:tuple((((h>>s&255)/255+.055)/1.055)**2.4 if (h>>s&255)>10 else (h>>s&255)/255/12.92 for s in(16,8,0))
 # name: field, box, step, colour, triangles, object, material
 B=lambda *a:np.array(a,'f4').reshape(2,3)
@@ -202,7 +207,7 @@ PARTS={
  'clip':(clip_,B(-.03,.92,.09,.03,.97,.20),.0012,0xf3e6c8,90,'straps','pack'),
  'helmet':(helmet,B(-.26,1.33,-.29,.26,1.65,.27),.0026,0xf4f1ea,1700,'helmet','pack'),
  'liner':(liner,B(-.25,1.33,-.27,.25,1.63,.25),.0040,0x2b2f36,400,'helmet','pack'),
- 'hstrap':(hstrap,B(-.23,1.09,-.01,.23,1.39,.08),.0020,0x2b2f36,260,'helmet','pack')}
+ 'hstrap':(hstrap,B(-.25,1.08,.0,.25,1.44,.09),.0016,0x2b2f36,700,'helmet','pack')}
 HK,HC=.90,V(0,1.135,0); HEADS=('head','eyes','glint','brows','mouth','hair','cap','pom','helmet','liner','hstrap'); full=lambda v:HC+(v-HC)/HK
 for n_ in HEADS:
     g_=PARTS[n_]; PARTS[n_]=(lambda p,f=g_[0]:f(full(p).astype('f4'))*HK,(g_[1]-HC)*HK+HC,g_[2]*HK)+g_[3:]

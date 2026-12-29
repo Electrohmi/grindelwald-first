@@ -34,7 +34,7 @@ function seat(S){const n=20,P=[],C=[],I=[],q=new THREE.Color(0x1d2b38),y=new THR
 const HOOK=[.215,.29,-.03]; // the karabiners, in front of the lowest ribs
 const riserTop=(s,r)=>v3(s*.275,.86,[.05,-.03,-.11][r]);
 export class Wing{
-  constructor(){this.root=new THREE.Group();this.body=new THREE.Group();this.top=new THREE.Group();this.root.add(this.top,this.body);this.root.rotation.order='YXZ';this.pull=[0,0];this.up=[new V3(0,1,0),new V3(0,1,0)];this.ends=[new V3(),new V3()];
+  constructor(){this.root=new THREE.Group();this.body=new THREE.Group();this.top=new THREE.Group();this.root.add(this.top,this.body);this.root.rotation.order='YXZ';this.pull=[0,0];this.low=0;this.up=[new V3(0,1,0),new V3(0,1,0)];this.ends=[new V3(),new V3()];
     const[g,te]=canopy();this.te=te;this.sail=new THREE.Mesh(g,lam({vertexColors:true,side:THREE.DoubleSide},{key:'sail',snow:'0.',fe:'{vec3 vd=normalize(vW-cameraPosition);outgoingLight+=diffuseColor.rgb*uSunCol*(.13+.16*max(0.,vd.y)+.25*pow(max(dot(vd,uSun),0.),3.));}'}));this.sail.castShadow=this.sail.receiveShadow=true;this.sail.frustumCulled=false;
     // lines: from three risers a side up to a fork, then to every fourth rib; the brake lines run from the hands to the trailing edge
     const L=[],a=new V3(),add=(p,q)=>L.push(p.x,p.y,p.z,q.x,q.y,q.z),U=[[.09,.18,.27],[.36,.45,.545],[.635,.727,.82]];
@@ -47,9 +47,9 @@ export class Wing{
     this.seat=new THREE.Mesh(merge(H.map(g=>{g=g.index?g.toNonIndexed():g;g.deleteAttribute('uv');return g})),dry());this.seat.castShadow=this.seat.receiveShadow=true;this.body.add(this.seat);
     const K=[bar(v3(0,-.062,0),v3(0,.052,0),.012,0x111417,8),bar(v3(0,-.076,0),v3(0,-.058,0),.019,0xe8b80c,10),bar(v3(0,.050,0),v3(0,.085,0),.007,0xe8b80c,6)]; // a stick on the end of the line, in the fist
     this.knob=[0,1].map(()=>{const m=new THREE.Mesh(merge(K),dry());m.castShadow=true;this.top.add(m);return m});this.brakes([0,0],true)}
-  /** where a hand holds its brake handle, in the frame of the wing: up by the riser, or drawn down beside the hip */
-  hold(i,b,o){const s=i?-1:1;return o.set(s*(.300+.065*b),.46-.30*b,.30-.06*b-.10*b*b)}
-  brakes(b,now){const P=this.sail.geometry.attributes.position,q=this.lines.geometry.attributes.position,d=this.pull;if(!now&&Math.abs(b[0]-d[0])+Math.abs(b[1]-d[1])<.004)return;d[0]=b[0];d[1]=b[1];
+  /** where a hand holds its brake handle, in the frame of the wing: up by the riser, or drawn down beside the hip; low: 1 on the ground, where the short arms have to reach it while running */
+  hold(i,b,o){const s=i?-1:1;return o.set(s*(.322+.055*b),.46-.08*this.low-.30*b,.30-.05*this.low-.06*b-.10*b*b)}
+  brakes(b,now,low=this.low){now||=Math.abs(low-this.low)>.004;if(now)this.low=low;const P=this.sail.geometry.attributes.position,q=this.lines.geometry.attributes.position,d=this.pull;if(!now&&Math.abs(b[0]-d[0])+Math.abs(b[1]-d[1])<.004)return;d[0]=b[0];d[1]=b[1];
     for(const[i,y,s,w]of this.te)P.array[i*3+1]=y-w*d[s]*.42;P.needsUpdate=true;let k=this.brakeAt;const f=new V3(),h=new V3(),t=new V3();
     this.bt.forEach((T,s)=>{this.hold(s,d[s],h);this.knob[s].position.copy(h);f.set(0,0,0);for(const e of T)f.add(e.p);f.multiplyScalar(1/T.length).lerp(h,.36);const u=this.up[s].copy(f).sub(h).normalize();this.knob[s].quaternion.setFromUnitVectors(t.set(0,1,0),u);h.addScaledVector(u,.085);q.setXYZ(k++,h.x,h.y,h.z);q.setXYZ(k++,f.x,f.y,f.z);for(const e of T){t.copy(e.p);t.y-=e.k*d[s]*.42;q.setXYZ(k++,f.x,f.y,f.z);q.setXYZ(k++,t.x,t.y,t.z)}});q.needsUpdate=true}}
 function strap(a,b,w,t,c){const d=new V3().subVectors(b,a),l=d.length(),g=new THREE.BoxGeometry(t*2,l,w*2);g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new V3(0,1,0),d.normalize())).translate((a.x+b.x)/2,(a.y+b.y)/2,(a.z+b.z)/2);return tint(g,c)}

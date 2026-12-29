@@ -22,7 +22,7 @@ L_=np.array([0,0,1.]); L_-=F2*(L_@F2); L_/=np.linalg.norm(L_); PN=np.cross(F2,L_
 H=lambda f,l,n:WR+F2*f+L_*l+PN*n
 FG={}
 for n,l,s in(('index',.031,.97),('middle',.0105,1.04),('ring',-.0105,1.),('pinky',-.031,.86)): FG[n]=[H(.073,l,0),H(.073+.026*s,l*1.04,.003),H(.073+.045*s,l*1.06,.010),H(.073+.060*s,l*1.06,.019)]
-FG['thumb']=[H(.022,.028,.006),H(.044,.046,.012),H(.062,.056,.017),H(.076,.060,.022)]
+FG['thumb']=[H(.020,.030,.006),H(.037,.051,.012),H(.051,.066,.016),H(.062,.077,.020)] # stands off, or its skin would hang on the forefinger
 # ---- skin
 def head(p):
     q=mir(p); d=ell(p,(0,1.350,-.010),(.194,.205,.190)); d=smin(d,ell(p,(0,1.258,.012),(.178,.138,.170)),.07)
@@ -248,7 +248,7 @@ def weights(n,v):
     if n=='hands':
         U=[]; D=[]
         for f in FG:
-            for k in range(3): D.append(cone(Q,FG[f][k],FG[f][k+1],.0,.0)); U.append(f'{f}_0{k+1}')
+            for k in range(3): D.append(cone(Q,FG[f][k],FG[f][k+1],.0,.0)-(f=='thumb')*(.004,.010,.012)[k]); U.append(f'{f}_0{k+1}')
         t=(Q-WR)@F2; D.append(np.where(t<.066,.0125,.0125+(t-.066)*1.2)); U.append('hand'); D=np.array(D); w=np.exp(-(D-D.min(0))/.0035); w/=w.sum(0)
         k=ss(-.02,.012,t); w*=k; side('lowerarm',1-k); [side(u,w[i]) for i,u in enumerate(U)]; return W
     if n in('legs','sock','boots','sole','laces'):

@@ -5,17 +5,18 @@ import * as THREE from 'three';
 import {V3,U} from './world.js';
 const SIDE=400,BIG=170,SEEN=1.3,none=()=>{},S=new THREE.Sphere(),B=new THREE.Box3(),D=new V3(),M=new THREE.Matrix4(),SC=new V3();
 /** three.js makes a depth shader anew whenever one material goes back and forth between single things and sets of them: so the sets get their own */
-const depth=new THREE.MeshDepthMaterial();
+const sets=new THREE.MeshDepthMaterial();
 export class Still{
   constructor(scene){this.scene=scene;this.cells=new Map();this.list=[]}
   /** take in everything that has been added to the scene since the last call */
-  settle(){for(const o of[...this.scene.children]){if(o.userData.cell||o.userData.live||o.isLight||o.isPoints||o===this.scene)continue;let ok=true;
+  settle(){this.scene.traverse(q=>{if(!q.material)return;for(const m of[q.material].flat())if(m.transparent&&m.side===THREE.DoubleSide)m.forceSinglePass=true; // glass: front and back in one go
+      if(!q.castShadow||q.customDepthMaterial||[q.material].flat().some(m=>m.alphaTest>0||m.alphaToCoverage||m.alphaMap))return;if(q.isInstancedMesh)q.customDepthMaterial=sets;else if(q.isSkinnedMesh||q.geometry.morphAttributes.position)q.customDepthMaterial=new THREE.MeshDepthMaterial()});
+    for(const o of[...this.scene.children]){if(o.userData.cell||o.userData.live||o.isLight||o.isPoints||o===this.scene)continue;let ok=true;
       o.updateMatrixWorld(true);B.makeEmpty();let size=0;
       o.traverse(q=>{if(q.isLight||q.userData.live||q.isSkinnedMesh)ok=false;if(!ok||!q.geometry)return;if(!q.frustumCulled||q.instanceMatrix?.usage===THREE.DynamicDrawUsage||q.geometry.isInstancedBufferGeometry){ok=false;return}
         if(q.isInstancedMesh&&!q.boundingSphere)q.computeBoundingSphere();if(!q.geometry.boundingSphere)q.geometry.computeBoundingSphere();S.copy(q.isInstancedMesh?q.boundingSphere:q.geometry.boundingSphere).applyMatrix4(q.matrixWorld);if(S.radius<0||!isFinite(S.radius)){ok=false;return}
         B.expandByPoint(D.copy(S.center).addScalar(S.radius));B.expandByPoint(D.copy(S.center).addScalar(-S.radius))});
       if(!ok||B.isEmpty())continue;
-      o.traverse(q=>{for(const m of q.material?[q.material].flat():[])if(m.transparent&&m.side===THREE.DoubleSide)m.forceSinglePass=true;if(q.isInstancedMesh&&q.castShadow&&!q.customDepthMaterial&&!(q.material.alphaTest>0)&&!q.material.alphaToCoverage&&!q.material.alphaMap)q.customDepthMaterial=depth});
       if(o.isMesh){let r=o.geometry.boundingSphere.radius;if(o.isInstancedMesh){let k=0;for(let i=0;i<o.count;i++){o.getMatrixAt(i,M);k=Math.max(k,M.getMaxScaleOnAxis())}r*=k}size=2*r*o.matrixWorld.getMaxScaleOnAxis()}
       const s=B.getBoundingSphere(new THREE.Sphere()),big=s.radius>BIG,key=big?'big'+o.id:Math.floor(s.center.x/SIDE)+','+Math.floor(s.center.z/SIDE);let c=this.cells.get(key);
       if(!c){const g=new THREE.Group();g.matrixAutoUpdate=false;g.updateMatrixWorld=none;g.userData.cell=true;this.scene.add(g);this.cells.set(key,c={g,box:new THREE.Box3(),s:new THREE.Sphere(),small:[],at:-1});this.list.push(c)}

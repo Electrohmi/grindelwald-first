@@ -2,14 +2,14 @@
 /** how often the screen changes its picture: the time between a few frames in which nothing is drawn (0: could not tell) */
 export const refresh=(n=14)=>new Promise(done=>{const t=[];const f=now=>{t.push(now);if(t.length<=n)return requestAnimationFrame(f);const d=t.slice(1).map((v,i)=>v-t[i]).sort((a,b)=>a-b)[n>>1];done(d>4&&d<60?Math.round(1000/d):0)};requestAnimationFrame(f)});
 export class Pace{
-  /** least: how small the picture may get, 1 = as fine as the setting allows; most: pictures a second that are enough; set: {k,g}, where it settled last time; every: seconds between two looks */
-  constructor({least=1,most=165,grass=.3,every=1,set}={}){this.every=every;this.least=least;this.most=most;this.low=grass;this.hz=60;this.k=Math.min(1,Math.max(least,set?.k||1));this.g=Math.min(1,Math.max(grass,set?.g||1));this.lv=0;this.fresh()}
+  /** least: how small the picture may get, 1 = as fine as the setting allows; most: pictures a second that are enough; set: {k,g}, where it settled last time */
+  constructor({least=1,most=165,grass=.3,set}={}){this.least=least;this.most=most;this.low=grass;this.hz=60;this.k=Math.min(1,Math.max(least,set?.k||1));this.g=Math.min(1,Math.max(grass,set?.g||1));this.lv=0;this.fresh()}
   /** a new ride: what was too much on the last one may do here */
   fresh(){this.t=this.n=0;this.good=0;this.top=1;this.topG=1;this.up=this.was=null}
   get goal(){return Math.min(this.hz,this.most)}
   rest(){this.t=this.n=0}
   /** once for every picture, dt: seconds since the last one. Returns true when something has changed */
-  tick(dt){this.t+=dt;this.n++;if(this.t<this.every)return false;const fps=this.n/this.t;this.t=this.n=0;if(fps>this.hz*1.12)this.hz=Math.round(fps); // some browsers only speed up while the screen is touched
+  tick(dt){this.t+=dt;this.n++;if(this.t<1)return false;const fps=this.n/this.t;this.t=this.n=0;if(fps>this.hz*1.12)this.hz=Math.round(fps); // some browsers only speed up while the screen is touched
     const r=fps/this.goal,{k,g,lv}=this;
     if(r<.92){this.good=0;const w=this.was;
       if(!w||Math.abs(fps-w.fps)>w.fps*.05)this.was={fps,k,g,lv,n:0};

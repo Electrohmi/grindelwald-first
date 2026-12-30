@@ -19,7 +19,7 @@ h1,h2,p{margin:0}em{font-style:italic;font-weight:500}.row{display:flex;gap:10px
 #load .sun{position:absolute;inset:0 0 auto;height:133%;overflow:hidden;pointer-events:none;-webkit-mask-image:linear-gradient(#000 76%,transparent);mask-image:linear-gradient(#000 76%,transparent);transform:translateY(calc((var(--d)/133 - 1)*100%));transition:transform .9s linear;will-change:transform}
 #load .sun img{height:75.188%;transform:translateY(calc((133 - var(--d))*1%));transition:transform .9s linear;will-change:transform}
 #load:after{content:'';position:absolute;inset:40% 0 0;background:linear-gradient(transparent,rgba(8,12,24,.72));pointer-events:none}
-.ready #load{--d:133}.lift #load{pointer-events:none;background:none}.lift #load img,.lift #load:after{opacity:0;transition:opacity 2.4s .3s ease-in-out}.lift #load .in{opacity:0;transform:translateY(12px);transition:opacity .9s,transform .9s}
+.ready #load{--d:133}.lift #load{pointer-events:none;background:none}.lift #load>img{visibility:hidden}.lift #load .sun{-webkit-mask-image:none;mask-image:none}.lift #load img,.lift #load:after{opacity:0;transition:opacity 2.4s .3s ease-in-out}.lift #load .in{opacity:0;transform:translateY(12px);transition:opacity .9s,transform .9s}
 #load .in{position:relative;z-index:1;padding:0 max(28px,env(safe-area-inset-right)) max(44px,calc(env(safe-area-inset-bottom) + 28px)) max(36px,env(safe-area-inset-left));width:min(760px,100%)}
 #load .ch{width:52px;height:52px;margin-bottom:18px}
 @font-face{font-family:Title;src:url(icons/title.woff2) format('woff2');font-weight:700}/* Noto Serif KR (OFL), only the letters of the title */

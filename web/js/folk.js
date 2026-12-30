@@ -1,7 +1,8 @@
-// The others who travel: ten people of different sex, age, build and dress (models/people, tools/people.py) on the seats of the train, getting off at the end of the line and out on the square.
+// The others who travel: ten toy people of different sex, age, build and dress (models/people, tools/folk.py), each one mesh without a picture, coloured point by point, on the seats of the train, getting off at the end of the line and out on the square.
 import * as THREE from 'three';
-import {V3,height,env} from './world.js';
-import {Rider,ANKLE,later,shiny} from './models.js';
+import {V3,height} from './world.js';
+import {mergeGeometries} from '../lib/utils/BufferGeometryUtils.js';
+import {Rider,ANKLE,later} from './models.js';
 import {cull} from './veg.js';
 import {LOOK} from './center.js';
 /** who sits where in the middle car: person, x, z, looks back, turn of the head */
@@ -28,18 +29,19 @@ function freeze(r){const inv=new THREE.Matrix4(),m=new THREE.Matrix4(),v=new V3(
     // the grid of the stored points is a tenth of a millimetre, so a step along the normal has to be a long one
     for(let k=0;k<A.count;k++){v.fromBufferAttribute(A,k);n.fromBufferAttribute(N,k).multiplyScalar(500).add(v);o.applyBoneTransform(k,v);o.applyBoneTransform(k,n);v.applyMatrix4(m);n.applyMatrix4(m).sub(v).normalize();v.toArray(P,k*3);n.toArray(Q,k*3)}
     for(const k of['skinIndex','skinWeight'])G.deleteAttribute(k);G.setAttribute('position',new THREE.BufferAttribute(P,3));G.setAttribute('normal',new THREE.BufferAttribute(Q,3));G.boundingBox=G.boundingSphere=null;L.push([G,o.material])});return L}
-/** how far back the body reaches between hip and shoulder: that is where the seat has to hold it */
-const behind=L=>{let b=9;for(const[G]of L){const A=G.attributes.position;for(let k=0;k<A.count;k++){const y=A.getY(k);if(y>.6&&y<.85)b=Math.min(b,A.getZ(k))}}return b};
-/** the same cloth in another colour: the picture's alpha says where the top is */
-function dye(M,c){const m=M.clone(),k=new THREE.Color(c);env(m,{key:'folk'+c,snow:'0.',fc:`{float l=dot(diffuseColor.rgb,vec3(.3,.59,.11));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(${[k.r,k.g,k.b].map(v=>v.toFixed(4)).join()})*clamp(l*${(1/Math.max(.02,M.userData.mean??.2)).toFixed(3)},0.,1.6),step(.8,diffuseColor.a));}`});m.envMap=M.envMap;shiny.push(m);return m}
-/** reads the brightness of the top from the picture, so that another colour comes out as named */
-function mean(M){const c=document.createElement('canvas');c.width=96;c.height=64;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(M.map.image,0,0,96,64);const d=g.getImageData(0,0,96,64).data,f=v=>Math.pow(v/255,2.2);let s=0,n=0;for(let i=0;i<d.length;i+=4)if(d[i+3]>230){s+=.3*f(d[i])+.59*f(d[i+1])+.11*f(d[i+2]);n++}M.userData.mean=n?s/n:.2}
+/** how far back the body reaches, measured against the seat: its back leans away above the ribs and has a head piece on top, and long hair hangs down behind */
+const behind=L=>{let b=9;for(const[G]of L){const A=G.attributes.position;for(let k=0;k<A.count;k++){const y=A.getY(k),z=A.getZ(k);if(y>.6&&y<1.26)b=Math.min(b,y<.85?z:y<1.06?z+.033+.14*(y-.77):z+.118)}}return b};
+/** how far to lift one who would sink into the cushion: a skirt hangs lower than trousers */
+const lift=L=>{let b=9;for(const[G]of L){const A=G.attributes.position;for(let k=0;k<A.count;k++)if(Math.abs(A.getX(k))<.12&&A.getZ(k)<.12)b=Math.min(b,A.getY(k))}return Math.max(0,.43-b)};
+/** the same cloth in another colour: a full alpha says that a point belongs to the top; its shade stays */
+function dye(G,c){const A=G.attributes.color,k=new THREE.Color(c),I=[],l=i=>.3*A.getX(i)+.59*A.getY(i)+.11*A.getZ(i);let m=0;for(let i=0;i<A.count;i++)if(A.getW(i)>.75){I.push(i);m=Math.max(m,l(i))}
+  const C=new Float32Array(A.count*4);for(let i=0;i<A.count;i++)C.set([A.getX(i),A.getY(i),A.getZ(i),1],i*4);for(const i of I){const f=l(i)/m;C.set([k.r*f,k.g*f,k.b*f],i*4)}G.setAttribute('color',new THREE.BufferAttribute(C,4))}
 const rest=()=>new Promise(r=>setTimeout(r,window.__manual?0:30));
 /** brings them all: one at a time with a breath between, for the train is running meanwhile */
 export async function folk({scene,car,arrival,R,cam}){const M=await later('people'),all=[];M.traverse(o=>{o.name=o.name.replace(/^p\d+_/,'')});
-  for(let i=0;i<10;i++){const g=M.getObjectByName('p'+i);g.traverse(o=>{if(o.isMesh){R.initTexture(o.material.map);if(o.material.name==='folk'&&o.material.userData.mean==null)mean(o.material)}});all.push(g);await rest()}
-  const riders=all.map(g=>{const r=new Rider(g);r.root.updateMatrixWorld(true);return r}),put=(L,to,x,y,z,yaw,cast,top)=>{const p=new THREE.Group();p.name='folk';p.position.set(x,y,z);p.rotation.y=yaw;for(const[G,m]of L){const q=new THREE.Mesh(G,top!=null&&m.name==='folk'?dye(m,top):m);q.receiveShadow=true;q.castShadow=cast;p.add(q)}to.add(p);return p};
-  const crowd=new THREE.Group();crowd.name='crowd';for(const[i,x,z,back,look]of SEATED){const r=riders[i];r.pose('bench');seat(r,CUSHION,look);const L=freeze(r);put(L,crowd,x,1.12,z+(back?1:-1)*(behind(L)-BACK),back?Math.PI:0,false);await rest()}
+  for(let i=0;i<10;i++){const g=M.getObjectByName('p'+i);g.userData.toy=true;all.push(g)}
+  const riders=all.map(g=>{const r=new Rider(g);r.root.updateMatrixWorld(true);return r}),put=(L,to,x,y,z,yaw,cast,top)=>{const p=new THREE.Group();p.name='folk';p.position.set(x,y,z);p.rotation.y=yaw;const G=L.length>1?mergeGeometries(L.map(l=>l[0])):L[0][0];if(top!=null)dye(G,top);const q=new THREE.Mesh(G,L[0][1]);q.receiveShadow=true;q.castShadow=cast;p.add(q);to.add(p);return p};
+  const crowd=new THREE.Group();crowd.name='crowd';for(const[i,x,z,back,look]of SEATED){const r=riders[i];r.pose('bench');seat(r,CUSHION,look);const L=freeze(r);put(L,crowd,x,1.12+lift(L),z+(back?1:-1)*(behind(L)-BACK),back?Math.PI:0,false);await rest()}
   const out=[];for(const[i,x,z,yaw,sit,top]of OUT){const r=riders[i];r.pose(sit?'bench':'stand');sit?seat(r,.448,.2):stand(r,i%2?.3:-.2);const p=put(freeze(r),scene,x,height(x,z)+.03,z,yaw,true,top);p.updateMatrixWorld(true);p.children.forEach(o=>{o.geometry.computeBoundingSphere();o.userData.at=o.geometry.boundingSphere.clone().applyMatrix4(o.matrixWorld);o.userData.range=130;cull.push(o)});out.push(p);await rest()}
   const go=WALKERS.map(([i,pace,side])=>{const r=riders[i];r.pose('stand');stand(r);r.root.visible=false;return{r,root:r.root,pace,side}});
   for(const o of[crowd,...go.map(w=>w.root)]){const v=o.visible;o.visible=true;await R.compileAsync?.(o,cam,scene).catch(()=>{});o.visible=v}

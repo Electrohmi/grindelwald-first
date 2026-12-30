@@ -30,18 +30,22 @@ import {Town} from './town.js';
 import {Still} from './still.js';
 import {breath,wait} from './breath.js';
 import {Stat} from './stat.js';
-import {Pace,refresh} from './pace.js';
+import {Pace,refresh,limit} from './pace.js';
 import {shelter,buildBenches,benches,nearBench} from './hut.js';
 const tape=new Tape(),vhs=new Vhs();
 
 const $=s=>document.querySelector(s),P=new URLSearchParams(location.search);
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('gf.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('gf.'+k,JSON.stringify(v))}catch{}}};
+/** pictures a second that are enough, whatever the screen could show */
+const MOST=60;
 const rate={on:store.get('fps',true),t:0,n:0}; // frames really drawn, twice a second; a gap (another tab) starts the count afresh
 // ---- quality: chosen from the device, changeable in settings
 const touch=matchMedia('(pointer:coarse)').matches,small=Math.min(screen.width,screen.height)<600;
-const PRE={low:{photo:768,photoM:1024,photoN:1536,photoW:1024,ridge:[1300,4500,11000],nearLod:20,lod:150,sky:2048,grass:.55,nearTrees:160,treeR:42,branches:80,shadow:1024,near:1024,dpr:1.6,least:.9,fps:165,treeK:.6,grassShadow:false,msaa:true,aniso:2},
-  mid:{photo:768,photoM:2048,photoN:2048,photoW:1536,ridge:[1600,8500,17000],nearLod:26,lod:200,sky:3072,grass:.75,nearTrees:320,treeR:58,branches:110,shadow:1536,near:1280,dpr:1.6,least:1.1,fps:60,treeK:.8,grassShadow:true,msaa:true,aniso:4},
-  high:{photo:1024,photoM:2048,photoN:2048,photoW:2048,ridge:[3200,11000,22000],nearLod:34,lod:260,sky:4096,grass:1,nearTrees:560,treeR:80,branches:150,shadow:2048,near:1536,dpr:2,least:2,fps:60,treeK:1,grassShadow:true,msaa:true,aniso:8}};
+const PRE={low:{photo:768,photoM:1024,photoN:1536,photoW:1024,ridge:[1300,4500,11000],nearLod:20,lod:150,sky:2048,grass:.55,nearTrees:160,treeR:42,branches:80,shadow:1024,near:1024,dpr:1.4,least:.8,treeK:.6,grassShadow:false,msaa:true,aniso:2},
+  mid:{photo:768,photoM:2048,photoN:2048,photoW:1536,ridge:[1600,8500,17000],nearLod:26,lod:200,sky:3072,grass:.75,nearTrees:320,treeR:58,branches:110,shadow:1536,near:1280,dpr:1.6,least:.9,treeK:.8,grassShadow:true,msaa:true,aniso:4},
+  high:{photo:1024,photoM:2048,photoN:2048,photoW:2048,ridge:[3200,11000,22000],nearLod:34,lod:260,sky:4096,grass:1,nearTrees:560,treeR:80,branches:150,shadow:2048,near:1536,dpr:2,least:1,treeK:1,grassShadow:true,msaa:true,aniso:8}};
+// since every setting is held to 60 pictures a second and phones are to run cooler, a phone or tablet starts from 'auto' once; whatever is chosen after that stays
+if(touch&&!store.get('cool',0)){store.set('cool',1);store.set('q','auto')}
 let qName=P.get('q')||store.get('q','auto');if(!PRE[qName])qName='auto';if(tight)qName='low';const Q={...PRE[qName==='auto'?(small||touch?'low':'high'):qName]};TUNE.aniso=Q.aniso;if(P.has('dpr'))Q.dpr=Q.least=+P.get('dpr');if(P.has('sky'))Q.sky=+P.get('sky');
 
 const canvas=$('#c');let R;
@@ -406,7 +410,7 @@ $('#au').setAttribute('aria-pressed',auto);$('#au').onclick=e=>{auto=!auto;st.ha
 // ---- frame
 function resize(){const w=innerWidth,h=innerHeight;R.setPixelRatio(Math.round(fine*(air?.on?sweep:pace).k*50)/50);R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}addEventListener('resize',resize);
 let last=0,envT=0,pics=0;const eyeWas=new V3(1e9,0,0);const clock={t:0};
-function render(dt){U.uTime.value=clock.t;if(hiker.root.visible&&st.mode){gaze(dt);hiker.blink(dt);rider()}if(st.mode==='train'&&st.out)arrival.pose(cam,W.gait);PM.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);frus.setFromProjectionMatrix(PM);cliffLod(cam.position);st.nodes=terrain.update(cam,frus);ground2.update(cam,frus);trees.update(cam,frus);grass.ease(dt);const jump=eyeWas.distanceToSquared(cam.position)>4,half=!jump&&dt>0&&dt<1/75;eyeWas.copy(cam.position);grass.update(cam,frus,R,canvas.height,half);if(lakes){lakes.update(cam,frus,mirror);if(lakes.on){terrain.update(cam,frus);st.nodes=terrain.g.instanceCount}}if(jump||!(++pics&3))cullProps(cam.position);herd.update(cam,frus);cable.update(st.mode==='gondola'&&!air?.on,cam.position);placeSun();still.update(cam.position,frus,sky.sun.target.position,U.uSun.value,shR,air?.on?3:undefined);streets.update(cam,fwd,U.uSun.value,pos.y,half);if(air?.on&&sky.sun.shadow.map)sky.sun.shadow.autoUpdate=false;/* nothing seen from there is near enough to show one */snowing(dt);R.info.reset();R.render(scene,cam);const rw=!!st.rew&&!!st.mode;vhs.draw(R,rw,dt);if(rw!==rewOn){rewOn=rw;document.body.classList.toggle('rew',rw)}if(rw){const b=tape.back;$('#rwt').textContent=st.rewHead?'처음이에요':`-${String(b/60|0).padStart(2,'0')}:${String(Math.floor(b%60)).padStart(2,'0')}:${String(Math.floor(b%1*25)).padStart(2,'0')}`}}
+function render(dt){U.uTime.value=clock.t;if(hiker.root.visible&&st.mode){gaze(dt);hiker.blink(dt);rider()}if(st.mode==='train'&&st.out)arrival.pose(cam,W.gait);PM.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);frus.setFromProjectionMatrix(PM);cliffLod(cam.position);st.nodes=terrain.update(cam,frus);ground2.update(cam,frus);trees.update(cam,frus);grass.ease(dt);const jump=eyeWas.distanceToSquared(cam.position)>4,half=!jump&&dt>0&&dt<1/45;eyeWas.copy(cam.position);grass.update(cam,frus,R,canvas.height,half);if(lakes){lakes.update(cam,frus,mirror);if(lakes.on){terrain.update(cam,frus);st.nodes=terrain.g.instanceCount}}if(jump||!(++pics&3))cullProps(cam.position);herd.update(cam,frus);cable.update(st.mode==='gondola'&&!air?.on,cam.position);placeSun();still.update(cam.position,frus,sky.sun.target.position,U.uSun.value,shR,air?.on?3:undefined);streets.update(cam,fwd,U.uSun.value,pos.y);if(air?.on&&sky.sun.shadow.map)sky.sun.shadow.autoUpdate=false;/* nothing seen from there is near enough to show one */snowing(dt);R.info.reset();R.render(scene,cam);const rw=!!st.rew&&!!st.mode;vhs.draw(R,rw,dt);if(rw!==rewOn){rewOn=rw;document.body.classList.toggle('rew',rw)}if(rw){const b=tape.back;$('#rwt').textContent=st.rewHead?'처음이에요':`-${String(b/60|0).padStart(2,'0')}:${String(Math.floor(b%60)).padStart(2,'0')}:${String(Math.floor(b%1*25)).padStart(2,'0')}`}}
 let rewOn=false;const mirror=[];
 function count(t){const d=t-rate.t;if(d<0||d>3000||!rate.on){rate.t=t;rate.n=0}else{rate.n++;if(d>=500){$('#fps').textContent=Math.round(rate.n*1000/d)+(st.mode?' / '+pace.goal:'')+' fps';rate.t=t;rate.n=0}}}
 // Shaders are prepared behind the loading picture: one met for the first time on the way holds the ride up for as long as it compiles.
@@ -437,7 +441,7 @@ async function ahead(say){const all=scene.children.slice(),light=o=>o.isLight||o
   say(1);for(const k of air.on?[.9,.8,.7,.6,.5,.4,.3,.2,.1]:[0]){look(k);await breath(0)}
   if(air.on){await tempo();await gauge();air.peek(0);render(0)}
   warmed=true}
-function frame(t){requestAnimationFrame(frame);const real=Math.max(0,(t-last)/1000||0),dt=Math.min(.05,real);last=t; // a browser can hand out a time before the last one: never run backwards
+const turn=limit(MOST);function frame(t){requestAnimationFrame(frame);if(!turn(t,pace.hz))return;const real=Math.max(0,(t-last)/1000||0),dt=Math.min(.05,real);last=t; // a browser can hand out a time before the last one: never run backwards
   if(!ready||idle||document.hidden||window.__manual)return;count(t);const began=performance.now();if(!warmed){const a=performance.now();warm();rate.warm=performance.now()-a}clock.t+=dt;sky.step();if(envT>0&&!sky.tiles&&sky.dm.uniforms.k.value>=1){envT=0;reflect(R,sky)}
   adapt(dt);
   if(!st.paused&&term){const d=air?.on||st.mode?dt:0;term.run(d,cam.position);cars.run(d,cam.position,inSight)}
@@ -449,7 +453,7 @@ function frame(t){requestAnimationFrame(frame);const real=Math.max(0,(t-last)/10
   render(dt);if(P.has('stat'))(stat??=new Stat(R)).add(air?.on?air.k<1&&air.frames>5?'비행':null:st.mode&&!st.paused?'이동':null,real,performance.now()-began,()=>`${canvas.width}x${canvas.height}, 화면 ${pace.hz} Hz`+(air?.on?sweep.gauge?`, 잰 값 ${sweep.gauge.map(v=>v.toFixed(1)).join('+')} ms`:'':`, 풀 ${pace.g.toFixed(2)}, 단계 ${pace.lv}`))}
 let stat;
 // keep it as smooth as the screen allows (pace.js): the fineness of the picture first, then grass, then distant trees
-const fine=Math.min(devicePixelRatio||1,Q.dpr),pace=new Pace({least:Math.min(1,Q.least/fine),most:Q.fps,grass:Math.max(.3,Math.min(.75,.33/Q.grass)),set:store.get('pace.'+qName,{k:Math.min(1,1.2/fine)})});
+const fine=Math.min(devicePixelRatio||1,Q.dpr),pace=new Pace({least:Math.min(1,Q.least/fine),most:MOST,grass:Math.max(.3,Math.min(.75,.33/Q.grass)),set:store.get('pace.'+qName,{k:Math.min(1,1.2/fine)})});
 // from the air. Changing the size of the picture costs a picture itself, so for a flight it is settled beforehand, by timing one behind the loading picture (gauge), and changed on the way only once and only if that was far off.
 // fly: how fine while the camera flies, when nobody sees it; rest: standing still
 const least=Math.min(1,.7/fine),sweep={k:Math.min(1,1/fine),fly:Math.min(1,1/fine),rest:1,on:true,cut:false,t:0,n:0};

@@ -29,6 +29,7 @@ import {back,tight,revive} from './revive.js';
 import {Town} from './town.js';
 import {Still} from './still.js';
 import {breath,wait} from './breath.js';
+import {Stat} from './stat.js';
 import {Pace,refresh} from './pace.js';
 import {shelter,buildBenches,benches,nearBench} from './hut.js';
 const tape=new Tape(),vhs=new Vhs();
@@ -405,7 +406,7 @@ $('#au').setAttribute('aria-pressed',auto);$('#au').onclick=e=>{auto=!auto;st.ha
 // ---- frame
 function resize(){const w=innerWidth,h=innerHeight;R.setPixelRatio(Math.round(fine*(air?.on?sweep:pace).k*50)/50);R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}addEventListener('resize',resize);
 let last=0,envT=0,pics=0;const eyeWas=new V3(1e9,0,0);const clock={t:0};
-function render(dt){U.uTime.value=clock.t;if(hiker.root.visible&&st.mode){gaze(dt);hiker.blink(dt);rider()}if(st.mode==='train'&&st.out)arrival.pose(cam,W.gait);PM.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);frus.setFromProjectionMatrix(PM);cliffLod(cam.position);st.nodes=terrain.update(cam,frus);ground2.update(cam,frus);trees.update(cam,frus);grass.ease(dt);const jump=eyeWas.distanceToSquared(cam.position)>4,half=!jump&&dt>0&&dt<1/75;eyeWas.copy(cam.position);grass.update(cam,frus,R,canvas.height,half);if(lakes){lakes.update(cam,frus,mirror);if(lakes.on){terrain.update(cam,frus);st.nodes=terrain.g.instanceCount}}if(jump||!(++pics&3))cullProps(cam.position);herd.update(cam,frus);cable.update(st.mode==='gondola'&&!air?.on,cam.position);placeSun();still.update(cam.position,frus,sky.sun.target.position,U.uSun.value,shR,air?.on?3:undefined);streets.update(cam,fwd,U.uSun.value,pos.y,half);snowing(dt);R.info.reset();R.render(scene,cam);const rw=!!st.rew&&!!st.mode;vhs.draw(R,rw,dt);if(rw!==rewOn){rewOn=rw;document.body.classList.toggle('rew',rw)}if(rw){const b=tape.back;$('#rwt').textContent=st.rewHead?'처음이에요':`-${String(b/60|0).padStart(2,'0')}:${String(Math.floor(b%60)).padStart(2,'0')}:${String(Math.floor(b%1*25)).padStart(2,'0')}`}}
+function render(dt){U.uTime.value=clock.t;if(hiker.root.visible&&st.mode){gaze(dt);hiker.blink(dt);rider()}if(st.mode==='train'&&st.out)arrival.pose(cam,W.gait);PM.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);frus.setFromProjectionMatrix(PM);cliffLod(cam.position);st.nodes=terrain.update(cam,frus);ground2.update(cam,frus);trees.update(cam,frus);grass.ease(dt);const jump=eyeWas.distanceToSquared(cam.position)>4,half=!jump&&dt>0&&dt<1/75;eyeWas.copy(cam.position);grass.update(cam,frus,R,canvas.height,half);if(lakes){lakes.update(cam,frus,mirror);if(lakes.on){terrain.update(cam,frus);st.nodes=terrain.g.instanceCount}}if(jump||!(++pics&3))cullProps(cam.position);herd.update(cam,frus);cable.update(st.mode==='gondola'&&!air?.on,cam.position);placeSun();still.update(cam.position,frus,sky.sun.target.position,U.uSun.value,shR,air?.on?3:undefined);streets.update(cam,fwd,U.uSun.value,pos.y,half);if(air?.on&&sky.sun.shadow.map)sky.sun.shadow.autoUpdate=false;/* nothing seen from there is near enough to show one */snowing(dt);R.info.reset();R.render(scene,cam);const rw=!!st.rew&&!!st.mode;vhs.draw(R,rw,dt);if(rw!==rewOn){rewOn=rw;document.body.classList.toggle('rew',rw)}if(rw){const b=tape.back;$('#rwt').textContent=st.rewHead?'처음이에요':`-${String(b/60|0).padStart(2,'0')}:${String(Math.floor(b%60)).padStart(2,'0')}:${String(Math.floor(b%1*25)).padStart(2,'0')}`}}
 let rewOn=false;const mirror=[];
 function count(t){const d=t-rate.t;if(d<0||d>3000||!rate.on){rate.t=t;rate.n=0}else{rate.n++;if(d>=500){$('#fps').textContent=Math.round(rate.n*1000/d)+(st.mode?' / '+pace.goal:'')+' fps';rate.t=t;rate.n=0}}}
 // Shaders are prepared behind the loading picture: one met for the first time on the way holds the ride up for as long as it compiles.
@@ -433,10 +434,11 @@ async function ahead(say){const all=scene.children.slice(),light=o=>o.isLight||o
   // the pictures of the first flight, from its end and from halfway, small: whatever comes into view on the way is on the card already
   const look=k=>{if(air.on)air.peek(k);R.setViewport(0,0,24,24);render(0);R.setViewport(0,0,innerWidth,innerHeight)};if(air.on){air.peek(.999);frus.setFromProjectionMatrix(PM.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));terrain.update(cam,frus);ground2.update(cam,frus);trees.update(cam,frus);cullProps(cam.position);still.update(cam.position,frus,sky.sun.target.position,U.uSun.value,shR,3)}
   const seen=work.filter(o=>o.visible);const n=Math.ceil(seen.length/10);for(i=0;i<seen.length;i+=n){alone(new Set(seen.slice(i,i+n)));say(.7+.3*i/seen.length);await breath(0)}
-  for(const k of air.on?[.6,0]:[0]){look(k);await breath(0)}
+  say(1);for(const k of air.on?[.9,.8,.7,.6,.5,.4,.3,.2,.1]:[0]){look(k);await breath(0)}
+  if(air.on){await tempo();await gauge();air.peek(0);render(0)}
   warmed=true}
 function frame(t){requestAnimationFrame(frame);const real=Math.max(0,(t-last)/1000||0),dt=Math.min(.05,real);last=t; // a browser can hand out a time before the last one: never run backwards
-  if(!ready||idle||document.hidden||window.__manual)return;count(t);if(!warmed){const a=performance.now();warm();rate.warm=performance.now()-a}clock.t+=dt;sky.step();if(envT>0&&!sky.tiles&&sky.dm.uniforms.k.value>=1){envT=0;reflect(R,sky)}
+  if(!ready||idle||document.hidden||window.__manual)return;count(t);const began=performance.now();if(!warmed){const a=performance.now();warm();rate.warm=performance.now()-a}clock.t+=dt;sky.step();if(envT>0&&!sky.tiles&&sky.dm.uniforms.k.value>=1){envT=0;reflect(R,sky)}
   adapt(dt);
   if(!st.paused&&term){const d=air?.on||st.mode?dt:0;term.run(d,cam.position);cars.run(d,cam.position,inSight)}
   if(air?.on||st.mode&&!st.paused&&st.mode!=='gondola')cable.run(dt); // riding it, step() moves the rope
@@ -444,12 +446,18 @@ function frame(t){requestAnimationFrame(frame);const real=Math.max(0,(t-last)/10
   else if(st.mode&&!st.paused){const n=Math.max(1,Math.ceil(dt/.017));for(let i=0;i<n;i++)step(dt/n);camera(dt);coach.update(dt);hud(dt);herd.live(dt,clock.t,cam,snd);field.live(clock.t,cam.position);snd.update(dt,{water:stream(pos.x,pos.z),rew:st.rew&&!st.rewHead?tape.rate:0,speed:Math.abs(st.v),rolling:st.mode==='cart'||st.mode==='bike'?(st.mode==='cart'?1:.55)*(paved(pos.x,pos.z)?.4:1):st.mode==='train'&&!st.out?.45:0,brake:st.brk&&(st.mode==='cart'||st.mode==='bike')?1:0,cable:st.mode==='train'?(st.out?0:Math.min(.8,st.v*.09)):st.mode==='gondola'?(st.out?.25:1):st.mode==='flyer'||st.mode==='glider'?.8:0,quiet:st.mode==='gondola'&&st.view===1||st.mode==='train'&&st.view<2&&!(st.out>1)?1:0})}
   else if(st.mode){if($('#menu').hidden&&$('#mapw').hidden){st.free=0;camera(dt)}} // paused: the world stands still, the view can still be turned and zoomed
   if(air?.on||st.paused||!st.mode)coach.rest();
-  render(dt)}
+  render(dt);if(P.has('stat'))(stat??=new Stat(R)).add(air?.on?air.k<1&&air.frames>5?'비행':null:st.mode&&!st.paused?'이동':null,real,performance.now()-began,()=>`${canvas.width}x${canvas.height}, 화면 ${pace.hz} Hz`+(air?.on?sweep.gauge?`, 잰 값 ${sweep.gauge.map(v=>v.toFixed(1)).join('+')} ms`:'':`, 풀 ${pace.g.toFixed(2)}, 단계 ${pace.lv}`))}
+let stat;
 // keep it as smooth as the screen allows (pace.js): the fineness of the picture first, then grass, then distant trees
 const fine=Math.min(devicePixelRatio||1,Q.dpr),pace=new Pace({least:Math.min(1,Q.least/fine),most:Q.fps,grass:Math.max(.3,Math.min(.75,.33/Q.grass)),set:store.get('pace.'+qName,{k:Math.min(1,1.2/fine)})});
-// from the air: while the camera flies nobody sees how fine the picture is, only whether it runs smoothly; standing still it is drawn as finely as on a ride
-const sweep=new Pace({least:Math.min(1,.7/fine),most:Q.fps,set:{k:Math.min(1,1/fine)},every:.4});
-function hover(dt){sweep.hz=pace.hz;const fly=air.k<1&&!air.leave;if(!fly){if(!hover.fine){hover.fine=true;hover.k=sweep.k;sweep.k=Math.max(sweep.k,pace.k);resize()}return sweep.rest()}if(hover.fine){hover.fine=false;sweep.k=hover.k;resize()}if(sweep.tick(dt))resize()}
+// from the air. Changing the size of the picture costs a picture itself, so for a flight it is settled beforehand, by timing one behind the loading picture (gauge), and changed on the way only once and only if that was far off.
+// fly: how fine while the camera flies, when nobody sees it; rest: standing still
+const least=Math.min(1,.7/fine),sweep={k:Math.min(1,1/fine),fly:Math.min(1,1/fine),rest:1,on:true,cut:false,t:0,n:0};
+function hover(dt){const on=air.k<1&&!air.leave;if(on!==sweep.on){sweep.on=on;sweep.cut=false;sweep.t=sweep.n=0;const k=on?sweep.fly:Math.max(sweep.fly,Math.min(sweep.rest,pace.k));if(k!==sweep.k){sweep.k=k;resize()}}
+  if(!on||sweep.cut)return;sweep.t+=dt;if(++sweep.n<3||sweep.t<.6)return;const r=sweep.n/sweep.t/pace.goal;sweep.t=sweep.n=0;if(r<.7&&sweep.k>least){sweep.cut=true;sweep.k=sweep.fly=Math.max(least,sweep.k*Math.sqrt(r));resize()}}
+/** how long the graphics card takes for the fullest view of the flight: once tiny, once whole. What is over goes into the fineness of the picture */
+async function gauge(){const gl=R.getContext(),px=new Uint8Array(4),time=async full=>{let b=1e9;for(let i=0;i<3;i++){await breath(0);if(!full)R.setViewport(0,0,24,24);const t=performance.now();render(0);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);b=Math.min(b,performance.now()-t);R.setViewport(0,0,innerWidth,innerHeight);if(b>150)break}return b};
+  resize();air.peek(.75);const a=await time(false),b=Math.max(.1,await time(true)-a),k=ms=>Math.max(least,Math.min(1,sweep.k*Math.sqrt(Math.max(0,ms-a)/b)));sweep.fly=k(800/pace.goal);sweep.rest=k(800/Math.min(60,pace.goal));sweep.k=sweep.fly;sweep.gauge=[a,b];resize()}
 function adapt(dt){if(air?.on)return hover(dt);if(!st.mode||st.paused||st.rew||vhs.k)return pace.rest();if(!pace.tick(dt))return;resize();grass.density(pace.g);trees.to.R=Q.treeR*(pace.lv>1?.72:1);trees.to.K=Q.treeK*(pace.lv>2?.7:1);store.set('pace.'+qName,{k:pace.k,g:pace.g})}
 /** measured behind a covered picture, with nothing drawn meanwhile */
 let idle=false;async function tempo(){if(window.__manual)return;idle=true;const h=await Promise.race([refresh(),new Promise(r=>setTimeout(()=>r(0),700))]);idle=false;if(h)pace.hz=Math.max(h,55)}
@@ -466,7 +474,7 @@ const SP=new THREE.Sphere(new V3(),7),inSight=p=>{SP.center.copy(p);return frus.
 async function landed(){while(!window.__manual&&(!ready||air.on&&air.intro))await wait(300)}
 async function town(n=0){try{const m=await later('grindelwald');m.position.set(-1460,1034,2140);m.updateMatrixWorld(true);m.traverse(o=>{if(o.isMesh&&/^(leaf|flower|iron|brown|slat)/.test(o.material.name)){cull.push(o);o.geometry.computeBoundingSphere();o.userData.at=o.geometry.boundingSphere.clone().applyMatrix4(o.matrixWorld);o.userData.range=480}});await R.compileAsync?.(m,cam,scene).catch(()=>{});scene.add(m);hotels(scene);still.settle();landed().then(()=>arrival.walls.read(scene,[train.root,hiker.root,cart.root,bike.root,terrain.mesh,sky.mesh]))}catch(e){if(n<3)setTimeout(()=>town(n+1),4000*(n+1))}}
 async function boot(){try{
-  resize();let say='알프스를 내려받는 중';const part=k=>{$('#load').style.setProperty('--d',26+k*70);$('#bar i').style.transform=`scaleX(${k})`;$('#load p').textContent=`${say} ${Math.round(k*100)}%`},n=p=>part(Math.min(.7,p*.7)); // download to 70%, building to 90%, shaders and pictures to the end
+  resize();let say='알프스를 내려받는 중';const part=k=>{$('#load').style.setProperty('--d',26+k*70+37*Math.max(0,k*10-9));$('#bar i').style.transform=`scaleX(${k})`;$('#load p').textContent=`${say} ${Math.round(k*100)}%`},n=p=>part(Math.min(.7,p*.7)); // download to 70%, building to 90%, shaders and pictures to the end
   for(const n of['grindelwald','vbahn','cars'])later(n).catch(()=>{}); // asked for now: they stand in the first view
   const [T,,,NAT,COW]=await Promise.all([(async()=>{const[gravel,grass,rock,fir,leaf,bark,turf,cow,setts,grain]=await Promise.all([tex('data/t_gravel.webp'),tex('data/t_grass.webp'),tex('data/t_rock.webp'),tex('data/t_fir.webp',1,false),tex('data/t_leaf.webp',1,false),tex('data/t_bark.webp',1),tex('data/t_turf.webp',0,false),tex('data/t_cow.webp',1),tex('data/t_setts.webp'),tex('data/t_detail.webp')]);return{gravel,grass,rock,fir,leaf,bark,turf,cow,setts,grain}})(),load(R,Q,n),loadModels(),fetch('models/nature.json').then(r=>{if(!r.ok)throw new Error('nature');return r.json()}),fetch('models/cow.json').then(r=>{if(!r.ok)throw new Error('cow');return r.json()})]);
   say='나무와 집을 세우는 중';await wait(30);
@@ -484,7 +492,7 @@ let built=0;const up=()=>{part(.7+.2*++built/35);return breath()}; // every kind
   // the village, the station and the cars belong to the first flight: arriving in the middle of it, each of them would stop it. Should the network be slow, it starts without them
   await Promise.race([Promise.all([town(),term.load(R,cam).then(()=>still.settle()).catch(e=>console.warn(e)),cars.load(R,cam).then(()=>still.settle()).catch(e=>console.warn(e))]),wait(6000)]);
   if(back?.m&&info(back.m))resume(back);else aloft(true);
-  if(!window.__manual){say='풍경을 그리는 중';await ahead(k=>part(.9+.1*k));await tempo();if(air.on)resize()}ready=true;
+  if(!window.__manual){say='풍경을 그리는 중';await ahead(k=>part(.9+.1*k));}ready=true;
   $('#load p').textContent='';$('#bar').hidden=true;$('#load').style.removeProperty('--d');document.body.classList.add('ready');
   $('#go').onclick=()=>{snd.start();go('gondola')};$('#mair').onclick=()=>aloft(false);
   const h=window.claude?.hot;h?.snapshot?.(()=>({m:cur(),s:st.s,t:st.t}));const re=d=>{if(!back&&d?.m&&info(d.m))resume(d)};h?.ready?h.ready(re):re(h?.data);

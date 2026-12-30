@@ -42,7 +42,7 @@ export class Air{
     c.up.set(0,1,0);c.lookAt(t);
     // the page crops the picture to cover the screen: start with exactly that crop, then open up. In front of a place it stands above the cards
     const q=this.intro?1-k:0,W=mix(w,Math.max(w,h*16/9),q),H=mix(h,W*9/16,q);c.fov=this.fov;c.aspect=W/H;c.setViewOffset(W,H,(W-w)*CROP[0],(H-h)*CROP[1]+h*this.s*.5,w,h);c.updateMatrixWorld();
-    if(this.k===1||(this.intro&&this.k>.8)||!this.intro)this.grow=Math.min(1,this.grow+dt/1.6);this.draw(w,h)}
+    if(this.k===1||(this.intro&&this.k>.8)||!this.intro)this.grow=Math.min(1,this.grow+dt/1.6);if(this.grow>0||!this.intro||this.k>.7)this.draw(w,h)}
   draw(w,h){const c=this.cam,v=this.v||=V(),d=Math.min(2,devicePixelRatio||1),cv=this.cv,g=cv.getContext('2d'),W=Math.round(w*d),H=Math.round(h*d);if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);
     const put=q=>{v.copy(q).project(c);return v.z<1?[(v.x+1)*w/2,(1-v.y)*h/2]:null},sel=this.place!=null&&this.pl[this.place].acts;if(this.grow>0&&!this.leave){g.lineJoin=g.lineCap='round';
       for(const k in this.poly){const L=this.poly[k],mine=sel&&(this.hot?k===this.hot:sel.includes(k)),n=(L.length-1)*ease(this.grow);g.globalAlpha=sel?(mine?1:.22):.95;g.beginPath();let pen=false;for(let i=0;i<=n;i++){const q=put(L[i]);if(!q){pen=false;continue}pen?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]);pen=true}
@@ -51,7 +51,8 @@ export class Air{
     const L=this.pl.filter((q,n)=>{q.s=put(q.f);const on=q.s&&(!sel||n===this.place);q.e.style.visibility=on?'':'hidden';if(on&&!q.w){q.w=q.e.lastChild.offsetWidth;q.t=q.e.lastChild.offsetHeight}return on});
     const at=(q,o)=>{const s=q.s;return[Math.max(8,Math.min(w-q.w-8,s[0]+[-q.w/2,16,-q.w-16,-q.w/2,16][o])),s[1]+[-q.t-16,-q.t/2,-q.t/2,16,-q.t+7][o]]},go=$('#go').getBoundingClientRect(),keep=[[0,0,250,h<470?70:90]];if(go.width)keep.push([go.left,go.top,go.right,go.bottom]);
     const cost=O=>{let n=0;const B=L.map((q,i)=>{const[x,y]=at(q,O[i]);if(y<8)n+=2;return[x,y,x+q.w,y+q.t]}),hit=(a,b,g)=>a[0]<b[2]+g&&a[2]>b[0]-g&&a[1]<b[3]+g&&a[3]>b[1]-g;for(let i=0;i<B.length;i++){for(const k of keep)if(hit(B[i],k,4))n+=2;for(let j=0;j<B.length;j++){if(j>i&&hit(B[i],B[j],5))n+=3;const s=L[j].s;if(!sel&&hit(B[i],[s[0],s[1],s[0],s[1]],i===j?-1:6))n+=2}n+=[0,.02,.02,.03,.04][O[i]]}return n};
-    if(L.length&&(this.time>(this.sorted||0)+.25||L[0].o==null)){this.sorted=this.time;let O=L.map(q=>q.o??0),best=cost(O);if(best>=1||L[0].o==null){for(let m=0;m<5**L.length;m++){const T=L.map((_,i)=>Math.floor(m/5**i)%5),c=cost(T);if(c<best){best=c;O=T}}}L.forEach((q,i)=>q.o=O[i])}
+    if(L.length&&(this.time>(this.sorted||0)+.25||L[0].o==null)){this.sorted=this.time;let O=L.map(q=>q.o??0),best=cost(O);if(best>=1||L[0].o==null){for(let r=0;r<3;r++)for(let i=0;i<L.length;i++)for(let o=0;o<5;o++){const T=[...O];T[i]=o;const c=cost(T);if(c<best){best=c;O=T}} // on the way one label after the other; every combination takes too long for one picture, so only once, standing still
+        if(best>=1&&this.k===1&&this.all!==this.b){this.all=this.b;for(let m=0;m<5**L.length;m++){const T=L.map((_,i)=>Math.floor(m/5**i)%5),c=cost(T);if(c<best){best=c;O=T}}}}L.forEach((q,i)=>q.o=O[i])}
     for(const q of L){const[x,y]=at(q,q.o??=0),k=this.grow<.05||q.x==null?1:.16;q.x=mix(q.x??0,x-q.s[0],k);q.y=mix(q.y??0,y-q.s[1],k);q.e.style.transform=`translate(${q.s[0].toFixed(1)}px,${q.s[1].toFixed(1)}px)`;q.e.lastChild.style.transform=`translate(${q.x.toFixed(1)}px,${q.y.toFixed(1)}px)`}}
   key(e){if(e.code==='Escape'){if(this.place!=null)this.go(null);else if(this.can())this.back()}}
 }

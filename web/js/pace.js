@@ -1,6 +1,8 @@
-// As many pictures a second as the screen can show: 120 on most new phones. What gives way is, in this order, the fineness of the picture, then grass, then distant trees; it comes back when there is time to spare.
+// Sixty pictures a second, or as many as the screen shows if that is fewer; more would only make a phone warm. What gives way is, in this order, the fineness of the picture, then grass, then distant trees; it comes back when there is time to spare.
 /** how often the screen changes its picture: the time between a few frames in which nothing is drawn (0: could not tell) */
 export const refresh=(n=14)=>new Promise(done=>{const t=[];const f=now=>{t.push(now);if(t.length<=n)return requestAnimationFrame(f);const d=t.slice(1).map((v,i)=>v-t[i]).sort((a,b)=>a-b)[n>>1];done(d>4&&d<60?Math.round(1000/d):0)};requestAnimationFrame(f)});
+/** no more than `most` pictures a second on a faster screen: at 120 Hz every other time, at 90 Hz two times out of three. A screen of about that speed is left alone, or a picture would drop out now and then */
+export const limit=most=>{const step=1000/most;let due=0;return(t,hz)=>{if(hz<most*1.1)return true;if(t<due-1.2)return false;due=Math.max(Math.min(due,t+1),t-step)+step;return true}};
 export class Pace{
   /** least: how small the picture may get, 1 = as fine as the setting allows; most: pictures a second that are enough; set: {k,g}, where it settled last time */
   constructor({least=1,most=165,grass=.3,set}={}){this.least=least;this.most=most;this.low=grass;this.hz=60;this.k=Math.min(1,Math.max(least,set?.k||1));this.g=Math.min(1,Math.max(grass,set?.g||1));this.lv=0;this.fresh()}

@@ -9,10 +9,12 @@ export const U={ // uniforms shared by every material
   uCoreH:{value:null},uMidH:{value:null},uCoreN:{value:null},uMidN:{value:null},uMask:{value:null},uCoreC:{value:null},uMidC:{value:null},
   uTreeR:{value:70},uTreeK:{value:1},uShR:{value:90},uPave:{value:null},uLakeH:{value:null},uNearH:{value:null},uNearN:{value:null},uNearC:{value:null},uWideC:{value:null},uLakeN:{value:null},uEye:{value:new V3()},uLN:{value:30},uPx:{value:.001},uLandA:{value:null},uLandB:{value:null},uLandC:{value:null},
   uTown:{value:0},tGrain:{value:null},tNear:{value:null},uNearM:{value:new THREE.Matrix4()},uNearS:{value:new THREE.Vector2(1024,.03)}}; // town.js
+/** the colours of the finished picture, worked out with the tone mapping so that no further pass is needed: more depth between light and dark, warm light against cool shade, meadows less yellow; white stays white. ?grade=0 leaves it out, to compare */
+const GRADE=new URLSearchParams(location.search).get('grade')==='0'?'':`c.r-=.16*max(0.,min(c.r,c.g)-c.b)*step(c.r,c.g);c=sqrt(max(c,0.));c=mix(c,c*c*(3.-2.*c),.30);float g=dot(c,vec3(.3,.6,.1));c*=mix(mix(vec3(.945,.995,1.07),vec3(1.03,1.,.955),smoothstep(.12,.72,g)),vec3(1.),smoothstep(.74,.92,g));c=clamp(c*c,0.,1.);`;
 // bright, colourful picture: soft highlight roll-off that keeps hue, open shadows, livelier greens and blues
 THREE.ShaderChunk.tonemapping_pars_fragment=THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }',`vec3 CustomToneMapping(vec3 c){c*=toneMappingExposure;c=max(c,vec3(0.));
   float p=max(c.r,max(c.g,c.b));const float s=.70;if(p>s){float q=s+(1.-s)*(1.-exp(-(p-s)/(1.-s)*.62));vec3 n=c*q/p;float w=1.-1./(1.+.22*(p-q));c=mix(n,vec3(q),w);}
-  float l=dot(c,vec3(.25,.65,.10));c=mix(c,sqrt(max(c,0.))*.62*(.4+l),.10*(1.-smoothstep(.0,.30,l)));l=dot(c,vec3(.25,.65,.10));float mx=max(c.r,max(c.g,c.b)),mn=min(c.r,min(c.g,c.b)),sat=(mx-mn)/max(mx,1e-3);return clamp(mix(vec3(l),c,1.+.46*(1.-sat*.8)),0.,1.);}`);
+  float l=dot(c,vec3(.25,.65,.10));c=mix(c,sqrt(max(c,0.))*.62*(.4+l),.10*(1.-smoothstep(.0,.30,l)));l=dot(c,vec3(.25,.65,.10));float mx=max(c.r,max(c.g,c.b)),mn=min(c.r,min(c.g,c.b)),sat=(mx-mn)/max(mx,1e-3);c=clamp(mix(vec3(l),c,1.+.46*(1.-sat*.8)),0.,1.);${GRADE}return c;}`);
 if(!THREE.ShaderChunk.tonemapping_pars_fragment.includes('.62*(.4+l)'))console.error('tone chunk changed');
 /** aniso: how many looks at a picture lying at a slant to the eye may cost; half of the time the ground takes goes into this, so phones get few */
 export const TUNE={aniso:16};

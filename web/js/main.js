@@ -96,7 +96,7 @@ function start(mode){air?.hide();if(st.mode==='train'&&mode!=='train')st.view=0;
   if(mode==='train'){st.view=0;st.s=FROM;st.dw=0;st.door=0;train.board(hiker);people()}else train.leave();arrival?.end();
   controls();buildMap();shadowRange();coach.start();if(ready)step(1/60,true)}
 /** the others on the train and on the square come the first time one takes the train */
-let others=null;function people(){return others??=folk({scene,car:train.cars[1],arrival,R,cam}).catch(e=>{others=null;console.warn(e)})}
+let others=null;function people(){return others??=folk({scene,car:train.cars[1],cab:train.cars[2],arrival,R,cam}).catch(e=>{others=null;console.warn(e)})}
 function finish(){if(st.done)return;st.done=true;snd.chime();const a=act(),b=store.get('best',{}),race=st.mode==='cart'||st.mode==='bike'||st.mode==='flyer',old=b[st.mode];let rec=false;if(race&&!st.cut&&(!old||st.t<old)){b[st.mode]=st.t;rec=true;store.set('best',b)}
   const lz=st.mode==='para'?paraEnd():null;const vis=store.get('seen',{});vis[cur()]=1;store.set('seen',vis);const nx=st.spot==='view'?'lake':ORDER[ORDER.indexOf(st.mode)+1];
   $('#res h2').textContent=lz?lz[0]:nx?`${a.to} 도착`:'그린델발트로 돌아왔어요';$('#resb').textContent=lz?lz[1]:st.mode==='train'?'마트가 있는 Eiger+ 앞 광장이에요. 정면에 솟은 절벽이 아이거 북벽이에요':race?`${fmt(st.t)}, 최고 ${Math.round(st.max*3.6)} km/h${rec?(old?`. 이전 기록보다 ${(old-st.t).toFixed(1)}초 빨라요`:'. 첫 기록이에요'):st.cut?'. 중간부터 달려서 기록에는 남지 않아요':`. 최고 기록은 ${fmt(old)}`}`:st.mode==='glider'?`놓이는 순간부터 최고 ${Math.round(st.max*3.6)} km/h까지 날았어요`:st.spot==='view'?'정면에 솟은 봉우리가 아이거, 왼쪽으로 돌아보면 베터호른이에요':st.mode==='walk'?'정면 오른쪽에 솟은 봉우리가 아이거예요':'해발 2,166 m, 그린델발트보다 1,100 m 높은 곳이에요';

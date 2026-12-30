@@ -197,7 +197,8 @@ vec3 slate(vec3 w,float a,vec4 w1,vec4 w2,float grit,out vec2 nn){float ly=w.y+d
  nn=vec2(A.z*.55*fa+B.z*.8*fb+C.z*.7*fc,(A.x-.5)*.5*fa+(B.x-.5)*.6*fb);return r*sh*(.45+1.1*grit);}`;
 const FOGV=`varying vec3 vW;`;
 export const FOGF=`varying vec3 vW;uniform vec3 uSun,uFogA,uFogB,uSunCol;uniform float uHaze,uTime,uShR,uSnow;uniform sampler2D uShade,uNoise;
-float shFade(){return 1.-smoothstep(uShR*.74,uShR,distance(vW,cameraPosition));}
+// a shadow comes in over more than half of the way it can be seen from, and thins out towards the rim of the shadow map (c), so that none appears at a stroke
+float shFade(vec4 c){vec2 e=min(c.xy,1.-c.xy);return (1.-smoothstep(uShR*.36,uShR,distance(vW,cameraPosition)))*smoothstep(0.,.10,min(e.x,e.y));}
 vec3 haze(vec3 c,vec3 w){vec3 d=w-cameraPosition;float L=length(d);d/=max(L,.01);float s=pow(max(dot(d,uSun),0.),6.);
  float hy=exp(-max(.5*(w.y+cameraPosition.y)-900.,0.)/1700.),q=L*L/(L+900.);vec3 t=exp(-q*uHaze*hy*vec3(.058,.078,.104)*1e-3);
  return c*t+mix(uFogA,uFogB,s*.75)*(1.-t);}
@@ -205,8 +206,9 @@ vec2 terrainShade(vec3 w){vec2 u=(w.xz-vec2(-11005.,-5985.))/20490.;vec2 s=textu
  float c=texture2D(uNoise,(w.xz+w.y*uSun.xz/max(uSun.y,.2)+uTime*vec2(5.,2.))/5200.).r;s.r*=1.-.55*smoothstep(.56,.70,c);vec2 q=w.xz-vec2(41.,-1870.);s.g*=1.+3.8*smoothstep(26000.,8000.,dot(q,q))*(1.-s.r);return s;}`;
 export const TSH='uniform sampler2D uShade;'+FOGF.slice(FOGF.indexOf('vec2 terrainShade'));
 const LFB=THREE.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );','getDirectionalLightInfo( directionalLight, directLight ); directLight.color*=tsh.r;');
-const LFC=LFB.replace(/directLight\.color \*= \( directLight\.visible && receiveShadow \) \? getShadow\(/,'directLight.color *= ( directLight.visible && receiveShadow ) ? shFade(').replace(/(shFade\()([^;]*)\) : 1\.0;/,'mix(1.,getShadow($2),shFade()) : 1.0;');
-if(!LFC.includes('shFade()'))console.error('shadow chunk changed');
+// the sun's own line, by the name of its map: lamps have one that looks the same, and it comes first
+const LFC=LFB.replace(/getShadow\( directionalShadowMap([^;]*)\) : 1\.0;/,'mix(1.,getShadow( directionalShadowMap$1),shFade(vDirectionalShadowCoord[ i ])) : 1.0;');
+if(!LFC.includes('mix(1.,getShadow( directional'))console.error('shadow chunk changed');
 if(!LFB.includes('tsh.r'))console.error('light chunk changed');
 /** Snow lies on everything that faces the sky: wn is the direction of the surface. h.snow says how much of it a material holds ('0.': none, for whatever moves) */
 const LIE='smoothstep(.42,.78,wn.y+(texture2D(uNoise,vW.xz/2.7).g-.5)*.4)',SNOW=`
@@ -221,14 +223,14 @@ if(uTown>0.){vec3 wn=normalize(transpose(mat3(viewMatrix))*normal),an=abs(wn),gx
  vec3 r1=cross(gy,wn),r2=cross(wn,gx);float dt=dot(gx,r1);wn=normalize(abs(dt)*wn-sign(dt)*(dFdx(gh)*r1+dFdy(gh)*r2)*.0045*gk);normal=normalize((viewMatrix*vec4(wn,0.)).xyz);}
 `,CALM='if(uTown>0.)gl_FragColor.rgb=mix(vec3(dot(gl_FragColor.rgb,vec3(.25,.65,.10))),gl_FragColor.rgb,1.-.17*uTown);\n';
 /** the sharp shadow where it reaches, the wide one beyond */
-const SHARP=LFC.replace(/(getShadow\( directionalShadowMap.*\)) : 1\.0;/,'nearShade($1) : 1.0;'),NEARF=`
+const SHARP=LFC.replace(/(mix\(1\.,getShadow\( directionalShadowMap.*\)) : 1\.0;/,'nearShade($1) : 1.0;'),NEARF=`
 #if defined(USE_SHADOWMAP)&&defined(SHADOWMAP_TYPE_PCF)
 float nearShade(float wide){if(uTown<=0.)return wide;vec3 n=normalize(cross(dFdx(vW),dFdy(vW)));n*=sign(dot(n,uSun)+1e-5);vec4 c=uNearM*vec4(vW+n*uNearS.y,1.);vec2 e=min(c.xy,1.-c.xy);float k=uTown*smoothstep(0.,.08,min(e.x,e.y));return k>0.?mix(wide,getShadow(tNear,vec2(uNearS.x),1.,-.00004,1.2,c),k):wide;}
 #else
 float nearShade(float wide){return wide;}
 #endif
 `;
-if(!SHARP.includes('nearShade(getShadow( directional'))console.error('shadow chunk changed');
+if(!SHARP.includes('nearShade(mix(1.,getShadow( directional'))console.error('shadow chunk changed');
 /** what one sees from the streets of the town; the land, the trees and the grass do without */
 const TOWNKEY=/^(floor|plates|asphalt|roadline|wabbed|yellow|wall|houses|paint|glb|train|env|folk|card|shopglass|sail|suit|roof|gloss)/,SMOOTH=/pane|glass|tint|leaf|flower|screen|lamp|led|sign|hair|brow|skin/;
 /** Wrap any built-in material with the alpine atmosphere. h: {vp,vm,vb,fp,fc,fn,uniforms} GLSL hooks */

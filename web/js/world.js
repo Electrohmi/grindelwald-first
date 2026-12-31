@@ -10,7 +10,9 @@ export const U={ // uniforms shared by every material
   uTreeR:{value:70},uTreeK:{value:1},uShR:{value:90},uPave:{value:null},uLakeH:{value:null},uNearH:{value:null},uNearN:{value:null},uNearC:{value:null},uWideC:{value:null},uLakeN:{value:null},uEye:{value:new V3()},uLN:{value:30},uPx:{value:.001},uLandA:{value:null},uLandB:{value:null},uLandC:{value:null},
   uTown:{value:0},tGrain:{value:null},tNear:{value:null},uNearM:{value:new THREE.Matrix4()},uNearS:{value:new THREE.Vector2(1024,.03)}}; // town.js
 /** the colours of the finished picture, worked out with the tone mapping so that no further pass is needed: more depth between light and dark, warm light against cool shade, meadows less yellow; white stays white. ?grade=0 leaves it out, to compare */
-const GRADE=new URLSearchParams(location.search).get('grade')==='0'?'':`c.r-=.16*max(0.,min(c.r,c.g)-c.b)*step(c.r,c.g);c=sqrt(max(c,0.));c=mix(c,c*c*(3.-2.*c),.30);float g=dot(c,vec3(.3,.6,.1));c*=mix(mix(vec3(.945,.995,1.07),vec3(1.03,1.,.955),smoothstep(.12,.72,g)),vec3(1.),smoothstep(.74,.92,g));c=clamp(c*c,0.,1.);`;
+/** ?grass=0: the meadows as they were, greener and with fewer flowers, to compare */
+export const LUSH=new URLSearchParams(location.search).get('grass')==='0';
+const GRADE=new URLSearchParams(location.search).get('grade')==='0'?'':`c.r-=.16*max(0.,min(c.r,c.g)-c.b)*step(c.r,c.g);${LUSH?'':'{float k=max(0.,c.g-max(c.r,c.b));c+=k*vec3(.10,-.20,.16);}'}c=sqrt(max(c,0.));c=mix(c,c*c*(3.-2.*c),.30);float g=dot(c,vec3(.3,.6,.1));c*=mix(mix(vec3(.945,.995,1.07),vec3(1.03,1.,.955),smoothstep(.12,.72,g)),vec3(1.),smoothstep(.74,.92,g));c=clamp(c*c,0.,1.);`;
 // bright, colourful picture: soft highlight roll-off that keeps hue, open shadows, livelier greens and blues
 THREE.ShaderChunk.tonemapping_pars_fragment=THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }',`vec3 CustomToneMapping(vec3 c){c*=toneMappingExposure;c=max(c,vec3(0.));
   float p=max(c.r,max(c.g,c.b));const float s=.70;if(p>s){float q=s+(1.-s)*(1.-exp(-(p-s)/(1.-s)*.62));vec3 n=c*q/p;float w=1.-1./(1.+.22*(p-q));c=mix(n,vec3(q),w);}
@@ -180,9 +182,9 @@ vec4 maskAt(vec2 p){return texture2D(uMask,(p+vec2(2000.,3000.)+1.25)/vec2(4002.
 export const MEADOW=`
 // x height of the grass, y how fresh and dark, z how dry, w how many flowers
 vec4 zones(vec2 p,float h){vec4 a=texture2D(uNoise,p/211.),b=texture2D(uNoise,p/97.+.3);float cut=smoothstep(.56,.62,a.g*.7+b.g*.3),alp=smoothstep(1650.,1950.,h);
- return vec4(mix(mix(.85,1.25,b.r),.70,max(cut,alp*.6)),clamp(a.b*1.1-.05-cut*.35,0.,1.),clamp(smoothstep(.48,.72,a.r*.6+b.b*.4)+cut*.25,0.,1.),smoothstep(.47,.66,a.a*.55+b.a*.45)*(1.-cut)*.95+.10);}
+ return vec4(mix(mix(.85,1.25,b.r),.70,max(cut,alp*.6)),clamp(a.b*1.1-.05-cut*.35,0.,1.),clamp(smoothstep(.48,.72,a.r*.6+b.b*.4)+cut*.25,0.,1.),${LUSH?'smoothstep(.47,.66,a.a*.55+b.a*.45)*(1.-cut)*.95+.10':'smoothstep(.40,.60,a.a*.55+b.a*.45)*(1.-cut*.7)*.80+.20'});}
 vec3 meadow(vec3 photo,vec2 p,float h,vec4 z,vec4 n,float r){vec3 g=mix(mix(vec3(.125,.158,.026),vec3(.062,.115,.018),z.y),vec3(.178,.166,.045),z.z*.55);g*=.80+.42*n.g+.22*(r-.5);
- g=mix(g,vec3(.185,.145,.042),.45*smoothstep(1780.,2150.,h));return mix(photo*1.1,g,.74);}
+ g=mix(g,vec3(.185,.145,.042),.45*smoothstep(1780.,2150.,h));${LUSH?'':'g=mix(g,vec3(.215,.180,.078)*(.80+.42*n.g),clamp(smoothstep(.44,.68,n.b*.6+n.r*.4)*.42+(r-.5)*.32,0.,.7)*mix(.62,1.,smoothstep(1500.,1800.,h)));'}return mix(photo*1.1,g,.74);}
 float gust(vec2 p){return(texture2D(uNoise,p/38.-uTime*vec2(.055,.03)).g-.42)*1.6+.16*sin(uTime*3.7+p.x*1.3+p.y*.9);}`;
 /** Broken slate, as in the photos of the cliff: thin plates of uneven length, each with its own tone and a shadow under its edge. Hashed, so nothing repeats. */
 export const SLATE=`

@@ -51,6 +51,7 @@ let qName=P.get('q')||store.get('q','auto');if(!PRE[qName])qName='auto';if(tight
 
 const canvas=$('#c');let R;
 try{R=new THREE.WebGLRenderer({canvas,antialias:Q.msaa,powerPreference:'high-performance'})}catch(e){fail('이 브라우저에서는 3D 화면(WebGL2)을 열 수 없어요. 최신 크롬이나 사파리로 열어 주세요.');throw e}
+R.capabilities.maxTextures=R.getContext().getParameter(35661); // the ground reads 13 pictures while it is coloured and 7 while it is shaped, which is allowed; three.js counts them together against the limit for one of the two and would warn thousands of times a minute
 function fail(m){$('#load p').textContent=m;$('#bar').hidden=true}
 revive(canvas,{state:()=>{const o={};for(const k of KEEP)o[k]=st[k];return{m:ready&&st.mode?cur():null,st:o,at:[pos.x,pos.z],p:air?.on?1:0}},
   stop(){ready=false;document.body.classList.remove('lift','ready','air');snd.update(0,{});if(air)air.el.hidden=true;$('#fade').classList.remove('on');$('#load').hidden=false;$('#load p').textContent='화면을 다시 불러오는 중'},

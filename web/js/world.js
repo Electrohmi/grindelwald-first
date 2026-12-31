@@ -17,7 +17,7 @@ THREE.ShaderChunk.tonemapping_pars_fragment=THREE.ShaderChunk.tonemapping_pars_f
   float l=dot(c,vec3(.25,.65,.10));c=mix(c,sqrt(max(c,0.))*.62*(.4+l),.10*(1.-smoothstep(.0,.30,l)));l=dot(c,vec3(.25,.65,.10));float mx=max(c.r,max(c.g,c.b)),mn=min(c.r,min(c.g,c.b)),sat=(mx-mn)/max(mx,1e-3);c=clamp(mix(vec3(l),c,1.+.46*(1.-sat*.8)),0.,1.);${GRADE}return c;}`);
 if(!THREE.ShaderChunk.tonemapping_pars_fragment.includes('.62*(.4+l)'))console.error('tone chunk changed');
 /** aniso: how many looks at a picture lying at a slant to the eye may cost; half of the time the ground takes goes into this, so phones get few */
-export const TUNE={aniso:16};
+export const TUNE={aniso:16,stones:true}; // stones: the tracks with a shade for every stone (?ground=0: as before)
 export const W={};                       // world.json + typed arrays
 
 // ---- PNG reader: canvas pixels can be colour-managed or noised by privacy modes, so decode bytes directly
@@ -259,7 +259,7 @@ export class Terrain{
     this.max=1200;this.node=new THREE.InstancedBufferAttribute(new Float32Array(this.max*4),4).setUsage(THREE.DynamicDrawUsage);g.setAttribute('aNode',this.node);this.g=g;
     // range of each level: from the third on (10 m between points, the survey's own spacing) they reach much further than near the viewer, so distant ridges keep their real outline
     this.r=Array.from({length:9},(_,l)=>Q.lod*2**l);Q.ridge.forEach((v,i)=>this.r[i+2]=v);for(let l=2+Q.ridge.length;l<9;l++)this.r[l]=this.r[l-1]*2;
-    const uniforms={uR:{value:this.r},uPave:U.uPave,tGravel:{value:T.gravel},tGrass:{value:T.grass},tRock:{value:T.rock}};
+    const uniforms={uR:{value:this.r},uPave:U.uPave,tGravel:{value:TUNE.stones?T.road:T.gravel},tGrass:{value:T.grass},tRock:{value:T.rock}};
     const mat=lam({},{key:'terrain',uniforms,snow:'sv*smoothstep(.40,.70,wn.y+(texture2D(uNoise,vW.xz/37.).g-.5)*.34)*mix(.50,1.,smoothstep(.012,.055,dot(diffuseColor.rgb,vec3(.3,.59,.11))))',
       vp:`attribute vec4 aNode;uniform float uR[9];`+GH,
       vb:`vec2 q=aNode.xy+position.xz*aNode.z;{float h0=hAt(q),d=distance(vec3(q.x,h0,q.y),cameraPosition),r=uR[int(aNode.w+.5)];float m=smoothstep(r*.72,r*.97,d);
@@ -331,20 +331,23 @@ uniform mediump sampler2DArray uCoreC,uMidC,uNearC,uWideC;uniform sampler2D uMas
        // roads, paths and the summit: only inside the surveyed core, so the mountains around skip all of it
        if(ck>0.){
        vec4 n3=texture2D(uNoise,p/29.+.4);
-       vec3 gv=vec3(.5),gv2=vec3(.5);if(verge+oth>.004&&pv*cov<.99){gv=vary(tGravel,p/1.9,n3.a);gv2=vary(tGravel,rt*p/4.7,n1.b);if(D<40.){vec3 g3=texture2D(tGravel,rt*p.yx/.83).rgb;gv=mix(gv,g3,.45*smoothstep(.40,.62,n3.g)*smoothstep(40.,10.,D));}}
+       vec3 gv=vec3(.5),gv2=vec3(.5);if(verge+oth>.004&&pv*cov<.99){gv=vary(tGravel,p/${TUNE.stones?'1.35':'1.9'},n3.a);gv2=vary(tGravel,rt*p/${TUNE.stones?'2.9':'4.7'},n1.b);if(D<40.){vec3 g3=texture2D(tGravel,rt*p.yx/.83).rgb;gv=mix(gv,g3,.45*smoothstep(.40,.62,n3.g)*smoothstep(40.,10.,D));}}
        
-       float gl=mix(gv.b,gv2.b,.18+.22*n2.a)*2.;gl=max(.12,1.+(gl-1.)*mix(1.2,2.3,smoothstep(45.,6.,D)));
+       ${TUNE.stones?`float pale=mix(gv.b,gv2.b,.15+.20*n2.a),gl=clamp(.35+pale*1.75,.3,1.9);`:`float gl=mix(gv.b,gv2.b,.18+.22*n2.a)*2.;gl=max(.12,1.+(gl-1.)*mix(1.2,2.3,smoothstep(45.,6.,D)));`}
        float track=smoothstep(.60,.10,abs(ax-.80)),mid=smoothstep(.52,.12,ax),sand=n4.g;
        vec3 rc=mix(mix(vec3(.215,.210,.200),vec3(.262,.260,.254),n1.g),vec3(.262,.246,.214),sand*.55)*(.42+.66*gl)*mix(.92,1.10,track)*mix(1.,.86,mid)*(.95+.10*n2.g);
+       ${TUNE.stones?`{ // dark earth full of pale stones, in the ruts ground down to dust
+         float rut=smoothstep(.50,.12,abs(ax-.80+(n2.b-.5)*.3))*(.55+.45*n3.g),w=clamp((pale-.26)*1.45,0.,1.);vec3 earth=mix(vec3(.098,.092,.083),vec3(.128,.111,.087),sand),dust=mix(vec3(.285,.254,.204),vec3(.250,.232,.198),n1.g);
+         rc=mix(mix(earth,vec3(.430,.412,.375),w),dust*(.80+w*.9),rut*.85)*(.90+.20*n2.g)*mix(1.,.88,mid);}`:''}
        float tuft=max(smoothstep(.56,.70,n2.r*.45+n3.b*.55)*smoothstep(1.3,2.3,ax),mid*.28);
        rc=mix(rc,vec3(.095,.120,.030)*(.4+.8*gl),clamp(tuft,0.,1.)*.75*mix(.45,1.,step(vW.y,1590.)));
-       rc=mix(rc,vec3(.385,.375,.355)*(.30+.80*gv2.b*2.),(1.-pv)*smoothstep(1.25,1.65,ax)*smoothstep(2.9,2.2,ax)*smoothstep(.30,.55,n3.r)*.75); // loose pale stones thrown to the edge of the cart track
+       rc=mix(rc,vec3(.385,.375,.355)*(.30+.80*gv2.b*2.)*${TUNE.stones?'.45':'1.'},(1.-pv)*smoothstep(1.25,1.65,ax)*smoothstep(2.9,2.2,ax)*smoothstep(.30,.55,n3.r)*.75); // loose pale stones thrown to the edge of the cart track
        col=mix(col,vec3(.16,.14,.078)*(.4+.7*gl),verge*.5*ck*step(D,900.)*(1.-pv));
        // worn mountain asphalt: pale fine grain, darker patches, cracks, a crumbling edge with the grass right up to it
        if(pv>.01&&verge+oth+st>.004){
-         float gn=1.;if(D<60.){vec3 g1=vary(tGravel,p/.43,n3.b),g2=texture2D(tGravel,rt*p/.71).rgb;if(pv*cov>=.99)gv=g2;gn=1.+(g1.b*.6+g2.b*.4-.5)*mix(.25,.9,smoothstep(30.,5.,D));float fw=max(fwidth(p.x),fwidth(p.y));vec2 c1=floor(p*58.),c2=floor(rt*p*31.);gn+=(grit(c1)-.5)*.42*clamp(1.6-fw*58.,0.,1.)+(grit(c2)-.5)*.34*clamp(1.6-fw*31.,0.,1.);}
+         float gn=1.;if(D<60.){vec3 g1=vary(tGravel,p/.43,n3.b),g2=texture2D(tGravel,rt*p/.71).rgb;if(pv*cov>=.99)gv=g2;gn=1.+(g1.b*.6+g2.b*.4-${TUNE.stones?'.38':'.5'})*mix(${TUNE.stones?'.7,1.5':'.25,.9'},smoothstep(30.,5.,D));float fw=max(fwidth(p.x),fwidth(p.y));vec2 c1=floor(p*58.),c2=floor(rt*p*31.);gn+=(grit(c1)-.5)*.42*clamp(1.6-fw*58.,0.,1.)+(grit(c2)-.5)*.34*clamp(1.6-fw*31.,0.,1.);}
          float pn=texture2D(uNoise,rt*p/67.).r*.8+n2.g*.2,pa=smoothstep(.585,.592,pn),pe=1.-smoothstep(0.,.006+fwidth(pn),abs(pn-.588));
-         vec3 ac=mix(vec3(.292,.296,.292),vec3(.236,.240,.240),n1.r*.6+n4.g*.4)*mix(1.,.74,pa)*(1.-.12*pe*smoothstep(50.,15.,D))*(.93+.14*n2.b)*mix(1.,.90,smoothstep(1.2,1.8,ax));
+         vec3 ac=mix(vec3(.292,.296,.292),vec3(.236,.240,.240),n1.r*.6+n4.g*.4)*${TUNE.stones?'.62':'1.'}*mix(1.,.74,pa)*(1.-.12*pe*smoothstep(50.,15.,D))*(.93+.14*n2.b)*mix(1.,.90,smoothstep(1.2,1.8,ax));
          if(D<45.){float f1=texture2D(uNoise,p/7.3).r,f2=texture2D(uNoise,rt*p/5.1+.3).g,w1=fwidth(f1),w2=(texture2D(uNoise,p/1.7).b-.5)*.22+(n2.r-.5)*.9;
            float c1=min(1.,.004/(w1+.0005))*(1.-smoothstep(.0015,.003+w1,abs(f1-.5)))*smoothstep(.60,.66,n4.r),c2=min(1.,.011/(fwidth(ax)+.001))*(1.-smoothstep(.003,.009+fwidth(ax),abs(ax-1.42+w2)))*smoothstep(.54,.60,f2);
            ac*=1.-.58*max(c1,c2)*smoothstep(45.,20.,D);}

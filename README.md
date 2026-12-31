@@ -30,7 +30,8 @@
 - `node tests/coach.cjs` / `stick.cjs`: does every step of the hands-on tutorial (`web/js/coach.js`) notice what a first visitor does; does a finger beside the joystick turn the view and not the stick?
 - `node tests/fps.cjs`: is the frame rate on the screen the real one, and clear of the rest of the display?
 - `web/js/revive.js`: 다른 앱을 쓰는 동안 브라우저가 그래픽 메모리를 회수하면, 화면으로 돌아왔을 때 다시 불러와 같은 자리에서 일시정지 상태로 잇는다 (`tests/revive.cjs`)
-- `tools/stones.py`: 카트 길과 아스팔트의 바닥(`data/t_road.webp`, 126 KB). 게임에 있던 자갈 스캔(`t_gravel.webp`, Poly Haven)의 기울기에서 높이를 되살려 돌을 하나씩 찾고, 돌마다 다른 밝기를 줌. 빨강·초록은 기울기, 파랑은 밝기라 질감을 더 읽지 않음. 색은 `world.js`의 땅 셰이더가 정함. 주소 끝 `?ground=0`은 예전 바닥
+- 풀밭 색: `world.js`의 `MEADOW`(풀잎, 풀 그림, 맨땅이 같은 규칙)와 `GRADE`(초록을 조금 가라앉힘). 마른 풀과 꽃의 양은 `veg.js`의 `Grass`. 주소 끝 `?grass=0`은 더 푸르고 꽃이 적던 예전 모습
+- `tools/stones.py`: 카트 길과 아스팔트의 바닥(`data/t_road.webp`, 91 KB). 게임에 있던 자갈 스캔(`t_gravel.webp`, Poly Haven)의 기울기에서 높이를 되살려 돌을 하나씩 찾고, 돌마다 다른 밝기를 줌. 빨강·초록은 기울기, 파랑은 밝기라 질감을 더 읽지 않음. 색은 `world.js`의 땅 셰이더가 정함. 주소 끝 `?ground=0`은 예전 바닥
 - `tools/setts.sh`: 인도와 광장 가장자리의 화강암 포석(`data/t_setts.webp`, 54 KB). 사진이 아니라 [Matsynth](https://github.com/xirtus/Matsynth)(MPL-2.0)로 생성
 - `tools/mainstreet.py`: Dorfstrasse 중심선(`STREET`과 같은 목록). `pave.py`가 중심선까지의 거리를 `pave.png` 초록 채널에 넣고, 셰이더가 끊김 없는 차도와 경계석을 그림. `tests/street.cjs`가 도로가 끊긴 곳과 차도에 놓인 물건을 검사
 - `tools/vehicles.py`, `cable.py` (공용 `bl.py`): Blender 5.3으로 카트·트로티바이크·곤돌라·철탑·역·플라이어를 만들어 GLB로 내보내기. `gltfpack -kn -km` (곤돌라·철탑·역은 `-kv -noq` 추가, `summit.py`도 `-kn -km`)로 압축해 `web/models`에 둠

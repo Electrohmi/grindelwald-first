@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import {mergeGeometries} from '../lib/utils/BufferGeometryUtils.js';
 import {MODELS} from './models.js';
-import {U,W,V3,height,railAt,roadDist,built,onRoad,mulberry,env,lam,GH,GC,blit,TSH,MEADOW} from './world.js';
+import {U,W,V3,height,railAt,roadDist,built,onRoad,mulberry,env,lam,GH,GC,blit,TSH,MEADOW,LUSH} from './world.js';
 export function merge(gs){let n=0,m=0;for(const g of gs){n+=g.attributes.position.count;m+=g.index?g.index.count:g.attributes.position.count}
   const o=new THREE.BufferGeometry(),ix=new(n>65535?Uint32Array:Uint16Array)(m),names=Object.keys(gs[0].attributes);let v=0,k=0;
   for(const a of names){const s=gs[0].attributes[a].itemSize,arr=new Float32Array(n*s);let q=0;for(const g of gs){arr.set(g.attributes[a].array,q);q+=g.attributes[a].array.length}o.setAttribute(a,new THREE.BufferAttribute(arr,s))}
@@ -178,19 +178,19 @@ export class Grass{
           transformed=vec3(p.x,b0.x+1000.+b0.y,p.y)+q*s;transformed.y+=dot(q.xz*s,b0.zw);
           vG=b1.rgb;vT=t;objectNormal=normalize(vec3(-b0.z,1.,-b0.w)+bn*.24);${extra||''}}}`,
        vm:'vNormal=normalize(normalMatrix*objectNormal);',fp:'varying vec3 vG;varying float vT,vB,vF;varying vec2 vS,vC;uniform sampler2D tCard;',
-       fc:flower?'diffuseColor.rgb=vG;':card?'{vec4 t=texture2D(tCard,vC);vec2 tx=vC*vec2(1024.,128.);float lv=max(0.,.5*log2(max(dot(dFdx(tx),dFdx(tx)),dot(dFdy(tx),dFdy(tx)))));diffuseColor.a=min(1.,t.a*(1.+lv*.22))*mix(.40,1.,vF);float far=smoothstep(.3,2.6,lv);diffuseColor.rgb=mix(vG*mix(.50+.98*t.r,.98,.25+far*.55),vG.g*vec3(1.42,1.10,.42),t.g*.5)*mix(mix(.74,.97,far),1.08,min(1.,vT*1.4));diffuseColor.rgb=mix(vG*.97,diffuseColor.rgb,.25+.75*vF);}'
-        :'float bt=min(vT,1.);diffuseColor.rgb=mix(vG*mix(.80,1.16,fract(vB*5.3)),vG.g*vec3(1.42,1.10,.42),smoothstep(.62,.95,vB)*(.35+.4*bt))*mix(.42,1.30,bt);diffuseColor.rgb=mix(vG*.97,diffuseColor.rgb,vF);',fn:'normal=normalize(vNormal);',
+       fc:flower?'diffuseColor.rgb=vG;':card?'{vec4 t=texture2D(tCard,vC);vec2 tx=vC*vec2(1024.,128.);float lv=max(0.,.5*log2(max(dot(dFdx(tx),dFdx(tx)),dot(dFdy(tx),dFdy(tx)))));diffuseColor.a=min(1.,t.a*(1.+lv*.22))*mix(.40,1.,vF);float far=smoothstep(.3,2.6,lv);diffuseColor.rgb=mix(vG*mix(.50+.98*t.r,.98,.25+far*.55),vG.g*'+(LUSH?'vec3(1.42,1.10,.42),t.g*.5':'vec3(1.62,1.28,.66),t.g*(.70-.30*far)')+')*mix(mix(.74,.97,far),1.08,min(1.,vT*1.4));diffuseColor.rgb=mix(vG*.97,diffuseColor.rgb,.25+.75*vF);}'
+        :'float bt=min(vT,1.);diffuseColor.rgb=mix(vG*mix(.80,1.16,fract(vB*5.3)),'+(LUSH?'vG.g*vec3(1.42,1.10,.42),smoothstep(.62,.95,vB)*(.35+.4*bt)':'vG.g*vec3(1.62,1.28,.66),smoothstep(.55,.92,vB)*(.35+.45*bt)')+')*mix(.42,1.30,bt);diffuseColor.rgb=mix(vG*.97,diffuseColor.rgb,vF);',fn:'normal=normalize(vNormal);',
        fe:flower?'':'{vec3 vd=normalize(vW-cameraPosition);outgoingLight+=diffuseColor.rgb*uSunCol*tsh.r*vF*min(vT,1.)*(.12+.6*pow(max(dot(vd,uSun),0.),4.));}'});
       const q=new THREE.Mesh(g,m);q.frustumCulled=false;q.receiveShadow=Q.grassShadow;if(card)q.renderOrder=6;scene.add(q);this.sets.push({key,m:q,u,s,C,per,a,live,pts,bg,bake,rt,band,thin,low,road})};
     mk(shape(N.turf,1),1,{n:13,hh:.27,band:[0,0,5.5,8.5],span:24,soft:1e9},'near');mk(shape(N.turf_l,1),1,{n:13,hh:.27,band:[5.5,8.5,11,24],thin:9,low:.4},'near');
-    mk(shape(N.meadow,1),2,{n:1.6,hh:.36,band:[0,0,7,11],span:36,soft:1e9},'near');mk(shape(N.meadow_l,1),2,{n:1.6,hh:.36,band:[7,11,15,36],thin:14},'near');
+    mk(shape(N.meadow,1),2,{n:LUSH?1.6:2.2,hh:.36,band:[0,0,7,11],span:36,soft:1e9},'near');mk(shape(N.meadow_l,1),2,{n:LUSH?1.6:2.2,hh:.36,band:[7,11,15,36],thin:14},'near');
     {const g=new THREE.InstancedBufferGeometry(),p=[],n=[],ix=[];for(let j=0;j<2;j++)for(let i=0;i<3;i++){p.push(i/2-.5,j,i===1?-.22:0);n.push(0,1,0)}ix.push(0,1,3,1,4,3,1,2,4,2,5,4);g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(n,3));g.setAttribute('aB',new THREE.Float32BufferAttribute(new Float32Array(6),1));g.setAttribute('aW',new THREE.Float32BufferAttribute(new Float32Array(12),2));g.setIndex(ix);
-      mk(g,3,{n:8,hh:.34,band:[8,22,45,84],thin:14,low:.17,soft:0},'card')}
+      mk(g,3,{n:8,hh:LUSH?.34:.40,band:[8,22,45,84],thin:14,low:.17,soft:0},'card')}
     mk(shape(N.verge,1),4,{n:11,hh:.72,band:[0,0,9,13],road:8.5,span:44,soft:1e9},'near');mk(shape(N.verge_l,1),4,{n:11,hh:.72,band:[9,13,17,44],thin:14,road:8.5},'near');
     // flowers: five-petal discs, thick in some meadows and nearly absent in others
     const p=[],n=[],ix=[];for(let i=0;i<5;i++){const a=i*1.2566,b=p.length/3;for(const[r,o]of[[0,0],[.075,-.42],[.10,0],[.075,.42]]){p.push(Math.cos(a+o)*r,1+(r?.02:0),Math.sin(a+o)*r);n.push(0,1,0)}ix.push(b,b+2,b+1,b,b+3,b+2)}
     p.push(-.008,0,0,.008,0,0,0,1,0);n.push(0,1,0,0,1,0,0,1,0);const b=p.length/3-3;ix.push(b,b+1,b+2);const g=new THREE.InstancedBufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(n,3));g.setAttribute('aB',new THREE.Float32BufferAttribute(new Float32Array(p.length/3),1));g.setAttribute('aW',new THREE.Float32BufferAttribute(new Float32Array(p.length/3*2),2));g.setIndex(ix);
-    mk(g,5,{n:4.5,hh:.36,band:[-9,-8,26,42],thin:14,low:.4},'flower',`{float f=fract(aG.w*7.7);vec3 fc=f<.45?vec3(.90,.62,.03):f<.78?vec3(.85,.85,.80):f<.92?vec3(.36,.16,.55):vec3(.75,.18,.36);bool pet=length(position.xz)>.03;vG=position.y>.97?(pet?fc:vec3(.8,.5,.05)):vec3(.1,.16,.04);}`)}
+    mk(g,5,{n:LUSH?4.5:9,hh:LUSH?.36:.42,band:[-9,-8,26,42],thin:14,low:LUSH?.4:.2},'flower',`{float f=fract(aG.w*7.7);${LUSH?'':'if(position.y>.97)transformed.xz+=q.xz*s*.35;'}vec3 fc=f<${LUSH?'.45':'.30'}?vec3(.90,.62,.03):f<.78?vec3(.85,.85,.80):f<.92?vec3(.36,.16,.55):vec3(.75,.18,.36);bool pet=length(position.xz)>.03;vG=position.y>.97?(pet?fc:vec3(.8,.5,.05)):vec3(.1,.16,.04);}`)}
   /** how much grass to keep (1 = all). It changes slowly, and what stays grows wider */
   density(k){this.want=k}
   ease(dt){this.k+=Math.max(-.12*dt,Math.min(.06*dt,this.want-this.k))}

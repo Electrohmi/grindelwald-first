@@ -499,7 +499,9 @@ let built=0;const up=()=>{part(.7+.2*++built/35);return breath()}; // every kind
   if(back?.m&&info(back.m))resume(back);else aloft(true);
   if(!window.__manual){say='풍경을 그리는 중';await ahead(k=>part(.9+.1*k));}ready=true;
   $('#load p').textContent='';$('#bar').hidden=true;$('#load').style.removeProperty('--d');document.body.classList.add('ready');
-  $('#go').onclick=()=>{snd.start();go('gondola')};$('#mair').onclick=()=>aloft(false);
+  $('#go').onclick=()=>{snd.start();go(ORDER[0])}; // the day begins on the train
+  if(!window.__manual)landed().then(()=>train.load(R,cam)).catch(()=>{}); // so that it stands ready when the button is pressed
+ $('#mair').onclick=()=>aloft(false);
   const h=window.claude?.hot;h?.snapshot?.(()=>({m:cur(),s:st.s,t:st.t}));const re=d=>{if(!back&&d?.m&&info(d.m))resume(d)};h?.ready?h.ready(re):re(h?.data);
   window.G={still,pace,gaze,sharp:()=>streets,rail:()=>rail,streets:()=>roadsT,term:()=>term,cars:()=>cars,train:()=>train,arrival:()=>arrival,people,STOPS,TOWN,warm,coach,rate,myCabin,air,aloft,weather,flakes,spray,wing,field,target,MV,sit,gravel,benches,spots,lakes,shore,herd,rider,guard,FENCE,cart,bike,harness,roadDist,reflect:()=>reflect(R,sky),st,key,cam,step,camera,render,start,R,scene,roads,cable,zip:()=>zip,glide:()=>glide,eagle,setAuto:v=>auto=v,walk:()=>walkT,Rider,ANKLE,setHour,sky,clock,U,trees,terrain,grass,pos,height,W,hiker,hud,setAssist:v=>assist=v}}
   catch(e){console.error(e);fail('불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.')}}

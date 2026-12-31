@@ -20,7 +20,8 @@ export class Train{
     // the step that slides out below each door on the side of the platforms
     this.sills=[[0,-5.35],[1,0],[2,6.80]].map(([i,z])=>{const o=new THREE.Mesh(new THREE.BoxGeometry(.44,.035,1.26),lam({color:0xb9bcbe},{key:'sill',snow:'0.'}));o.position.set(-1.0,.385,z);o.receiveShadow=true;this.cars[i].add(o);return o});
     this.bog=BOG.map((z,i)=>{const o=at('b'+i),g=new THREE.Group();g.position.set(0,0,z);this.root.add(g);g.updateMatrixWorld(true);g.attach(o);return g});this.show=furnish(this.cars);this.cars[2].traverse(o=>{if(o.isMesh&&o.material.name==='tintcab')o.material.opacity=.42}); // the driver is to be seen
-    this.root.visible=true;await R?.compileAsync?.(this.root,cam,this.scene).catch(()=>{});this.root.visible=this.on;this.ready=true;if(this.last!=null)this.place(this.last)}).catch(e=>{this.loading=null;throw e})}
+    this.root.visible=true;const made=R?.compileAsync?.(this.root,cam,this.scene).catch(()=>{});this.root.visible=this.on;await made; // it may be got ready while one looks down from the air
+    this.ready=true;if(this.last!=null)this.place(this.last)}).catch(e=>{this.loading=null;throw e})}
   board(hiker){this.on=true;this.root.visible=true;this.told=null;this.cars[1].add(hiker.root);hiker.root.position.copy(SEAT);hiker.root.rotation.set(0,0,0);hiker.pose('bench');this.rider=hiker;if(!this.ready)this.load().catch(()=>{})}
   leave(){this.on=false;this.root.visible=false}
   /** s: where the front of the train is */

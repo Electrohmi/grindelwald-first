@@ -126,7 +126,7 @@ function drive(dt,rd,o){const T=rd.T,man=Math.max(-1,Math.min(1,key.l-key.r+(key
   // the bar turns gradually and swings back to straight on release; nothing pulls the vehicle back to the road
   const back=inp*st.steer<0;st.steer+=Math.max(-1,Math.min(1,(inp-st.steer)*6))*(inp?(back?5.5:o.quick):4.2)*dt;st.steer=Math.max(-1,Math.min(1,st.steer));if(!inp&&Math.abs(st.steer)<.004)st.steer=0;
   let acc=9.81*sl*o.g-o.roll-o.drag*st.v*st.v;if(brk)acc-=o.brake;if(off){acc-=1.3+st.v*.26;st.off+=dt}
-  if(o.kick&&kck&&st.v<7.5)acc+=3.6;if(st.v<2.2&&!brk&&!st.done)acc=Math.max(acc,1.6);
+  if(o.kick&&kck&&st.v<7.5)acc+=3.6;const low=off?2.2:o.low;if(st.v<low&&!brk&&!st.done)acc=Math.max(acc,1.6);
   if(assist){let lim=99;for(let q=2;q<26;q+=3){const k=Math.abs(rd.curv(st.s+q)),c=Math.sqrt(6.4/Math.max(k,.004));lim=Math.min(lim,Math.sqrt(c*c+7*q))}if(st.v>lim)acc-=Math.min(7,(st.v-lim)*4)} // optional: brakes only, never steers
   if(st.done||st.s>rd.len-34){const rem=Math.max(.5,rd.len-3-st.s);acc=Math.min(acc,-st.v*st.v/(2*rem))}
   st.v=Math.max(0,st.v+acc*dt);if(brk&&st.v<.25)st.v=0;
@@ -168,7 +168,7 @@ function alight(w){const R=hiker.root,ease=k=>{k=Math.max(0,Math.min(1,k));retur
   if(st.out===1){R.updateWorldMatrix(true,false);R.getWorldPosition(pos)}
   st.kk=damp(st.kk||0,Math.min(1,v/.9),9,w);const g=W.gait,op=st.ph;st.ph=(st.ph+v*w/(g.walk.L*(hiker.gr?.L||.82)))%1;if(v>.2&&Math.floor(op*2)!==Math.floor(st.ph*2))snd.tick(st.out<3?300+Math.random()*90:420+Math.random()*160,.12,.10)}
 function step(dt,force){const m=st.mode;if(!m)return;const w=dt*(m==='gondola'||m==='train'?st.warp:1);if(m==='train'){train.step(st,w,dt,{say:toast,snd,finish,pos,fwd,arrive(){arrival.begin(st,scene);buildMap();toast('종점이에요. 내려서 아이거가 보이는 광장까지 걸어가요')}});if(st.out)arrival.step(st,w,dt,{finish,pos,fwd,gait:W.gait});return}
-  if(m==='cart'||m==='bike'){const rd=roads[m],C=m==='cart'?{g:.62,roll:.28,drag:.0052,brake:5.6,lock:.62,soft:7.5,base:1.32,quick:3.4,grip:8.6,half:.62,long:1.0}:{g:.60,roll:.14,drag:.0052,brake:5,lock:.66,soft:6.6,base:1.47,quick:3.2,grip:8.0,half:.36,long:.95,kick:1};const v=m==='cart'?cart:bike,rw=key.rew&&!st.done;let run;if(rw)run=rewind(dt,rd);else{if(st.rew){st.rew=0;snd.tick(500,.3,.06)}drive(dt,rd,C);run=st.v*dt}settle(v);if(rw)spray.clear();else spray.run(dt,st,pos,v,.45+.55*pace.g);
+  if(m==='cart'||m==='bike'){const rd=roads[m],C=m==='cart'?{g:.74,roll:.24,drag:.0046,low:4.2,brake:5.6,lock:.62,soft:7.5,base:1.32,quick:3.4,grip:8.6,half:.62,long:1.0}:{g:.60,roll:.14,drag:.0052,low:2.2,brake:5,lock:.66,soft:6.6,base:1.47,quick:3.2,grip:8.0,half:.36,long:.95,kick:1};const v=m==='cart'?cart:bike,rw=key.rew&&!st.done;let run;if(rw)run=rewind(dt,rd);else{if(st.rew){st.rew=0;snd.tick(500,.3,.06)}drive(dt,rd,C);run=st.v*dt}settle(v);if(rw)spray.clear();else spray.run(dt,st,pos,v,.45+.55*pace.g);
     const la=st.yawv*st.v;if(!rw)st.lean=damp(st.lean,Math.max(-.46,Math.min(.46,m==='cart'?la*.011:Math.atan(la/9.81)*.82)),7,dt);
     v.body.position.y=st.bump*(m==='cart'?1:.7);if(m==='cart'){v.body.rotation.z=st.lean*.35+st.bump*.8}else v.root.rotation.z=-st.lean;
     const k=m==='bike'&&st.kick&&st.v<7.4;if(!rw){st.kk=damp(st.kk||0,k?1:0,k?9:6,dt);if(st.kk>.02)st.ph+=dt*(5.2+st.v*.25)}v.set(run,m==='cart'?st.wheel*1.15:st.wheel*1.1);if(!rw){st.sm=damp(st.sm||0,st.steer,5,dt);if(!st.done)tape.record(st,dt)}}

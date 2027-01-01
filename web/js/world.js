@@ -7,7 +7,7 @@ export const U={ // uniforms shared by every material
   uSun:{value:new V3(0,1,0)},uSunCol:{value:new THREE.Color(1,1,1)},uFogA:{value:new THREE.Color()},uFogB:{value:new THREE.Color()},
   uHaze:{value:1},uSnow:{value:0},uFall:{value:0},uTime:{value:0},uShade:{value:null},uNoise:{value:null},uWind:{value:1},
   uCoreH:{value:null},uMidH:{value:null},uCoreN:{value:null},uMidN:{value:null},uMask:{value:null},uCoreC:{value:null},uMidC:{value:null},
-  uTreeR:{value:70},uTreeK:{value:1},uShR:{value:90},uPave:{value:null},uLakeH:{value:null},uNearH:{value:null},uNearN:{value:null},uNearC:{value:null},uWideC:{value:null},uLakeN:{value:null},uEye:{value:new V3()},uLN:{value:30},uPx:{value:.001},uLandA:{value:null},uLandB:{value:null},uLandC:{value:null},
+  uTreeR:{value:70},uTreeK:{value:1},uShR:{value:90},uShC:{value:new V3()},uPave:{value:null},uLakeH:{value:null},uNearH:{value:null},uNearN:{value:null},uNearC:{value:null},uWideC:{value:null},uLakeN:{value:null},uEye:{value:new V3()},uLN:{value:30},uPx:{value:.001},uLandA:{value:null},uLandB:{value:null},uLandC:{value:null},
   uTown:{value:0},tGrain:{value:null},tNear:{value:null},uNearM:{value:new THREE.Matrix4()},uNearS:{value:new THREE.Vector2(1024,.03)}}; // town.js
 /** the colours of the finished picture, worked out with the tone mapping so that no further pass is needed: more depth between light and dark, warm light against cool shade, meadows less yellow; white stays white. ?grade=0 leaves it out, to compare */
 /** ?grass=0: the meadows as they were, greener and with fewer flowers, to compare */
@@ -198,9 +198,9 @@ vec3 slate(vec3 w,float a,vec4 w1,vec4 w2,float grit,out vec2 nn){float ly=w.y+d
  r=mix(r,vec3(.215,.125,.075)*(.5+t),smoothstep(.60,.78,w1.a*.5+w2.r*.2+B.x*.3)*.6);
  nn=vec2(A.z*.55*fa+B.z*.8*fb+C.z*.7*fc,(A.x-.5)*.5*fa+(B.x-.5)*.6*fb);return r*sh*(.45+1.1*grit);}`;
 const FOGV=`varying vec3 vW;`;
-export const FOGF=`varying vec3 vW;uniform vec3 uSun,uFogA,uFogB,uSunCol;uniform float uHaze,uTime,uShR,uSnow;uniform sampler2D uShade,uNoise;
+export const FOGF=`varying vec3 vW;uniform vec3 uSun,uFogA,uFogB,uSunCol;uniform float uHaze,uTime,uShR,uSnow;uniform vec3 uShC;uniform sampler2D uShade,uNoise;
 // a shadow comes in over more than half of the way it can be seen from, and thins out towards the rim of the shadow map (c), so that none appears at a stroke
-float shFade(vec4 c){vec2 e=min(c.xy,1.-c.xy);return (1.-smoothstep(uShR*.36,uShR,distance(vW,cameraPosition)))*smoothstep(0.,.10,min(e.x,e.y));}
+float shFade(vec4 c){c.xy+=uShC.xy;vec2 e=min(c.xy,1.-c.xy)-uShC.z;return (1.-smoothstep(uShR*.36,uShR,distance(vW,cameraPosition)))*smoothstep(0.,.10,min(e.x,e.y));}
 vec3 haze(vec3 c,vec3 w){vec3 d=w-cameraPosition;float L=length(d);d/=max(L,.01);float s=pow(max(dot(d,uSun),0.),6.);
  float hy=exp(-max(.5*(w.y+cameraPosition.y)-900.,0.)/1700.),q=L*L/(L+900.);vec3 t=exp(-q*uHaze*hy*vec3(.058,.078,.104)*1e-3);
  return c*t+mix(uFogA,uFogB,s*.75)*(1.-t);}

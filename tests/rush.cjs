@@ -1,0 +1,13 @@
+// rush.cjs : motion blur (web/js/rush.js): only on fast rides, only at the edges, the rider and the middle stay as they are, and nothing is left running afterwards
+const {open}=require('./shot.cjs');(async()=>{let bad=0;const ok=(n,v,x='')=>{console.log(v?'PASS':'FAIL',n,x);bad+=!v};const o=await open('q=low&dpr=1&sky=64&h=12.5&w=clear',{width:240,height:420});
+ const r=await o.p.evaluate(()=>{const G=window.G,K=G.rush,gl=G.R.getContext(),w=gl.drawingBufferWidth,h=gl.drawingBufferHeight;document.querySelector('#load').hidden=true;G.setAuto(true);K.on=true;
+  const ride=(m,s,v,view=0,g=1)=>{G.start(m);Object.assign(G.st,{s,view});G.pace.g=g;const real=G.R.render;K.k=0;for(let i=0;i<50;i++){G.st.v=v;G.step(1/60);if(!i)G.st.snap=true;G.camera(1/60);G.cam.updateMatrixWorld();if(i<49){G.R.render=()=>{};G.render(1/60);G.R.render=real}}},
+   read=()=>{const p=new Uint8Array(w*h*4);gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,p);return p},ms=f=>{let b=1e9;for(let i=0;i<3;i++){const a=performance.now();f();read();b=Math.min(b,performance.now()-a)}return b};
+  const part=(a,b,x0,x1,y0,y1)=>{let n=0,c=0;for(let y=y0*h|0;y<(y1*h|0);y++)for(let x=x0*w|0;x<(x1*w|0);x++){const i=(y*w+x)*4;c++;if(Math.abs(a[i]-b[i])+Math.abs(a[i+1]-b[i+1])+Math.abs(a[i+2]-b[i+2])>12)n++}return n/c*100};
+  const see=()=>{for(let i=0;i<3;i++)G.render(1/60);G.render(1e-6);const a=read(),k=K.k;K.on=false;G.render(1e-6);const b=read();K.on=true; // (no time goes by between the two: grass and dust stand still)
+   return{k,edge:part(a,b,0,1,0,.2),mid:part(a,b,.42,.58,.44,.56)}};
+  const out={};ride('cart',560,14);out.cart=see();out.cost=[ms(()=>G.render(1e-6)),ms(()=>K.draw(G.R,G.cam,1e-6,true,G.pos,false,1))-ms(()=>{})];
+  ride('cart',560,4);out.slow=see();ride('cart',560,14,0,G.pace.low);out.tired=see();ride('walk',100,3);out.walk=see();out.freed=!K.f;ride('flyer',400,22);out.flyer=see();return out});
+ ok('fast cart: edges drawn out',r.cart.edge>15,r.cart.edge.toFixed(1)+'%');ok('the middle stays',r.cart.mid<1,r.cart.mid.toFixed(1)+'%');ok('flyer too',r.flyer.edge>10,r.flyer.edge.toFixed(1)+'%');
+ ok('not when slow',r.slow.edge===0,r.slow.edge);ok('not when the phone is short of time',r.tired.edge===0,r.tired.edge);ok('not on foot, memory given back',r.walk.edge===0&&r.freed);console.log('  ms for a whole picture, and for the blur alone (software renderer):',r.cost.map(v=>v.toFixed(0)).join(' / '));
+ const e=[...new Set(o.log)].filter(x=>!/ERR_FAILED|stall|PIXEL_UNPACK|ReadPixels/.test(x));ok('no errors',!e.length,e.slice(0,3).join('\n'));await o.close();process.exit(bad?1:0)})().catch(e=>{console.log('FAIL',e.message);process.exit(1)});

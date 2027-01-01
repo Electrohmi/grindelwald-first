@@ -99,6 +99,9 @@ export function ground(x,z){if(inValley(x,z))return floorAt(x,z);let G=CORE,H=W.
   return(i+j)&1?(a+b<1?p+(q-p)*a+(r-p)*b:s+(r-s)*(1-a)+(q-s)*(1-b)):(b>a?p+(r-p)*b+(s-r)*a:p+(q-p)*a+(s-q)*b)}
 /** is the road here paved (surveyed surface) */
 export function paved(x,z){const i=Math.round((x+2000)/2.5),j=Math.round((z+3000)/2.5);return i>=0&&j>=0&&i<=1600&&j<=2400&&W.pave[j*1601+i]>127}
+/** what a wheel stands on, by the same rules as the picture of the ground: 'hard' asphalt, 'dirt' (gravel road, or the gravel beside asphalt), 'grass' */
+export function surface(x,z){const u=(x+2000)/2.5,v=(z+3000)/2.5,i=Math.floor(u),j=Math.floor(v);if(i<0||j<0||i>=1600||j>=2400)return'grass';const a=u-i,b=v-j,k=j*1601+i,mix=(A,n,o)=>(A[k*n+o]*(1-a)+A[(k+1)*n+o]*a)*(1-b)+(A[(k+1601)*n+o]*(1-a)+A[(k+1602)*n+o]*a)*b;
+  const d=Math.max(Math.abs(mix(W.mask,4,3)-128)/15.8,mix(W.mask,4,0)/16-.4);return d>2.6?'grass':d<1.92&&mix(W.pave,1,0)>127?'hard':'dirt'}
 /** road, pavement, railway or water in the valley: nothing grows there */
 export const onRoad=(x,z)=>inValley(x,z)&&(land(x,z,1)>-.6||land(x,z,3)>-1.9||land(x,z,2)>1.2||land(x,z,4)>-.4);
 /** is a house standing here (its outline, generously) */

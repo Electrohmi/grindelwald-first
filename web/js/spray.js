@@ -1,7 +1,7 @@
-// What the wheels of the cart and the scooter throw up: dust and grit from gravel, blades from the verge, powder from snow.
+// What the wheels of the cart and the scooter throw up: dust and grit from a dirt road, blades from the verge, powder from snow. Asphalt is clean: only a stone now and then.
 // One draw call from one small ring of points. The processor only says where and when a speck starts; the graphics card works out its flight.
 import * as THREE from 'three';
-import {U,paved,roadDist,TSH} from './world.js';
+import {U,surface,TSH} from './world.js';
 export const DUST=0,GRIT=1,BLADE=2,POWDER=3;
 /** seconds each kind lives at most */
 const LIFE=[1.5,.6,.85,1.1],N=420;
@@ -20,7 +20,7 @@ export class Spray{
        vec3 w=aP.xyz+aV.xyz*(1.-exp(-drag*age))/drag;w.y-=.5*fall*age*age;if(puff)w.xz+=vec2(.35,.18)*age*age;
        vec4 e=viewMatrix*vec4(w,1.);float D=-e.z,size=k<.5?.20+(.75+.6*r)*sqrt(a):k<1.5?.036+.036*r:k<2.5?.13+.09*r:.16+.75*sqrt(a);
        float s=size*uH*projectionMatrix[1][1]/max(D,.1);
-       vec3 c=k<.5?mix(vec3(.43,.41,.375),vec3(.56,.53,.49),r):k<1.5?mix(vec3(.24,.22,.19),vec3(.42,.39,.34),r):k<2.5?mix(vec3(.10,.17,.035),vec3(.24,.27,.07),r):vec3(.86,.90,.96);
+       vec3 c=k<.5?mix(vec3(.45,.385,.30),vec3(.58,.51,.41),r):k<1.5?mix(vec3(.24,.22,.19),vec3(.42,.39,.34),r):k<2.5?mix(vec3(.10,.17,.035),vec3(.24,.27,.07),r):vec3(.86,.90,.96);
        vec2 sh=terrainShade(w);{vec4 q=uSunM*vec4(w,1.);q.xyz/=q.w;if(all(greaterThan(q.xyz,vec3(0.)))&&all(lessThan(q.xyz,vec3(1.))))sh.x*=texture(tSun,q.xyz-vec3(0.,0.,.0006));} // in the shade of a tree dust does not shine
       vC.rgb=c*(uSunCol*sh.x*(.35+.75*uSun.y)+vec3(.29,.32,.37)*min(sh.y,2.2));
        // nothing covers the view when the camera comes through it
@@ -41,8 +41,8 @@ export class Spray{
   one(kind,x,y,z,vx,vy,vz){const i=this.i;this.i=(i+1)%N;this.p.setXYZW(i,x,y,z,this.t);this.v.setXYZW(i,vx,vy,vz,kind+Math.random()*.98);this.p.needsUpdate=this.v.needsUpdate=true;this.end=Math.max(this.end,this.t+LIFE[kind])}
   /** st: the ride, pos: its place, v: the vehicle standing on its wheels (settle), share: 1 = everything, less when the phone is short of time */
   run(dt,st,pos,v,share=1){this.t+=dt;if(!this.on||!v.tyre||dt<=0)return;const s=Math.sin(st.head),c=Math.cos(st.head),V=st.v,pace=clamp((V-2.2)/7),skid=clamp((st.brk&&V>2?.55:0)+(st.slip||0)*.12);if(V<1)return;const F=v.tyre.find(t=>t.z>0),B=v.tyre.find(t=>t.z<=0),slope=(F.h-B.h)/(F.z-B.z);const snow=U.uSnow.value>.5;
-    v.tyre.forEach((t,n)=>{const back=t.z<=0,X=pos.x+c*t.x+s*t.z,Z=pos.z-s*t.x+c*t.z,rd=roadDist(X,Z),hard=paved(X,Z)&&rd<2.4,grass=!hard&&rd>2.5,w=(back?1:.35)*share/(v.tyre.length>2&&back?1.5:1);
-      const rate=snow?[0,0,0,(44+50*skid)*pace]:hard?[(24+36*skid)*pace,(14+20*skid)*pace,rd>1.2?16*pace:0,0]:grass?[9*pace,3*pace,(64+40*skid)*pace,0]:[(42+44*skid)*pace,(34+40*skid)*pace,0,0];
+    v.tyre.forEach((t,n)=>{const back=t.z<=0,X=pos.x+c*t.x+s*t.z,Z=pos.z-s*t.x+c*t.z,on=surface(X,Z),w=(back?1:.35)*share/(v.tyre.length>2&&back?1.5:1);
+      const rate=snow?[0,0,0,(44+50*skid)*pace]:on==='hard'?[0,(1.5+9*skid)*pace,0,0]:on==='grass'?[9*pace,3*pace,(64+40*skid)*pace,0]:[(42+44*skid)*pace,(34+40*skid)*pace,0,0];
       for(let k=0;k<4;k++){const q=n*4+k;let o=(this.owe[q]||0)+rate[k]*w*dt;for(;o>=1;o--){const out=t.x?Math.sign(t.x):Math.random()<.5?-1:1,puff=k===DUST||k===POWDER,
           along=puff?V*rnd(.35,.8):V*rnd(.45,.95),side=(puff?rnd(-.25,.8):rnd(-.5,1.5))*out,up=puff?rnd(.7,2.4):rnd(1.1,1.6+V*.17),j=rnd(-.09,.09),b=-rnd(.02,.16);
           this.one(k,X+c*j+s*b,t.h+rnd(.02,.07),Z-s*j+c*b,s*along+c*side,up+along*slope,c*along-s*side)}this.owe[q]=o}})}
